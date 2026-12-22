@@ -21,7 +21,7 @@ A fast browser FPS. The faster you move, the harder you hit.
 
 In practice mode, B changes which enemy you practise against, including the boss.
 
-**Waves:** Kestrel, the boss, arrives every fifth wave. Beat him once to unlock his look. Your style rank (Drift, Surge, Sever, Mach, Terminal) multiplies your score. Repeating the same trick earns less.
+**Waves:** Kestrel, the boss, arrives every fifth wave. Beat Kestrel once and the whole kit is yours in the wardrobe. Your style rank (Drift, Surge, Sever, Mach, Terminal) multiplies your score. Repeating the same trick earns less.
 
 **Ctrl+W:** browsers close the tab on Ctrl+W, which is easy to hit while sliding. With "Play fullscreen" on (the default), Chrome and Edge hand those keys to the game instead. In Firefox the browser asks before closing. Outside fullscreen, Ctrl+Tab also switches browser tabs, so let go of the slide before opening the scoreboard.
 
@@ -74,7 +74,25 @@ Before sharing or hosting the game, check that you have permission to use each s
 
 ## Characters
 
-The menu has a Models switch. Blocky is the first set, Sculpted is the second, and VRoid appears once you add a character made in [VRoid Studio](https://vroid.com/en/studio). To add one, export it as a `.vrm` file and run this from the game folder:
+Press **Wardrobe** in the menu, or click your character, to build your own. Start from a female or male body and a skin tone, then use the arrows beside the figure to change each piece: headwear, hair, face, mask, neck, jacket, top, arms, bottoms and shoes. Most pieces come in other colours, and lit parts match your blade. Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it. It saves as you go, and everyone online sees what you wear.
+
+A kit puts on a whole outfit at once. Mix pieces from any of them:
+
+| Kit | |
+| --- | --- |
+| Static | Puffer jacket, baggy jeans, headphones, black tears |
+| Slipstream | Techwear: visor, respirator, cargos, split-toe shoes |
+| Vesper | Gothic formal: tailcoat, veil, spiked crown |
+| Roadburn | Biker leathers: goggles, shoulder spikes, a grinning bandana |
+| Blank | Plain basics to build on |
+| Stray, Marrow, Hush | The clothes of the enemies you fight |
+| Kestrel | Beat Kestrel, the wave 5 boss, to unlock it. You can try it on before then. |
+
+To add a piece, name it in `ITEMS` in `js/looks.js`, then shape it under the same name in `js/clothes.js`, or in `js/heads.js` for hair, faces, headwear and masks.
+
+### Models
+
+The menu also has a Models switch. Sculpted is the set you can dress. Blocky is the first set and only comes as Stray, Marrow, Hush and Kestrel, so it shows whoever your outfit is closest to. VRoid appears once you add a character made in [VRoid Studio](https://vroid.com/en/studio), and is used for anyone wearing the matching kit unchanged. To add one, export it as a `.vrm` file and run this from the game folder:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\to\character.vrm" -As Stray
@@ -87,7 +105,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | File | What it does |
 | --- | --- |
 | `js/config.js` | Every number that affects game feel. Start here to tune. |
-| `js/looks.js` | Characters, blade colours and guns you can pick |
+| `js/looks.js` | Everything there is to wear: pieces, kits, colours and what has to be earned. Blade colours too. |
 | `js/world.js` | The Runway and The Shaft, collision, raycasts |
 | `js/maps.js` | The five larger online maps. Add one here, then list it under `online` in `js/config.js`. |
 | `js/nav.js` | Enemy pathfinding |
@@ -98,7 +116,9 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/match.js` | Waves, practice and scoring |
 | `js/online.js`, `js/net.js` | Online modes, teams and scoring; connections, codes and public matchmaking |
 | `js/game.js` | Input, menus, main loop |
-| `js/figures.js` | The sculpted characters: bodies, faces, hair and cloth. Also how both sets of characters move. |
+| `js/wardrobe.js` | The wardrobe screen |
+| `js/figures.js` | How the sculpted characters are put together, and how both sets of characters move |
+| `js/clothes.js`, `js/heads.js` | The two bodies and all clothes; faces, hair, headwear and masks |
 | `js/stance.js` | How others look on the move: running any way or along a wall, jumping, dashing, crouching and sliding |
 | `js/weapons.js` | The pistol, rifles and blade |
 | `js/avatars.js`, `js/corpses.js` | The blocky characters, and what is left of anyone defeated |

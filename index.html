@@ -7,19 +7,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=202612221548">
 </head>
 <body>
-  <canvas id="view"></canvas>
+  <canvas id="view" tabindex="-1"></canvas>
   <canvas id="hud" aria-hidden="true"></canvas>
 
   <main id="menu" class="screen">
     <h1>Terminal<br>Velocity</h1>
     <p class="lede">The faster you move, the harder you hit.</p>
-    <div class="actions">
+    <div class="actions start">
       <button class="primary" data-act="waves">Drop in</button>
       <button data-act="online">Play online</button>
       <button data-act="practice">Practice</button>
+      <button id="dress" data-act="wardrobe">Wardrobe</button>
     </div>
     <p id="best" class="quiet"></p>
     <p class="touch-note">You need a mouse and keyboard to play.</p>
@@ -47,6 +48,23 @@
       <label class="check"><input type="checkbox" data-set="fullscreen"> Play fullscreen <span class="quiet">Stops Ctrl+W from closing the tab in Chrome and Edge</span></label>
     </div>
   </main>
+
+  <section id="wardrobe" class="screen wardrobe" hidden>
+    <h2>Wardrobe</h2>
+    <div id="plain" class="note" hidden>
+      <p>The blocky models can't change clothes.</p>
+      <button id="sculpt">Use sculpted models</button>
+    </div>
+    <div id="fit" class="look"></div>
+    <div id="slots" class="slots"><button id="turn">Turn around</button></div>
+    <div class="actions">
+      <button class="primary" data-act="quit">Done</button>
+      <button id="shuffle">Shuffle</button>
+      <button id="undo">Undo</button>
+    </div>
+    <p id="fit-note" class="note" role="status" hidden></p>
+    <p class="quiet">Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it.</p>
+  </section>
 
   <section id="online" class="screen" hidden>
     <h2>Play online</h2>
@@ -108,9 +126,11 @@
 
   <section id="over" class="screen" hidden>
     <h2 id="over-title"></h2>
+    <p id="prize" class="note" hidden></p>
     <dl id="stats" class="stats"></dl>
     <div class="actions">
       <button id="again" class="primary" data-act="restart">Drop in again</button>
+      <button id="try" data-act="wardrobe" hidden>Wardrobe</button>
       <button data-act="quit">Main menu</button>
     </div>
   </section>
@@ -144,29 +164,32 @@
     window.THREE = THREE;
     window.THREEX = { GLTFLoader, cloneSkinned, RoundedBoxGeometry, EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass };
   </script>
-  <script defer src="js/config.js"></script>
-  <script defer src="js/world.js"></script>
-  <script defer src="js/maps.js"></script>
-  <script defer src="js/nav.js"></script>
-  <script defer src="js/looks.js"></script>
-  <script defer src="js/style.js"></script>
-  <script defer src="js/player.js"></script>
-  <script defer src="js/bullets.js"></script>
-  <script defer src="js/bots.js"></script>
-  <script defer src="js/rival.js"></script>
-  <script defer src="js/match.js"></script>
-  <script defer src="js/net.js"></script>
-  <script defer src="js/online.js"></script>
-  <script defer src="js/audio.js"></script>
-  <script defer src="js/music.js"></script>
-  <script defer src="js/figures.js"></script>
-  <script defer src="js/stance.js"></script>
-  <script defer src="js/weapons.js"></script>
-  <script defer src="js/vrm.js"></script>
-  <script defer src="js/avatars.js"></script>
-  <script defer src="js/corpses.js"></script>
-  <script defer src="js/render.js"></script>
-  <script defer src="js/hud.js"></script>
-  <script defer src="js/game.js"></script>
+  <script defer src="js/config.js?v=202612221548"></script>
+  <script defer src="js/world.js?v=202612221548"></script>
+  <script defer src="js/maps.js?v=202612221548"></script>
+  <script defer src="js/nav.js?v=202612221548"></script>
+  <script defer src="js/looks.js?v=202612221548"></script>
+  <script defer src="js/style.js?v=202612221548"></script>
+  <script defer src="js/player.js?v=202612221548"></script>
+  <script defer src="js/bullets.js?v=202612221548"></script>
+  <script defer src="js/bots.js?v=202612221548"></script>
+  <script defer src="js/rival.js?v=202612221548"></script>
+  <script defer src="js/match.js?v=202612221548"></script>
+  <script defer src="js/net.js?v=202612221548"></script>
+  <script defer src="js/online.js?v=202612221548"></script>
+  <script defer src="js/audio.js?v=202612221548"></script>
+  <script defer src="js/music.js?v=202612221548"></script>
+  <script defer src="js/figures.js?v=202612221548"></script>
+  <script defer src="js/clothes.js?v=202612221548"></script>
+  <script defer src="js/heads.js?v=202612221548"></script>
+  <script defer src="js/stance.js?v=202612221548"></script>
+  <script defer src="js/weapons.js?v=202612221548"></script>
+  <script defer src="js/vrm.js?v=202612221548"></script>
+  <script defer src="js/avatars.js?v=202612221548"></script>
+  <script defer src="js/corpses.js?v=202612221548"></script>
+  <script defer src="js/render.js?v=202612221548"></script>
+  <script defer src="js/hud.js?v=202612221548"></script>
+  <script defer src="js/wardrobe.js?v=202612221548"></script>
+  <script defer src="js/game.js?v=202612221548"></script>
 </body>
 </html>
