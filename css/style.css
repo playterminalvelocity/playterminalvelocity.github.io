@@ -14,6 +14,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--black)
 body { font: 500 16px/1.5 "Chakra Petch", "Segoe UI", sans-serif; color: var(--ink); }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #hud { pointer-events: none; }
+#view { outline: none; }
 body.playing { cursor: none; user-select: none; }
 
 .screen {
@@ -81,6 +82,79 @@ kbd { padding: .05rem .45rem; font: 600 .8125rem/1.5 "Chakra Petch", Consolas, m
 .look input:focus-visible + span, .chips input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 .look label:has(:disabled) { cursor: not-allowed; }
 .look input:disabled + span { color: var(--dim); background: transparent; }
+
+.start { display: grid; grid-template-columns: 1fr 1fr; }
+.fresh::after, .look em { margin-left: .5rem; padding: .05rem .4rem; font: 700 .75rem/1.4 "Chakra Petch", "Segoe UI", sans-serif; letter-spacing: 0; text-transform: none; color: #fff; background: var(--red); }
+.fresh::after { content: "New"; }
+
+/* The wardrobe. Rows of arrows stand either side of the figure: wardrobe.js sets --x, --y and --gap */
+.wardrobe { width: min(352px, 100%); padding-inline: 1.75rem; }
+.wardrobe .look { grid-template-columns: auto 1fr; gap: 1.15rem 1rem; margin-top: 1.25rem; }
+.wardrobe .look fieldset:nth-child(n + 3) { grid-column: 1 / -1; }
+.wardrobe .actions { gap: .5rem; }
+.wardrobe .actions button { padding-inline: .9rem; }
+.wardrobe .note p { margin: 0 0 .75rem; }
+button:disabled { color: #6f6f79; background: transparent; cursor: not-allowed; }
+.lock { width: 11px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.look .tones { display: grid; grid-template-columns: repeat(8, minmax(0, 30px)); }
+.look .blades { grid-template-columns: repeat(4, minmax(0, 30px)); align-content: start; }
+.look .tones legend { grid-column: 1 / -1; }
+.look .tones span { width: auto; min-height: 30px; padding: 0; background: var(--swatch); border-color: rgb(255 255 255 / .2); }
+.look .blades span { min-height: 40px; box-shadow: inset 0 0 10px rgb(0 0 0 / .45); }
+.look .tones label:hover span { background: var(--swatch); border-color: var(--ink); }
+.look .tones input:checked + span { border-color: #000; box-shadow: none; outline: 2px solid var(--ink); }
+
+.slots { position: fixed; inset: 0 0 0 352px; overflow: hidden; pointer-events: none; background: linear-gradient(to left, rgb(6 6 8 / .7), transparent 48%); animation: appear .35s both; }
+@keyframes appear { from { opacity: 0; } }
+.slot { position: absolute; left: var(--x); top: var(--y); }
+.arrow, .piece, #turn, .dyes { pointer-events: auto; }
+.arrow, .piece { min-height: 48px; padding: 0; background: none; border: 0; clip-path: none; }
+.arrow:hover, .piece:hover { background: none; }
+.arrow:active, .piece:active { transform: none; }
+.arrow { position: absolute; top: -24px; display: grid; place-items: center; width: 44px; color: #a2a2ad; }
+.arrow.back { right: var(--gap); }
+.arrow.next { left: var(--gap); }
+.arrow svg { width: 24px; height: 44px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.5; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 5px #000); transition: transform .12s; }
+.arrow.next svg { transform: scaleX(-1); }
+.arrow:hover, .on .arrow { color: var(--ink); }
+.arrow.back:hover svg { transform: translateX(-4px); }
+.arrow.next:hover svg { transform: translateX(4px) scaleX(-1); }
+.arrow:active svg { color: var(--red-hover); }
+.tag { position: absolute; left: calc(var(--gap) + 48px); top: -24px; display: flex; align-items: center; gap: 1rem; height: 48px; }
+.piece { display: grid; align-content: center; justify-items: start; width: 184px; padding-left: .7rem; border-left: 2px solid transparent; line-height: 1.15; letter-spacing: 0; text-align: left; text-transform: none; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 8px #000; }
+.piece span { font-size: .8125rem; font-weight: 500; color: #a9a9b3; }
+.piece strong { display: flex; align-items: center; gap: .45rem; font-size: 1rem; font-weight: 600; color: #d3d3da; }
+.piece small { font-size: .75rem; font-weight: 500; color: #ff7884; }
+.piece small:empty { display: none; }
+.off strong { color: #9a9aa4; }
+.piece:hover strong, .on strong { color: #fff; }
+.on .piece { border-color: var(--red); }
+.dyes { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 24px); gap: 5px; }
+.dyes label { position: relative; width: 24px; cursor: pointer; }
+.dyes input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+.dyes span { display: block; height: 24px; background: var(--dye); border: 1px solid rgb(255 255 255 / .28); }
+.dyes .own { background: radial-gradient(circle, #fff 2.5px, #000 3px 4px, transparent 4.5px), var(--dye); }
+.dyes label:hover span { border-color: var(--ink); }
+.dyes input:checked + span { border-color: #000; outline: 2px solid var(--ink); }
+.dyes input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 3px; }
+#turn { position: absolute; left: var(--x); bottom: 18px; min-height: 40px; padding: .4rem 1rem; font-size: .875rem; transform: translateX(-50%); }
+#turn:active { transform: translate(-50%, 1px); }
+.dressing #view { cursor: grab; touch-action: none; }
+.turning #view { cursor: grabbing; }
+
+/* In a small window the rows are a list in the panel */
+.wardrobe.list { scroll-padding-block: 1rem 6rem; }
+.list .slots { position: static; margin-top: 1.25rem; overflow: visible; background: none; }
+.list .slot { position: static; display: grid; grid-template-columns: 44px 1fr 44px; align-items: start; }
+.list .arrow { position: static; grid-row: 1; }
+.list .arrow.next { grid-column: 3; }
+.list .tag { position: static; display: block; grid-area: 1 / 2; height: auto; }
+.list .piece { width: 100%; }
+.list .dyes { grid-auto-flow: row; grid-template: none / repeat(auto-fill, 24px); padding: .3rem 0 .6rem .8rem; }
+.list .dyes:empty { display: none; }
+.list #turn { position: static; margin-top: .75rem; transform: none; }
+.list .actions { position: sticky; bottom: calc(-1 * clamp(1.25rem, 4vh, 3rem)); margin-inline: -1.75rem; padding: .75rem 1.75rem; background: #0a0a0c; box-shadow: 0 -12px 16px rgb(0 0 0 / .5); }
+@media (prefers-reduced-motion: reduce) { .slots { animation: none; } .arrow svg { transition: none; } }
 
 .code { margin: 1.5rem 0 0; font-size: 3.25rem; font-weight: 700; line-height: 1; letter-spacing: .14em; user-select: all; }
 h3 { margin: 2rem 0 0; padding-top: 1.25rem; border-top: 1px solid #26262c; font-size: 1.25rem; line-height: 1.1; text-transform: uppercase; }
