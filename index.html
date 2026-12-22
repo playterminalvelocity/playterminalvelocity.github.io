@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terminal Velocity</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <canvas id="hud" aria-hidden="true"></canvas>
+
+  <main id="menu" class="screen">
+    <h1>Terminal<br>Velocity</h1>
+    <p class="lede">The faster you move, the harder you hit.</p>
+    <div class="actions">
+      <button class="primary" data-act="waves">Drop in</button>
+      <button data-act="online">Play online</button>
+      <button data-act="practice">Practice</button>
+    </div>
+    <p id="best" class="quiet"></p>
+    <p class="touch-note">You need a mouse and keyboard to play.</p>
+
+    <div id="look" class="look"></div>
+
+    <dl class="keys">
+      <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Move</dd>
+      <dt><kbd>Space</kbd></dt><dd>Jump. Hold it against a wall to wall run, let go to kick off.</dd>
+      <dt><kbd>Shift</kbd></dt><dd>Dash, two charges</dd>
+      <dt><kbd>Ctrl</kbd></dt><dd>Hold to slide</dd>
+      <dt><kbd>Left click</kbd></dt><dd>Attack. The pistol fires; the blade slashes in a two-hit combo.</dd>
+      <dt><kbd>Right click</kbd></dt><dd>Hold to grapple</dd>
+      <dt><kbd>F</kbd></dt><dd>Parry. Time it to send bullets back. Parrying a blade leaves them open: slash to finish.</dd>
+      <dt><kbd>Scroll</kbd><kbd>Q</kbd></dt><dd>Switch between pistol and blade, or press 1 and 2</dd>
+      <dt><kbd>R</kbd></dt><dd>Reload</dd>
+      <dt><kbd>Tab</kbd></dt><dd>Hold to see the scoreboard</dd>
+    </dl>
+
+    <div class="settings">
+      <label>Mouse sensitivity <output data-out="sens"></output><input type="range" min="0.1" max="3" step="0.05" data-set="sens"></label>
+      <label>Field of view <output data-out="fov"></output><input type="range" min="80" max="120" step="1" data-set="fov"></label>
+      <label>Volume <output data-out="vol"></output><input type="range" min="0" max="1" step="0.05" data-set="vol"></label>
+      <label>Music <output data-out="music"></output><input type="range" min="0" max="1" step="0.05" data-set="music"></label>
+      <label class="check"><input type="checkbox" data-set="fullscreen"> Play fullscreen <span class="quiet">Stops Ctrl+W from closing the tab in Chrome and Edge</span></label>
+    </div>
+  </main>
+
+  <section id="online" class="screen" hidden>
+    <h2>Play online</h2>
+    <p id="online-status" class="lede" role="status"></p>
+
+    <div data-online="start">
+      <label class="field">Your name <input id="player-name" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Nameless"></label>
+      <fieldset id="modes" class="chips"><legend>Mode</legend></fieldset>
+      <p id="mode-note" class="quiet"></p>
+
+      <h3>Public match</h3>
+      <p class="quiet">Play against whoever is online. You warm up in the arena while it looks for people.</p>
+      <div class="actions"><button class="primary" data-act="find">Find a match</button></div>
+
+      <h3>Private match</h3>
+      <p class="quiet">Only people with your code can join.</p>
+      <fieldset id="maps" class="chips"><legend>Map</legend></fieldset>
+      <p id="map-note" class="quiet"></p>
+      <div class="actions"><button data-act="host">Create a private match</button></div>
+      <label class="field code-entry">Have a code?
+        <span class="row"><input id="join-code" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"><button data-act="join">Join</button></span>
+      </label>
+
+      <p class="quiet">One player's browser runs the match. If that is you, everyone who joins can see your IP address. If it is someone else, only they can see yours. In public matches these are strangers.</p>
+    </div>
+
+    <div data-online="busy" hidden><div class="actions"><button data-act="unhost">Cancel</button></div></div>
+
+    <div data-online="lobby" hidden>
+      <p id="code" class="code"></p>
+      <div class="actions"><button id="copy" data-act="copy">Copy code</button></div>
+      <div id="players" class="players"></div>
+      <div class="actions">
+        <button id="ready" class="primary" data-act="ready">Ready</button>
+        <button id="swap" data-act="swap">Switch team</button>
+        <button data-act="unhost">Leave</button>
+      </div>
+    </div>
+
+    <div class="actions"><button data-act="quit">Main menu</button></div>
+  </section>
+  <section id="pause" class="screen" hidden>
+    <h2>Paused</h2>
+    <p id="pause-mode" class="lede"></p>
+    <p id="lock-note" class="note" hidden></p>
+    <div class="actions">
+      <button class="primary" data-act="resume">Resume</button>
+      <button id="restart" data-act="restart">Restart</button>
+      <button data-act="quit">Main menu</button>
+    </div>
+    <div class="settings">
+      <label>Mouse sensitivity <output data-out="sens"></output><input type="range" min="0.1" max="3" step="0.05" data-set="sens"></label>
+      <label>Field of view <output data-out="fov"></output><input type="range" min="80" max="120" step="1" data-set="fov"></label>
+      <label>Volume <output data-out="vol"></output><input type="range" min="0" max="1" step="0.05" data-set="vol"></label>
+      <label>Music <output data-out="music"></output><input type="range" min="0" max="1" step="0.05" data-set="music"></label>
+      <label class="check"><input type="checkbox" data-set="fullscreen"> Play fullscreen</label>
+    </div>
+  </section>
+
+  <section id="over" class="screen" hidden>
+    <h2 id="over-title"></h2>
+    <dl id="stats" class="stats"></dl>
+    <div class="actions">
+      <button id="again" class="primary" data-act="restart">Drop in again</button>
+      <button data-act="quit">Main menu</button>
+    </div>
+  </section>
+
+  <section id="load-error" class="screen" hidden>
+    <h2>The 3D engine didn't load</h2>
+    <p class="lede">The game downloads Three.js the first time it runs. Check your internet connection, then reload this page.</p>
+  </section>
+
+  <!-- The engine comes from a CDN as modules. The game itself is plain scripts, so
+       opening this file directly works without a server. Deferred scripts run in
+       order, after the module above them. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+    import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    window.THREE = THREE;
+    window.THREEX = { GLTFLoader, cloneSkinned, RoundedBoxGeometry, EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass };
+  </script>
+  <script defer src="js/config.js"></script>
+  <script defer src="js/world.js"></script>
+  <script defer src="js/maps.js"></script>
+  <script defer src="js/nav.js"></script>
+  <script defer src="js/looks.js"></script>
+  <script defer src="js/style.js"></script>
+  <script defer src="js/player.js"></script>
+  <script defer src="js/bullets.js"></script>
+  <script defer src="js/bots.js"></script>
+  <script defer src="js/rival.js"></script>
+  <script defer src="js/match.js"></script>
+  <script defer src="js/net.js"></script>
+  <script defer src="js/online.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/music.js"></script>
+  <script defer src="js/figures.js"></script>
+  <script defer src="js/stance.js"></script>
+  <script defer src="js/weapons.js"></script>
+  <script defer src="js/vrm.js"></script>
+  <script defer src="js/avatars.js"></script>
+  <script defer src="js/corpses.js"></script>
+  <script defer src="js/render.js"></script>
+  <script defer src="js/hud.js"></script>
+  <script defer src="js/game.js"></script>
+</body>
+</html>
