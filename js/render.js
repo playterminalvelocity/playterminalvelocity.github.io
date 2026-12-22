@@ -9,7 +9,7 @@
 
   let T, X, renderer, composer, handPass, bloom, grade, scene, cam, hands, handCam, hemi, moon, sky, clouds, ash, ashPos;
   let rope, bolts, glows, sparks, muzzle, gunRig, slide, hookRig, hookTip, bladeRig, trail, hook;
-  let skinMat, sleeveMat, fineSkin, fineSleeve, bladeEdge, pistol, rifle, foreHand, showcase, worldMats, lampBulbs, look;
+  let skinMat, sleeveMat, fineHand, fineSkin, fineSleeve, bladeEdge, pistol, rifle, foreHand, showcase, worldMats, lampBulbs, look;
   const places = {}; // one group of scenery per map
   let mapNow = null, baseHemi = 2.3, view = [50, 22, 3];
   const beacons = [], roomLights = [];
@@ -344,6 +344,18 @@
     return v;
   }
 
+  // Figures nobody sees, one for everyone who can turn up. As long as they are around, the shaders for their clothes
+  // stay ready, so nothing stutters when someone comes into view.
+  const spare = new Map();
+  function getReady(v, where, eye) {
+    if (!composer) return;
+    renderer.setRenderTarget(composer.readBuffer); // shaders depend on what is drawn into
+    renderer.compile(v.root, eye, where);
+    renderer.setRenderTarget(null);
+  }
+  function addSpare(id, ...who) { const v = TV.Avatars.make(...who); getReady(v, scene, cam); spare.set(id, v); }
+  function dropSpare(id) { const v = spare.get(id); for (const m of v.owned) m.dispose(); TV.Vrm.free(v.root); spare.delete(id); }
+
   function dropView(id, v) {
     scene.remove(v.root);
     if (v.rope) { scene.remove(v.rope); v.rope.geometry.dispose(); v.rope.material.dispose(); }
@@ -376,7 +388,9 @@
   }
 
   function syncBots(match, a, dt) {
-    const seen = new Set();
+    const seen = new Set(), cast = match.cast || [], next = cast.find((b) => !spare.has(b.id));
+    if (next) addSpare(next.id, next.look.skin, next.look); // one at a time
+    for (const id of spare.keys()) if (!TV.Looks.FOES[id] && !cast.some((b) => b.id === id)) dropSpare(id);
     for (const b of match.everyone) {
       if (b.dead) continue;
       seen.add(b.id);
@@ -399,7 +413,7 @@
       }
 
       // Arms: rotation.x of PI/2 points an arm straight ahead
-      let rx = 0.45, rz = 0, lx = 0.5, lz = 0.4, lean = 0, fast = 16, wx = 0, wz = 0, cut = null;
+      let rx = 0.45, rz = 0, lx = 0.5, lz = 0.4, lean = 0, arch = 0, fast = 16, wx = 0, wz = 0, cut = null;
       if (b.type === 'remote') {
         const guard = b.parryAge < b.guardEnd;
         v.weapons[0].visible = b.weapon === 0; v.weapons[1].visible = b.weapon === 1 || guard;
@@ -422,7 +436,7 @@
         if (b.rope) [lx, lz] = ropeArm(b, v.root.position);
         if (winding && b.next === 'slash' && !second) wx = 0.5; // blade up by the shoulder
         if (b.state === 'lunge') { lean = -0.3; fast = 40; wx = -0.9; }
-        if (b.state === 'roar') lean = 0.2;
+        if (b.state === 'roar') arch = 0.3; // back from the waist, feet planted
       } else if (b.type === 'duelist') {
         const pose = {
           move: [1.15, 0.75, 0.6, 0.3], windup: [1.6, -0.35, 0.4, 0.2], lunge: [0.7, -0.1, 0.2, 0.1],
@@ -436,7 +450,7 @@
         rx = Math.PI / 2 + pitch; rz = -0.12; lx = Math.PI / 2 + pitch - 0.1; lz = 0.5;
       }
       const ease = Math.min(1, dt * fast);
-      TV.Figures.move(v, b, { rx, rz, lx, lz, wx, wz, cut, lean, low, sp, ease, dt, clock });
+      TV.Figures.move(v, b, { rx, rz, lx, lz, wx, wz, cut, lean, arch, low, sp, ease, dt, clock });
       if (v.pose) v.pose();
       v.root.rotation.x = lerp(v.root.rotation.x, b.state === 'stagger' ? 0.25 : lean, ease);
       if (v.rope) {
@@ -465,7 +479,7 @@
   const limbs = []; // [blocky, sculpted] pairs
   function limb(into, skin, sleeve, hx, hy, hz, rx, ry, left) {
     // A hand at (hx,hy,hz) with a sleeve running back toward the camera
-    const parent = new T.Group(), fine = TV.Figures.viewLimb(fineSkin, fineSleeve, left, rx, ry);
+    const parent = new T.Group(), fine = TV.Figures.viewLimb(fineHand, fineSleeve, fineSkin, left, rx, ry);
     fine.position.set(hx, hy, hz);
     into.add(parent, fine);
     limbs.push([parent, fine]);
@@ -491,7 +505,7 @@
     l.position.set(-1, 2, 1);
     hands.add(l);
     const skin = skinMat = new T.MeshLambertMaterial({ color: 0xf0dcd2 }), sleeve = sleeveMat = new T.MeshLambertMaterial({ color: 0x151518 });
-    fineSkin = TV.Figures.cloth({ vertexColors: true }); fineSleeve = TV.Figures.cloth({ vertexColors: true, map: TV.Figures.weave() });
+    fineHand = TV.Figures.cloth({ vertexColors: true }); fineSkin = TV.Figures.cloth({ vertexColors: true }); fineSleeve = TV.Figures.cloth({ vertexColors: true, map: TV.Figures.weave() });
     const spark = hot(4, 3.4, 2.6);
 
     // Pistol in the right hand only, so the left hand is free for the grapple
@@ -561,6 +575,7 @@
     if (!hands) return;
     TV.Corpses.clear();
     for (const [id, v] of [...views]) dropView(id, v);
+    for (const id of [...spare.keys()]) dropSpare(id);
     setLook(look);
     warmUp();
   }
@@ -569,30 +584,46 @@
   function setLook(l) {
     look = l;
     if (!hands) return;
-    const s = TV.Looks.SKINS[l.skin], rgb = TV.Looks.EDGES[l.edge].rgb;
-    skinMat.color.setHex(s.skin); sleeveMat.color.setHex(s.sleeve);
-    fineSkin.color.setHex(s.skin).multiplyScalar(0.36); fineSleeve.color.setHex(s.sleeve).multiplyScalar(1.6);
-    for (const [blocky, fine] of limbs) { blocky.visible = TV.Avatars.style === 'blocky'; fine.visible = !blocky.visible; }
+    const rgb = TV.Looks.EDGES[l.edge].rgb, plain = TV.Avatars.style === 'blocky';
     bladeEdge.material = hot(...rgb);
     trail.material.color.setRGB(...rgb.map((c) => c * 0.44));
-    if (showcase) { hands.remove(showcase.root); for (const m of showcase.owned) m.dispose(); TV.Vrm.free(showcase.root); }
+    const old = showcase;
     showcase = TV.Avatars.make(l.skin, l);
+    // Hands, skin and sleeves to match. The light is close, so pale skin is toned down.
+    const a = showcase.root.userData.arms || TV.Figures.make(l).root.userData.arms, tone = (m, hex) => { const c = m.color.setHex(hex); c.multiplyScalar(0.78 - 0.42 * Math.min(1, Math.max(c.r, c.g, c.b) * 1.6)); };
+    tone(fineHand, a.glove === null ? a.skin : a.glove); tone(fineSkin, a.skin); fineSleeve.color.setHex(a.sleeve).multiplyScalar(0.8);
+    skinMat.color.setHex(a.skin); sleeveMat.color.setHex(0x151518);
+    for (const [blocky, fine] of limbs) { blocky.visible = plain; fine.visible = !plain; fine.children[1].visible = !a.bare; fine.children[2].visible = a.bare; }
     const [gun, sword] = showcase.weapons;
     showcase.root.getObjectByName('handL').add(gun);
     sword.rotation.x = -2.5; sword.rotateY(Math.PI * 0.8); // turn the glowing edge to the camera
     gun.rotation.x = -2.2;
     TV.Figures.stand(showcase);
     hands.add(showcase.root);
+    getReady(showcase, hands, handCam);
+    if (old) { hands.remove(old.root); for (const m of old.owned) m.dispose(); TV.Vrm.free(old.root); }
   }
 
-  function poseShowcase() {
-    const w = innerWidth, on = w > 820, far = 3.7;
+  // In the wardrobe the figure comes closer and can be turned round. left: it stands in the middle of what is right of this
+  const AFAR = 3.7, NEAR = 2.3, stage = { open: false, near: 0, turn: 0, left: 0 };
+  let facing = 0; // stage.turn, smoothed
+  const panelTo = (k) => lerp(Math.min(512, innerWidth), stage.left, k), floorAt = (k) => lerp(-1.12, -1, k);
+  // Where it stands, in pixels: its middle, its feet and the size of a metre. k: 0 beside the menu, 1 in the wardrobe
+  function spot(k = 1) {
+    const m = innerHeight / (2 * Math.tan(handCam.fov * Math.PI / 360) * lerp(AFAR, NEAR, k));
+    return { x: (panelTo(k) + innerWidth) / 2, feet: innerHeight / 2 - floorAt(k) * m, metre: m };
+  }
+  function poseShowcase(dt) {
+    stage.near = calm.matches ? +stage.open : lerp(stage.near, +stage.open, Math.min(1, dt * 8));
+    if (!stage.open && stage.turn) { stage.turn = 0; facing = Math.atan2(Math.sin(facing), Math.cos(facing)); } // back the short way
+    facing = calm.matches ? stage.turn : lerp(facing, stage.turn, Math.min(1, dt * 12));
+    const w = innerWidth, k = stage.near, on = w > 820 || stage.open, far = lerp(AFAR, NEAR, k);
     showcase.root.visible = on;
     gunRig.visible = bladeRig.visible = hookRig.visible = trail.visible = false;
     if (!on) return false;
-    const panel = Math.min(512, w), half = Math.tan(handCam.fov * Math.PI / 360) * far;
-    showcase.root.position.set((panel + (w - panel) / 2) / w * 2 * half * handCam.aspect - half * handCam.aspect, -1.12, -far);
-    showcase.root.rotation.y = Math.PI - 0.35 + (calm.matches ? 0 : Math.sin(clock * 0.35) * 0.4);
+    const panel = panelTo(k), half = Math.tan(handCam.fov * Math.PI / 360) * far;
+    showcase.root.position.set((panel + (w - panel) / 2) / w * 2 * half * handCam.aspect - half * handCam.aspect, floorAt(k), -far);
+    showcase.root.rotation.y = Math.PI - lerp(0.35, 0.2, k) + (calm.matches ? 0 : Math.sin(clock * 0.35) * lerp(0.4, 0.06, k)) + facing;
     const j = showcase.joints;
     j.head.rotation.y = calm.matches ? 0 : Math.sin(clock * 0.5 + 1) * 0.2; j.chest.rotation.x = calm.matches ? 0 : Math.sin(clock * 1.6) * 0.014;
     TV.Figures.drift(showcase, 0.6, 0, 0, calm.matches ? 0 : clock, 0.016);
@@ -871,7 +902,7 @@
 
   // Draw every character and a cut body once, out of sight, so the first kill doesn't stutter
   function warmUp() {
-    for (const [i, type] of Object.keys(TV.Looks.SKINS).entries()) {
+    for (const [i, type] of Object.keys(TV.Looks.FOES).entries()) {
       const v = TV.Avatars.make(type);
       v.root.position.set(i * 3, -20, 0);
       v.root.traverse((o) => { o.frustumCulled = false; });
@@ -914,7 +945,7 @@
     clock += dt;
     const wdt = dt * scale;
     cut = Math.max(0, cut - dt * 5.5); punch = Math.max(0, punch - dt * 5);
-    if (warm > 0 && --warm === 0) TV.Corpses.clear();
+    if (warm > 0 && --warm === 0) { for (const type of Object.keys(TV.Looks.FOES)) addSpare(type, type); TV.Corpses.clear(); }
     const p = match.player, quiet = calm.matches;
     clouds.material.uniforms.time.value = clock;
 
@@ -958,7 +989,7 @@
     if (!live) rope.visible = false;
     const showHands = live && !p.dead;
     if (showHands) { showcase.root.visible = false; poseHands(p, dt); }
-    handPass.enabled = showHands || (!live && poseShowcase());
+    handPass.enabled = showHands || (!live && poseShowcase(dt));
     hurtTint = Math.max(0, hurtTint - dt * 2.5);
     grade.uniforms.time.value = clock;
     grade.uniforms.hurt.value = hurtTint;
@@ -1032,5 +1063,5 @@
   TV.on('grapple', () => { hookPunch = 1; });
   TV.on('land', (e) => { landDip = Math.min(0.28, e.force * 0.012); });
 
-  TV.Render = { init, reset, frame, project, setStyle, setLook: (l) => setLook(TV.Looks.clean(l)), debug: () => ({ renderer, scene, hemi, moon, bloom, gunRig, bladeRig, cam, handCam }) };
+  TV.Render = { init, reset, frame, spare, project, stage, spot, setStyle, setLook: (l) => setLook(TV.Looks.clean(l)), debug: () => ({ renderer, scene, hemi, moon, bloom, gunRig, bladeRig, cam, handCam }) };
 })();

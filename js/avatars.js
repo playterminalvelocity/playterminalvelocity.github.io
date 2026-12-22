@@ -342,11 +342,13 @@
     if (type === 'rival') give('handL', pistol()).scale.setScalar(1.5);
   }
 
-  // A fresh, animatable copy of a character. With a look, they carry the player's weapons instead.
+  // A fresh, animatable copy of a character. With a look, they wear it and carry the player's weapons instead.
+  // The blocky and VRoid models only come as the four enemies, so those show whoever the look is closest to.
   function make(type, look) {
+    const l = look || TV.Looks.enemy(type);
     let v = null;
     if (style !== 'blocky') {
-      v = style === 'vroid' && TV.Vrm.ready(type) ? TV.Vrm.make(type) : TV.Figures.make(type);
+      v = style === 'vroid' && TV.Vrm.ready(type) && TV.Looks.kitOf(l) === TV.Looks.FOES[type] ? TV.Vrm.make(type) : TV.Figures.make(l, !look);
       if (!look) equip(v.root, type);
     } else if (!cache[type]) cache[type] = { gunner, duelist, sniper, rival }[type]();
     const root = v ? v.root : cache[type].clone(true);

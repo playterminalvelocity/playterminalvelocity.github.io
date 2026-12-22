@@ -1,25 +1,92 @@
-// What you can wear and carry.
+// What you can wear and carry: names, colours, kits and what has to be earned.
+// The shapes themselves are in clothes.js and heads.js, under the same slots and ids.
 (() => {
-  const SKINS = {
-    gunner:  { name: 'Stray', skin: 0xf3ddd2, sleeve: 0x151518 },
-    duelist: { name: 'Marrow', skin: 0xf2e4dc, sleeve: 0x121214 },
-    sniper:  { name: 'Hush', skin: 0xe9dcd5, sleeve: 0x1a1b1f },
-    rival:   { name: 'Kestrel', skin: 0xeee0dc, sleeve: 0x5c0e18, locked: 'Beat the wave 5 boss' },
+  // From head to toe. Slots with `none` can be left empty.
+  const SLOTS = {
+    hair: { name: 'Hair' }, hat: { name: 'Headwear', none: true }, face: { name: 'Face' }, mask: { name: 'Mask', none: true }, neck: { name: 'Neck', none: true },
+    top: { name: 'Top' }, coat: { name: 'Jacket', none: true }, arms: { name: 'Arms', none: true }, legs: { name: 'Bottoms' }, feet: { name: 'Shoes' },
   };
-  // Colours above 1 glow
+  const ITEMS = {
+    hair: { static: 'Static Fringe', slip: 'Slipstream Ponytail', vesper: 'Vesper Lengths', road: 'Roadburn Slick-Back', buzz: 'Buzz Cut', crop: 'Crop', locs: 'Locs', twin: 'Twin Tails', stray: 'Stray\'s Hair', marrow: 'Marrow\'s Hair', hush: 'Hush\'s Hair', kestrel: 'Kestrel\'s Hair' },
+    hat: { static: 'Static Headphones', slip: 'Slipstream Visor', vesper: 'Vesper Crown', road: 'Roadburn Goggles', beanie: 'Beanie', horns: 'Horns', stray: 'Stray\'s Clip', hush: 'Hush\'s Hood' },
+    face: { static: 'Black Tears', slip: 'Clear-Eyed', vesper: 'Porcelain', road: 'Patched Up', stray: 'Stray\'s Eyes', marrow: 'Marrow\'s Eyes', hush: 'Hush\'s Eyes', kestrel: 'Kestrel\'s Scar' },
+    mask: { slip: 'Slipstream Respirator', vesper: 'Vesper Veil', road: 'Roadburn Bandana', hush: 'Hush\'s Mask' },
+    neck: { static: 'Static Padlock', slip: 'Slipstream Snood', vesper: 'Vesper Ruff', road: 'Roadburn Collar', stray: 'Stray\'s Scarf', marrow: 'Marrow\'s Feathers', kestrel: 'Kestrel\'s Scarf' },
+    top: { static: 'Static Tee', slip: 'Slipstream Base Layer', vesper: 'Vesper Blouse', road: 'Roadburn Tank', blank: 'Blank Longsleeve', knit: 'Ragged Knit', stray: 'Stray\'s Hoodie', marrow: 'Marrow\'s Ribs', hush: 'Hush\'s Wraps', kestrel: 'Kestrel\'s Undersuit' },
+    coat: { static: 'Static Puffer', slip: 'Slipstream Shell', vesper: 'Vesper Tailcoat', road: 'Roadburn Leather', marrow: 'Marrow\'s Coat', hush: 'Hush\'s Coat', kestrel: 'Kestrel\'s Jacket' },
+    arms: { static: 'Static Wristbands', slip: 'Slipstream Rig', vesper: 'Vesper Gloves', road: 'Roadburn Spikes', wraps: 'Bandages', hush: 'Hush\'s Armband', kestrel: 'Kestrel\'s Plate' },
+    legs: { static: 'Static Baggies', slip: 'Slipstream Cargos', vesper: 'Vesper Pleats', road: 'Roadburn Leathers', blank: 'Blank Joggers', shorts: 'Court Shorts', stray: 'Stray\'s Skirt', marrow: 'Marrow\'s Trousers', hush: 'Hush\'s Trousers', kestrel: 'Kestrel\'s Trousers' },
+    feet: { static: 'Static Skate Shoes', slip: 'Slipstream Split-Toes', vesper: 'Vesper Heels', road: 'Roadburn Stompers', blank: 'Blank High-Tops', stray: 'Stray\'s Boots', marrow: 'Marrow\'s Boots', hush: 'Hush\'s Boots', kestrel: 'Kestrel\'s Boots' },
+  };
+  // A kit is every piece with its id, on the body and skin tone it was made for. wear fills any gaps.
+  const KITS = {
+    static:  { name: 'Static', build: 'f', tone: 2 },
+    slip:    { name: 'Slipstream', build: 'm', tone: 5 },
+    vesper:  { name: 'Vesper', build: 'f', tone: 0 },
+    road:    { name: 'Roadburn', build: 'm', tone: 3 },
+    blank:   { name: 'Blank', build: 'm', tone: 4, wear: { hair: 'crop', face: 'road', hat: 'beanie' } },
+    stray:   { name: 'Stray', build: 'f', tone: 1 },
+    marrow:  { name: 'Marrow', build: 'm', tone: 0 },
+    hush:    { name: 'Hush', build: 'f', tone: 0 },
+    kestrel: { name: 'Kestrel', build: 'm', tone: 0 },
+  };
+  // Pieces with one of these ids come from a boss. Beat them and the whole kit is yours.
+  const BOSSES = { kestrel: { name: 'Kestrel', how: 'Beat Kestrel, the wave 5 boss' } };
+  // The enemies, and the kit each one wears
+  const FOES = { gunner: 'stray', duelist: 'marrow', sniper: 'hush', rival: 'kestrel' };
+
+  const BUILDS = { f: 'Female', m: 'Male' };
+  const TONES = [0xdcd0d2, 0xe8c4b2, 0xdcae92, 0xc58d69, 0xa06e4c, 0x7b4f36, 0x583827, 0x3f281d];
+  const CLOTH = { coal: ['Coal', 0x26262a], ash: ['Ash', 0x73747b], bone: ['Bone', 0xc6bfb1], blood: ['Blood', 0x8a1424], rust: ['Rust', 0x80472a], sulphur: ['Sulphur', 0xb8a03a], moss: ['Moss', 0x475539], midnight: ['Midnight', 0x26365c], plum: ['Plum', 0x563a70] };
+  const HAIR = { ink: ['Ink', 0x26242a], umber: ['Umber', 0x5a3c2c], copper: ['Copper', 0x8f4a28], straw: ['Straw', 0xbf9f6c], silver: ['Silver', 0xc4c6cf], bone: ['Bone', 0xe6e5ea], blood: ['Blood', 0x941a2c], plum: ['Plum', 0x6a4596], ice: ['Ice', 0x8db4d2], moss: ['Moss', 0x5d7347] };
+  const EYES = { ink: ['Black', 0x1c1a20], ash: ['Grey', 0xa4a8b4], ice: ['Ice', 0x8fc4e4], amber: ['Amber', 0xd99a3a], moss: ['Green', 0x7fa65a], plum: ['Violet', 0xa87be0], blood: ['Red', 0xff3a4c] };
+  const dyes = (slot) => (slot === 'hair' ? HAIR : slot === 'face' ? EYES : CLOTH);
+
+  // Blade colours. Above 1 glows.
   const EDGES = {
     white:  { name: 'White', rgb: [3, 3, 3.4], css: '#f4f4ff' },
     red:    { name: 'Red', rgb: [4, 0.18, 0.25], css: '#ff3347' },
     violet: { name: 'Violet', rgb: [1.9, 0.35, 4.2], css: '#a45cff' },
     ice:    { name: 'Ice', rgb: [0.4, 2.3, 4], css: '#5cc8ff' },
   };
-  const has = (table, key) => (Object.prototype.hasOwnProperty.call(table, key) ? key : null);
+  const own = (table, key) => Object.prototype.hasOwnProperty.call(table, key), has = (table, key) => (typeof key === 'string' && own(table, key) ? key : null);
 
-  // Falls back to the defaults for anything it doesn't recognise
-  const clean = (l) => {
-    const q = l && typeof l === 'object' ? l : {};
-    return { skin: has(SKINS, q.skin) || 'gunner', edge: has(EDGES, q.edge) || 'white', gun: has(TV.C.guns, q.gun) || 'pistol' };
-  };
+  // Everything in a kit, slot by slot
+  const wearing = (kit) => Object.fromEntries(Object.keys(SLOTS).map((s) => [s, own(ITEMS[s], kit) ? kit : (KITS[kit].wear || {})[s] || 'none']));
+  // The kit most of somebody's clothes come from, out of some of them
+  function closest(l, kits = Object.keys(KITS)) {
+    let best = null, most = 0;
+    for (const k of kits) { const n = Object.keys(SLOTS).filter((s) => l[s] === k).length; if (n > most) { best = k; most = n; } }
+    return best;
+  }
+  // The enemy somebody looks most like: what older versions of the game and the blocky models show instead
+  const nearest = (l) => { const kit = closest(l, Object.values(FOES)); return Object.keys(FOES).find((k) => FOES[k] === kit) || (l.build === 'm' ? 'duelist' : 'gunner'); };
 
-  TV.Looks = { SKINS, EDGES, clean };
+  // A look anyone can be shown in, whatever we were given: saved by an older version, or sent by somebody online.
+  // Older ones only name an enemy (skin), and get that whole kit.
+  function clean(l) {
+    const q = l && typeof l === 'object' ? l : {}, base = own(FOES, q.skin) ? FOES[q.skin] : 'static', kit = wearing(base), d = q.dye && typeof q.dye === 'object' ? q.dye : {};
+    const out = { skin: '', edge: has(EDGES, q.edge) || 'white', gun: has(TV.C.guns, q.gun) || 'pistol', build: has(BUILDS, q.build) || KITS[base].build, tone: Number.isInteger(q.tone) && q.tone >= 0 && q.tone < TONES.length ? q.tone : KITS[base].tone, dye: {} };
+    for (const s of Object.keys(SLOTS)) {
+      out[s] = has(ITEMS[s], q[s]) || (q[s] === 'none' && SLOTS[s].none ? 'none' : kit[s]);
+      if (has(dyes(s), d[s])) out.dye[s] = d[s];
+    }
+    out.skin = nearest(out);
+    return out;
+  }
+  const foe = Object.fromEntries(Object.keys(FOES).map((k) => [k, null]));
+  const enemy = (type) => foe[type] || (foe[type] = clean({ skin: type, edge: 'red' }));
+
+  // Put on a whole kit, keeping the body, skin and weapons
+  const wear = (l, kit) => clean({ ...l, ...wearing(kit), dye: {} });
+  // The kit somebody has all of, dyed or not
+  const kitOf = (l) => Object.keys(KITS).find((k) => { const w = wearing(k); return Object.keys(SLOTS).every((s) => l[s] === w[s]); }) || null;
+  // Swap anything still to be earned for the piece in `safe`: what they had on before, or a kit anybody can wear
+  function earned(l, bosses, safe = wearing('static')) {
+    const out = { ...l, dye: { ...l.dye } }, had = safe.dye || {};
+    for (const s of Object.keys(SLOTS)) if (own(BOSSES, l[s]) && !bosses.includes(l[s])) { out[s] = safe[s]; delete out.dye[s]; if (had[s]) out.dye[s] = had[s]; }
+    return clean(out);
+  }
+
+  TV.Looks = { SLOTS, ITEMS, KITS, BOSSES, FOES, BUILDS, TONES, EDGES, dyes, wearing, closest, clean, enemy, wear, kitOf, earned };
 })();

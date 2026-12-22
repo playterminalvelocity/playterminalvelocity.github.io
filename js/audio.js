@@ -69,6 +69,7 @@
   });
   TV.on('guard', () => { noise('highpass', 2500, 6000, 0.07, 0.2); tone('triangle', 900, 700, 0.05, 0.08); });
   TV.on('switch', (e) => { tone('square', e.weapon ? 520 : 300, e.weapon ? 780 : 420, 0.05, 0.08); noise('bandpass', 2400, 1200, 0.08, 0.15); });
+  TV.on('wear', () => { noise('bandpass', 900, 2600, 0.1, 0.16, 0.7); tone('triangle', 210, 150, 0.05, 0.1); }); // cloth
   TV.on('wallrun', () => noise('bandpass', 400, 1400, 0.3, 0.3, 1.2));
   TV.on('thunder', (e) => setTimeout(() => {
     noise('lowpass', 260, 40, 2.6, 0.55, 0.5);

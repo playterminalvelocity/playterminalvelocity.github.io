@@ -5,14 +5,14 @@
 
   // ---------- Settings ----------
   const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, models: 'sculpted', name: '', mode: 'ffa', map: 'random' };
-  const best = { wave: 0, score: 0, boss: false };
+  const best = { wave: 0, score: 0, boss: false, fresh: '' }; // fresh: a kit that has been won and not looked at yet
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem('tv.settings') || '{}'));
     Object.assign(best, JSON.parse(localStorage.getItem('tv.best') || '{}'));
   } catch (e) { /* storage blocked: defaults are fine */ }
   const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignore */ } };
-  settings.look = TV.Looks.clean(settings.look);
-  if (TV.Looks.SKINS[settings.look.skin].locked && !best.boss) settings.look.skin = 'gunner';
+  const beaten = () => (best.boss ? ['kestrel'] : []); // the bosses whose clothes you have won
+  settings.look = TV.Looks.earned(TV.Looks.clean(settings.look), beaten());
   TV.settings = settings;
 
   // Best runs on this computer, highest score first
@@ -101,11 +101,17 @@
   });
   // ---------- State and menus ----------
   let state = 'menu', match = new TV.Match('practice', settings.look);
-  let hitstop = 0, slow = 0, deadT = 0, scale = 1;
+  let hitstop = 0, slow = 0, deadT = 0, scale = 1, won = false; // won: a boss fell for the first time in this run
 
   function show(id) {
+    if (id !== 'wardrobe' && !$('wardrobe').hidden) {
+      TV.Wardrobe.close();
+      if (best.fresh) { best.fresh = ''; save('tv.best', best); } // they have seen it now
+    }
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
-    document.body.classList.toggle('playing', !id);
+    document.body.classList.toggle('playing', !id); document.body.classList.toggle('dressing', id === 'wardrobe');
+    $('view').style.cursor = '';
+    TV.Render.stage.open = id === 'wardrobe';
     const first = id && $(id).querySelector('button');
     if (first) first.focus({ preventScroll: true });
   }
@@ -154,7 +160,7 @@
     TV.Net.cancel();
     leaveOnline();
     match = new TV.Match(mode, settings.look);
-    hitstop = slow = deadT = 0;
+    hitstop = slow = deadT = 0; won = false;
     TV.Render.reset(); TV.Hud.reset();
     return enter(noLock);
   }
@@ -181,6 +187,12 @@
     leaveFullscreen();
     $('best').textContent = best.wave ? `Best run: wave ${best.wave}, ${best.score.toLocaleString()} points` : 'No runs yet';
     show('menu');
+    $('dress').classList.toggle('fresh', !!best.fresh);
+  }
+  function openWardrobe() {
+    if (state !== 'menu') showMenu();
+    show('wardrobe');
+    TV.Wardrobe.open();
   }
 
   function fillStats(rows) {
@@ -196,7 +208,7 @@
   const hosted = location.protocol.startsWith('http') && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   const O = C.online;
   const guest = Math.floor(100 + Math.random() * 900);
-  const myName = () => settings.name || `${TV.Looks.SKINS[settings.look.skin].name} ${guest}`;
+  const myName = () => settings.name || `${TV.Looks.KITS[TV.Looks.closest(settings.look)].name} ${guest}`;
   const who = () => ({ name: myName(), look: settings.look });
   const hello = (kind) => ({ v: TV.Online.VERSION, mode: kind, name: myName(), look: settings.look });
 
@@ -349,6 +361,8 @@
       ['Parries', `${match.parries} (${match.perfects} perfect)`], ['Top speed', `${Math.round(match.topSpeed)} m/s`],
     ]);
     $('again').textContent = 'Drop in again';
+    $('prize').hidden = $('try').hidden = !won;
+    $('prize').textContent = won ? 'You beat Kestrel. The whole kit is yours: hair, jacket, boots and everything between.' : '';
     show('over');
   }
 
@@ -364,9 +378,8 @@
   TV.on('bossDown', (e) => {
     slow = 1.2;
     if (e.practice || best.boss) return;
-    best.boss = true; save('tv.best', best);
-    paintLook();
-    setTimeout(() => TV.emit('callout', { text: 'NEW LOOK UNLOCKED: KESTREL', tone: 'good' }), 2600);
+    best.boss = won = true; best.fresh = 'kestrel'; save('tv.best', best);
+    setTimeout(() => TV.emit('callout', { text: 'KESTREL\'S KIT UNLOCKED', tone: 'good' }), 2600);
   });
 
   // ---------- Loop ----------
@@ -422,9 +435,7 @@
   // ---------- Looks ----------
   function paintLook() {
     const L = TV.Looks, box = $('look');
-    const groups = [
-      ['skin', 'Character', L.SKINS], ['edge', 'Blade', L.EDGES], ['gun', 'Gun', { pistol: { name: 'Pistol' }, rifle: { name: 'Rifle' } }],
-    ];
+    const groups = [['edge', 'Blade', L.EDGES], ['gun', 'Gun', { pistol: { name: 'Pistol' }, rifle: { name: 'Rifle' } }]];
     const sets = document.createElement('fieldset'), head = document.createElement('legend');
     head.textContent = 'Models';
     sets.append(head);
@@ -441,9 +452,7 @@
       set.append(legend);
       for (const [id, item] of Object.entries(table)) {
         const label = document.createElement('label'), radio = document.createElement('input'), name = document.createElement('span');
-        const locked = item.locked && !best.boss;
-        radio.type = 'radio'; radio.name = `look-${key}`; radio.checked = settings.look[key] === id; radio.disabled = !!locked;
-        name.textContent = locked ? `${item.name}: ${item.locked.toLowerCase()}` : item.name;
+        radio.type = 'radio'; radio.name = `look-${key}`; radio.checked = settings.look[key] === id; name.textContent = item.name;
         if (item.css) { name.style.setProperty('--swatch', item.css); name.className = 'swatch'; }
         radio.addEventListener('change', () => {
           settings.look = { ...settings.look, [key]: id };
@@ -492,7 +501,7 @@
         waves: () => start('waves'), practice: () => start('practice'),
         resume: () => enter(), restart: () => start(match.mode), quit: showMenu,
         online: () => showOnline(), find: () => findMatch(), host: hostPrivate, join: joinPrivate, copy: copyInvite, ready: () => readyUp(),
-        swap: () => match.online && match.switchTeam(), unhost: () => showOnline(),
+        swap: () => match.online && match.switchTeam(), unhost: () => showOnline(), wardrobe: openWardrobe,
       })[act.dataset.act]();
     });
     $('join-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinPrivate(); });
@@ -500,6 +509,15 @@
     $('player-name').addEventListener('input', (e) => { settings.name = e.target.value.trim() ? TV.Online.cleanName(e.target.value) : ''; save('tv.settings', settings); });
     paintLook();
     TV.Render.setLook(settings.look);
+    const wear = (l) => { const lit = l.edge !== settings.look.edge; settings.look = l; save('tv.settings', settings); if (lit) paintLook(); };
+    TV.Wardrobe.init({
+      look: () => settings.look, wear, beaten, fresh: () => best.fresh, leave: showMenu,
+      blocky: () => TV.Avatars.style === 'blocky', sculpt: () => { settings.models = 'sculpted'; save('tv.settings', settings); TV.Render.setStyle('sculpted'); paintLook(); },
+    });
+    // The figure beside the menu is a way in too
+    const view = $('view'), over = (e) => { if ($('menu').hidden || innerWidth <= 820) return false; const { x, feet, metre } = TV.Render.spot(0); return Math.abs(e.clientX - x) < metre * 0.4 && e.clientY < feet && e.clientY > feet - metre * 2; };
+    view.addEventListener('pointermove', (e) => { if (!$('menu').hidden) view.style.cursor = over(e) ? 'pointer' : ''; });
+    view.addEventListener('click', (e) => { if (over(e)) openWardrobe(); });
     showMenu();
     const invite = location.hash.match(/^#(?:join|duel)=([A-Za-z0-9]+)/); // opened from an invite link
     if (invite) {

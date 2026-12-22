@@ -149,6 +149,7 @@
     get enemies() { return [...this.people.values()].filter((p) => p.bot && p.in && this.enemy(p)); }
     get allies() { return [...this.people.values()].filter((p) => p.bot && p.in && !this.enemy(p)); }
     get everyone() { return [...this.people.values()].filter((p) => p.bot && p.in && !p.bot.dead).map((p) => p.bot); }
+    get cast() { return [...this.people.values()].filter((p) => p.bot).map((p) => p.bot); } // the others in the room, in the arena or not
     get fighting() { return this.phase === 'live'; }
     get matchPoint() { return this.teams ? Math.max(...this.points) >= this.rules.wins - 1 : this.leader().kills >= this.rules.kills - 3; }
     get heat() { return this.phase === 'wait' || this.phase === 'soon' ? 1 : this.phase === 'over' ? 2 : this.matchPoint ? 4 : 3; }
