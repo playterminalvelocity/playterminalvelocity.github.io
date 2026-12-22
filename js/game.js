@@ -1,0 +1,515 @@
+// Input, menus and the main loop.
+(() => {
+  const C = TV.C;
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- Settings ----------
+  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, models: 'sculpted', name: '', mode: 'ffa', map: 'random' };
+  const best = { wave: 0, score: 0, boss: false };
+  try {
+    Object.assign(settings, JSON.parse(localStorage.getItem('tv.settings') || '{}'));
+    Object.assign(best, JSON.parse(localStorage.getItem('tv.best') || '{}'));
+  } catch (e) { /* storage blocked: defaults are fine */ }
+  const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignore */ } };
+  settings.look = TV.Looks.clean(settings.look);
+  if (TV.Looks.SKINS[settings.look.skin].locked && !best.boss) settings.look.skin = 'gunner';
+  TV.settings = settings;
+
+  // Best runs on this computer, highest score first
+  const RUNS = 5;
+  let runs = [];
+  try {
+    const kept = JSON.parse(localStorage.getItem('tv.runs') || '[]');
+    if (Array.isArray(kept)) runs = kept.filter((r) => r && [r.score, r.wave, r.kills === null ? 0 : r.kills].every(Number.isFinite));
+  } catch (e) { /* unreadable: start a new list */ }
+  if (!runs.length && best.score) runs = [{ score: best.score, wave: best.wave, kills: null }]; // from before runs were listed
+  function saveRun(m) {
+    if (!m.score) return;
+    runs = [...runs, { score: m.score, wave: m.wave, kills: m.kills }].sort((a, b) => b.score - a.score).slice(0, RUNS);
+    save('tv.runs', runs);
+  }
+
+  // ---------- Input ----------
+  const input = {};
+  const held = new Set();
+  const EDGES = ['jumpP', 'dashP', 'grappleP', 'fireP', 'parryP', 'reloadP', 'cycle'];
+  function clearInput() {
+    Object.assign(input, { f: 0, s: 0, jump: false, slide: false, grapple: false, fire: false, slot: -1 });
+    for (const k of EDGES) input[k] = false;
+    held.clear();
+  }
+  clearInput();
+  const axes = () => {
+    const on = (...k) => k.some((c) => held.has(c)) ? 1 : 0;
+    input.f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown');
+    input.s = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
+    input.jump = !!on('Space');
+    input.slide = !!on('ControlLeft', 'ControlRight', 'KeyC');
+  };
+  const PRACTICE = ['gunner', 'sniper', 'duelist', 'rival'];
+
+  addEventListener('keydown', (e) => {
+    if (state !== 'playing') return;
+    if (e.code === 'Escape') { pause(); return; }
+    // Stop Ctrl+S, Ctrl+D and friends while sliding. Ctrl+W can only be caught in fullscreen.
+    if (e.ctrlKey || ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+    if (e.repeat) return;
+    held.add(e.code);
+    axes();
+    if (e.code === 'Space') input.jumpP = true;
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.dashP = true;
+    if (e.code === 'KeyF') input.parryP = true;
+    if (e.code === 'KeyR') input.reloadP = true;
+    if (e.code === 'KeyQ') input.cycle = true;
+    if (e.code === 'Digit1') input.slot = 0;
+    if (e.code === 'Digit2') input.slot = 1;
+    if (e.code === 'KeyB' && match.mode === 'practice') {
+      match.setPractice(PRACTICE[(PRACTICE.indexOf(match.practiceType) + 1) % PRACTICE.length]);
+    }
+  });
+  addEventListener('keyup', (e) => { held.delete(e.code); axes(); });
+  addEventListener('mousedown', (e) => {
+    if (state !== 'playing') return;
+    if (e.button === 0) input.fire = input.fireP = true;
+    if (e.button === 2) input.grapple = input.grappleP = true;
+  });
+  addEventListener('mouseup', (e) => {
+    if (e.button === 0) input.fire = false;
+    if (e.button === 2) input.grapple = false;
+  });
+  let wheelAt = 0;
+  addEventListener('wheel', (e) => {
+    if (state !== 'playing' || Math.abs(e.deltaY) < 1) return;
+    e.preventDefault();
+    const now = performance.now();
+    if (now - wheelAt < 140) return; // one notch per switch, even on touchpads
+    wheelAt = now;
+    input.cycle = true;
+  }, { passive: false });
+  addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('mousemove', (e) => {
+    if (state !== 'playing' || !document.pointerLockElement || match.player.dead) return;
+    if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; // browser glitch spikes
+    const k = 0.0022 * settings.sens, p = match.player;
+    p.yaw -= e.movementX * k;
+    p.pitch = TV.clamp(p.pitch - e.movementY * k, -1.55, 1.55);
+  });
+  addEventListener('blur', () => { if (state === 'playing') pause(); });
+  // Safety net for Ctrl+W where fullscreen keyboard capture isn't available (Firefox)
+  addEventListener('beforeunload', (e) => {
+    if (state === 'playing' || state === 'paused') { e.preventDefault(); e.returnValue = ''; }
+  });
+  // ---------- State and menus ----------
+  let state = 'menu', match = new TV.Match('practice', settings.look);
+  let hitstop = 0, slow = 0, deadT = 0, scale = 1;
+
+  function show(id) {
+    for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
+    document.body.classList.toggle('playing', !id);
+    const first = id && $(id).querySelector('button');
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  async function lockMouse() {
+    const c = $('view');
+    try { await c.requestPointerLock({ unadjustedMovement: true }); }
+    catch (e) { if (e && e.name === 'NotSupportedError') await c.requestPointerLock(); else throw e; }
+  }
+
+  // Fullscreen lets Chrome and Edge hand us Ctrl+W, so sliding forward can't close the tab.
+  function goFullscreen() {
+    if (!settings.fullscreen || document.fullscreenElement || !document.documentElement.requestFullscreen) return null;
+    return document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+      .then(() => navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock())
+      .catch(() => {});
+  }
+
+  function leaveFullscreen() {
+    if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+
+  async function enter(noLock) {
+    TV.Audio.start(); TV.Music.start();
+    $('lock-note').hidden = true;
+    clearInput();
+    if (!noLock) {
+      const fs = goFullscreen(); // both requests must start inside the same click
+      try { await lockMouse(); await fs; } catch (e) {
+        // Chrome refuses to re-capture for about a second after Esc.
+        state = 'paused'; showPause();
+        $('lock-note').textContent = e && e.name === 'WrongDocumentError'
+          ? 'This window can\'t capture the mouse. Open the game in Chrome, Edge or Firefox instead.'
+          : 'The browser needs a second before it can capture the mouse again. Press Resume once more.';
+        $('lock-note').hidden = false;
+        return;
+      }
+    }
+    state = 'playing';
+    last = performance.now(); acc = 0;
+    show(null);
+  }
+
+  function start(mode, noLock) {
+    TV.Net.cancel();
+    leaveOnline();
+    match = new TV.Match(mode, settings.look);
+    hitstop = slow = deadT = 0;
+    TV.Render.reset(); TV.Hud.reset();
+    return enter(noLock);
+  }
+
+  function showPause() {
+    $('pause-mode').textContent = match.online ? 'The match keeps running while you are here. Main menu leaves it.'
+      : match.mode === 'waves' ? `Wave ${match.wave}, score ${match.score.toLocaleString()}` : 'Parry practice';
+    $('restart').hidden = match.online;
+    show('pause');
+  }
+
+  function pause() {
+    if (state !== 'playing') return;
+    state = 'paused';
+    clearInput();
+    if (document.pointerLockElement) document.exitPointerLock();
+    showPause();
+  }
+
+  function showMenu() {
+    state = 'menu';
+    TV.Net.cancel();
+    leaveOnline();
+    leaveFullscreen();
+    $('best').textContent = best.wave ? `Best run: wave ${best.wave}, ${best.score.toLocaleString()} points` : 'No runs yet';
+    show('menu');
+  }
+
+  function fillStats(rows) {
+    $('stats').replaceChildren(...rows.flatMap(([k, v]) => {
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = k; dd.textContent = v;
+      return [dt, dd];
+    }));
+  }
+
+  // ---------- Online ----------
+  const joinUrl = (code) => `${location.origin}${location.pathname}#join=${code}`;
+  const hosted = location.protocol.startsWith('http') && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  const O = C.online;
+  const guest = Math.floor(100 + Math.random() * 900);
+  const myName = () => settings.name || `${TV.Looks.SKINS[settings.look.skin].name} ${guest}`;
+  const who = () => ({ name: myName(), look: settings.look });
+  const hello = (kind) => ({ v: TV.Online.VERSION, mode: kind, name: myName(), look: settings.look });
+
+  function onlineView(name, text = '') {
+    for (const el of document.querySelectorAll('[data-online]')) el.hidden = el.dataset.online !== name;
+    $('online-status').textContent = text;
+  }
+
+  function showOnline(text = '') {
+    state = 'menu';
+    TV.Net.cancel();
+    leaveOnline();
+    if (document.pointerLockElement) document.exitPointerLock();
+    leaveFullscreen();
+    paintModes();
+    onlineView('start', text);
+    show('online');
+  }
+
+  // Radio buttons for the modes, and for the maps that suit the chosen one
+  function chips(id, key, items, change) {
+    const set = $(id), legend = set.querySelector('legend');
+    set.replaceChildren(legend, ...items.map(([value, title]) => {
+      const label = document.createElement('label'), radio = document.createElement('input'), name = document.createElement('span');
+      radio.type = 'radio'; radio.name = id; radio.checked = settings[key] === value; name.textContent = title;
+      radio.addEventListener('change', () => { settings[key] = value; save('tv.settings', settings); change(); });
+      label.append(radio, name);
+      return label;
+    }));
+  }
+  function paintModes() {
+    $('player-name').placeholder = myName();
+    if (!O.modes[settings.mode]) settings.mode = 'ffa';
+    const list = O.modes[settings.mode].maps;
+    if (!list.includes(settings.map)) settings.map = 'random';
+    const notes = () => {
+      $('mode-note').textContent = O.modes[settings.mode].note;
+      $('map-note').textContent = settings.map === 'random' ? 'A different map every match.' : `${TV.World.maps[settings.map].note}.`;
+    };
+    chips('modes', 'mode', Object.entries(O.modes).map(([id, m]) => [id, m.name]), paintModes);
+    chips('maps', 'map', [['random', 'Random'], ...list.map((m) => [m, TV.World.maps[m].name])], notes);
+    notes();
+  }
+
+  // Switch to another match: the one we found, or the one we go back to
+  function swap(next) {
+    const old = match;
+    match = next;
+    if (old.online && !old.lost) old.quit();
+    hitstop = slow = deadT = 0;
+    TV.Render.reset(); TV.Hud.reset();
+  }
+  function leaveOnline() {
+    if (match.online) swap(new TV.Match('practice', settings.look));
+  }
+
+  // Public: straight into an arena to warm up while we look
+  function findMatch(noLock) {
+    TV.Net.cancel();
+    seek(settings.mode);
+    return enter(noLock);
+  }
+  function seek(kind) {
+    const o = { mode: kind, pub: true, ...who() };
+    swap(new TV.Online(o));
+    TV.Net.search(kind, hello(kind), {
+      room: (room, welcome) => {
+        if (!match.online || !match.pub) { room.close(); return; }
+        if (welcome) swap(new TV.Online(o, room, welcome)); else match.attach(room);
+      },
+      fail: (text) => showOnline(text),
+    });
+  }
+
+  const lobby = (room, welcome, code) => {
+    swap(new TV.Online({ mode: settings.mode, map: settings.map, code, ...who() }, room, welcome));
+    onlineView('lobby');
+    $('code').textContent = code;
+    $('copy').textContent = hosted ? 'Copy invite link' : 'Copy code';
+    $('copy').dataset.text = hosted ? joinUrl(code) : code;
+    paintLobby();
+    $('ready').focus();
+  };
+  function hostPrivate() {
+    onlineView('busy', 'Setting up the match.');
+    TV.Net.host({ room: lobby, fail: (text) => showOnline(text) });
+  }
+  function joinPrivate() {
+    const code = TV.Net.cleanCode($('join-code').value);
+    $('join-code').value = code;
+    if (code.length !== TV.Net.SIZE) { onlineView('start', `Codes are ${TV.Net.SIZE} letters and numbers.`); $('join-code').focus(); return; }
+    onlineView('busy', 'Connecting.');
+    TV.Net.join(code, { ...hello(''), mode: '' }, { room: (room, welcome) => lobby(room, welcome, code), fail: (text) => showOnline(text) });
+  }
+
+  function paintLobby() {
+    if (!match.online || match.pub || state !== 'menu') return;
+    const people = [...match.people.values()], rules = match.rules, going = !['wait', 'soon'].includes(match.phase);
+    $('online-status').textContent = `${rules.name} on ${TV.World.maps[TV.World.map].name}. ${going ? 'The match has started, and you can still join in.'
+      : people.length < 2 ? 'Waiting for friends to join. Keep this page open.' : 'Starts when everyone is ready.'}`;
+    const list = (title, l) => {
+      const box = document.createElement('div'), h = document.createElement('h4'), ul = document.createElement('ul');
+      h.textContent = title;
+      for (const p of l) {
+        const li = document.createElement('li'), s = document.createElement('span');
+        li.textContent = p.name; s.textContent = p.in ? 'Ready' : 'In the lobby';
+        if (p.id === match.meId) li.className = 'me';
+        li.append(s); ul.append(li);
+      }
+      if (!l.length) { const li = document.createElement('li'), s = document.createElement('span'); s.textContent = 'Empty'; li.append(s); ul.append(li); }
+      box.append(h, ul);
+      return box;
+    };
+    $('players').replaceChildren(...(match.teams ? [0, 1].map((t) => list(t === match.me.team ? 'Your team' : 'Other team', people.filter((p) => p.team === t))) : [list(`Players, ${people.length} of ${rules.max}`, people)]));
+    $('swap').hidden = !match.teams || rules.size < 2 || going;
+  }
+  TV.on('roster', () => setTimeout(paintLobby, 0));
+
+  async function copyInvite() {
+    const b = $('copy'), text = b.dataset.text, label = b.textContent;
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+    catch (e) { b.textContent = text; return; }
+    setTimeout(() => { b.textContent = label; }, 1400);
+  }
+
+  async function readyUp(noLock) {
+    if (!match.online || match.lost) return;
+    await enter(noLock);
+    if (match.online && !match.lost) match.enterArena();
+  }
+
+  TV.on('onlineLost', (e) => setTimeout(() => { // after the current step has finished
+    if (!match.online || !match.lost || match.lost === 'quit') return;
+    if (e.pub) { // stay in, and look for another
+      seek(e.mode);
+      TV.emit('callout', { text: 'THE HOST LEFT', tone: 'warn' });
+    } else { clearInput(); showOnline(e.why); }
+  }, 0));
+  function showResults() {
+    state = 'over';
+    if (document.pointerLockElement) document.exitPointerLock();
+    const record = match.score > best.score;
+    saveRun(match);
+    if (record) { best.score = match.score; best.wave = match.wave; save('tv.best', best); }
+    $('over-title').textContent = record ? 'New best run' : `Down on wave ${match.wave}`;
+    fillStats([
+      ['Wave', match.wave], ['Score', match.score.toLocaleString()], ['Kills', match.kills],
+      ['Best style', C.style.ranks[match.style.best]], ['Finishers', match.finishers],
+      ['Parries', `${match.parries} (${match.perfects} perfect)`], ['Top speed', `${Math.round(match.topSpeed)} m/s`],
+    ]);
+    $('again').textContent = 'Drop in again';
+    show('over');
+  }
+
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) pause(); });
+  TV.on('died', () => { if (!match.online) deadT = 1.4; });
+  // Freeze frames. Online play can't stop the clock, so there it is only the camera that reacts.
+  const freeze = (t) => { hitstop = Math.max(hitstop, t); };
+  TV.on('parry', (e) => freeze(e.perfect ? C.stop.perfect : C.stop.parry));
+  TV.on('clash', () => freeze(C.stop.parry));
+  TV.on('hit', (e) => {
+    if (e.finisher) { freeze(C.stop.finisher); slow = C.stop.slow; } else if (e.kill && e.melee) freeze(C.stop.cut);
+  });
+  TV.on('bossDown', (e) => {
+    slow = 1.2;
+    if (e.practice || best.boss) return;
+    best.boss = true; save('tv.best', best);
+    paintLook();
+    setTimeout(() => TV.emit('callout', { text: 'NEW LOOK UNLOCKED: KESTREL', tone: 'good' }), 2600);
+  });
+
+  // ---------- Loop ----------
+  let last = performance.now(), acc = 0;
+
+  function advance(dt) {
+    scale = 1;
+    if (!match.online) {
+      if (match.player.dead) scale = 0.35;
+      if (slow > 0) { slow -= dt; scale = Math.min(scale, 0.4); }
+      if (hitstop > 0) { hitstop -= dt; scale = 0.02; }
+    }
+    acc += dt * scale;
+    while (acc >= C.STEP) {
+      match.tick(input, C.STEP);
+      for (const k of EDGES) input[k] = false;
+      input.slot = -1;
+      acc -= C.STEP;
+    }
+    if (deadT > 0) { deadT -= dt; if (deadT <= 0) showResults(); }
+  }
+
+  function frame(now) {
+    const dt = TV.clamp((now - last) / 1000, 0, 0.1);
+    last = now;
+    const running = state === 'playing' || match.online;
+    if (running) advance(dt);
+    const live = state !== 'menu';
+    TV.Render.frame(match, acc / C.STEP, state === 'paused' && !match.online ? 0 : dt, live, running ? scale : 1);
+    TV.Hud.frame(match, dt, live && state !== 'over', state === 'playing' && held.has('Tab') ? runs : null);
+    TV.Audio.wind(state === 'playing' ? match.player.speed : 0);
+    TV.Music.set(heat(live), state !== 'playing', state === 'menu');
+    requestAnimationFrame(frame);
+  }
+
+  // How heavy the music should be, 0 to 4
+  function heat(live) {
+    if (match.online) return live ? match.heat : 0;
+    if (!live || match.player.dead) return 0;
+    if (match.mode === 'practice') return match.boss ? 3 : 1;
+    if (match.boss) return match.boss.phase === 2 ? 4 : 3;
+    return match.hostiles ? Math.min(4, 1 + match.style.rank) : 1;
+  }
+
+  // Browsers stop drawing hidden tabs. Keep an online match alive so the other player isn't dropped.
+  setInterval(() => {
+    const now = performance.now();
+    if (!match.online || now - last < 400) return;
+    advance(Math.min(1.5, (now - last) / 1000));
+    last = now;
+  }, 250);
+
+  // ---------- Looks ----------
+  function paintLook() {
+    const L = TV.Looks, box = $('look');
+    const groups = [
+      ['skin', 'Character', L.SKINS], ['edge', 'Blade', L.EDGES], ['gun', 'Gun', { pistol: { name: 'Pistol' }, rifle: { name: 'Rifle' } }],
+    ];
+    const sets = document.createElement('fieldset'), head = document.createElement('legend');
+    head.textContent = 'Models';
+    sets.append(head);
+    for (const [id, title] of [['blocky', 'Blocky'], ['sculpted', 'Sculpted'], ...(TV.Vrm.any() ? [['vroid', 'VRoid']] : [])]) {
+      const label = document.createElement('label'), radio = document.createElement('input'), name = document.createElement('span');
+      radio.type = 'radio'; radio.name = 'models'; radio.checked = TV.Avatars.style === id; name.textContent = title;
+      radio.addEventListener('change', () => { settings.models = id; save('tv.settings', settings); TV.Render.setStyle(id); });
+      label.append(radio, name);
+      sets.append(label);
+    }
+    box.replaceChildren(...groups.map(([key, title, table]) => {
+      const set = document.createElement('fieldset'), legend = document.createElement('legend');
+      legend.textContent = title;
+      set.append(legend);
+      for (const [id, item] of Object.entries(table)) {
+        const label = document.createElement('label'), radio = document.createElement('input'), name = document.createElement('span');
+        const locked = item.locked && !best.boss;
+        radio.type = 'radio'; radio.name = `look-${key}`; radio.checked = settings.look[key] === id; radio.disabled = !!locked;
+        name.textContent = locked ? `${item.name}: ${item.locked.toLowerCase()}` : item.name;
+        if (item.css) { name.style.setProperty('--swatch', item.css); name.className = 'swatch'; }
+        radio.addEventListener('change', () => {
+          settings.look = { ...settings.look, [key]: id };
+          save('tv.settings', settings);
+          TV.Render.setLook(settings.look);
+        });
+        label.append(radio, name);
+        set.append(label);
+      }
+      return set;
+    }), sets);
+  }
+
+  // Browsers only allow sound after a click or key press, so the menu music waits for the first one
+  for (const type of ['click', 'keydown']) {
+    addEventListener(type, () => { if (state === 'menu') { TV.Audio.start(); TV.Music.start(); } });
+  }
+
+  function boot() {
+    if (!window.THREE) { $('load-error').hidden = false; $('menu').hidden = true; return; }
+    TV.Avatars.use(settings.models);
+    TV.Render.init($('view'));
+    TV.on('character', () => { paintLook(); if (TV.Avatars.style === 'vroid') TV.Render.setStyle('vroid'); });
+    TV.Vrm.load();
+    TV.Hud.init($('hud'));
+    for (const el of document.querySelectorAll('[data-set]')) {
+      const key = el.dataset.set, outs = document.querySelectorAll(`[data-out="${key}"]`);
+      const text = () => (key === 'vol' || key === 'music' ? `${Math.round(settings[key] * 100)}%` : key === 'fov' ? `${settings.fov}°` : key === 'sens' ? settings.sens.toFixed(2) : '');
+      const paint = () => {
+        outs.forEach((o) => { o.textContent = text(); });
+        document.querySelectorAll(`[data-set="${key}"]`).forEach((i) => {
+          if (i.type === 'checkbox') i.checked = !!settings[key]; else i.value = settings[key];
+        });
+      };
+      el.addEventListener('input', () => {
+        settings[key] = el.type === 'checkbox' ? el.checked : Number(el.value);
+        paint(); save('tv.settings', settings);
+        if (key === 'fullscreen' && !el.checked) leaveFullscreen();
+      });
+      paint();
+    }
+    document.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-act]');
+      if (!act) return;
+      ({
+        waves: () => start('waves'), practice: () => start('practice'),
+        resume: () => enter(), restart: () => start(match.mode), quit: showMenu,
+        online: () => showOnline(), find: () => findMatch(), host: hostPrivate, join: joinPrivate, copy: copyInvite, ready: () => readyUp(),
+        swap: () => match.online && match.switchTeam(), unhost: () => showOnline(),
+      })[act.dataset.act]();
+    });
+    $('join-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinPrivate(); });
+    $('player-name').value = settings.name = typeof settings.name === 'string' && settings.name ? TV.Online.cleanName(settings.name) : '';
+    $('player-name').addEventListener('input', (e) => { settings.name = e.target.value.trim() ? TV.Online.cleanName(e.target.value) : ''; save('tv.settings', settings); });
+    paintLook();
+    TV.Render.setLook(settings.look);
+    showMenu();
+    const invite = location.hash.match(/^#(?:join|duel)=([A-Za-z0-9]+)/); // opened from an invite link
+    if (invite) {
+      $('join-code').value = TV.Net.cleanCode(invite[1]);
+      history.replaceState(null, '', location.pathname + location.search);
+      showOnline('You have been invited to a match. Press Join to connect.');
+    }
+    requestAnimationFrame(frame);
+  }
+
+  TV.Game = { start, pause, showOnline, findMatch, hostPrivate, joinPrivate, readyUp, input, advance, get match() { return match; }, get state() { return state; } };
+  boot();
+})();

@@ -1,0 +1,95 @@
+// Every number that affects game feel lives here. Units: metres, seconds.
+window.TV = window.TV || {};
+
+TV.C = {
+  STEP: 1 / 120, // fixed simulation step
+
+  move: {
+    runSpeed: 9.5, crouchSpeed: 4.5, groundAccel: 12, friction: 7,
+    airAccel: 2.2, airGainCap: 14, airGain: 3,
+    gravity: 25, jump: 9.2, coyote: 0.1, jumpBuffer: 0.12, stepUp: 0.55,
+    wallJumpUp: 8.6, wallJumpOut: 8, wallGrace: 0.15,
+    softCap: 30, softDrag: 1.5,
+    standH: 1.8, crouchH: 1.0, eyeStand: 1.62, eyeCrouch: 0.85,
+  },
+  slide: { minSpeed: 5, boost: 4.5, boostMax: 20, boostCd: 1.0, friction: 0.55, jumpBonus: 1.5 },
+  dash: { speed: 32, time: 0.14, exitMin: 15, exitBonus: 3, charges: 2, recharge: 1.4 },
+  grapple: { range: 48, pull: 44, gravity: 9, maxSpeed: 36, detach: 2.4, maxTime: 3, cooldown: 0.5, releaseUp: 2.5 },
+  // Hold Space against a wall while moving along it
+  wallRun: { minSpeed: 7, maxTime: 1.8, gravity: 5, lift: 2, stick: 1.5, accel: 8, maxSpeed: 15, jumpUp: 8.4, jumpOut: 7, cooldown: 0.3 },
+
+  // The twist: damage scales with how fast you are moving.
+  speedDamage: { from: 9.5, to: 30, max: 2.5 },
+
+  weapons: { switch: 0.28 },
+  guns: {
+    pistol: { name: 'PISTOL', damage: 18, speed: 150, interval: 0.17, mag: 10, reload: 0.8, head: 1.6 }, // fewer, heavier shots
+    rifle:  { name: 'RIFLE', damage: 11, speed: 150, interval: 0.1, mag: 24, reload: 1.25, head: 1.4 },  // steady fire, slow reload
+  },
+  // Two slashes that loop: right-to-left, then left-to-right
+  sword: { damage: [30, 38], range: 5, cone: 0.35, slash: 0.32, comboGap: 0.45, strikeAt: 0.07, lunge: 3 },
+  // A slash at a staggered enemy pulls you in for a finishing blow
+  finisher: { range: 7, cone: 0.6, travel: 0.12, strikeAt: 0.13, length: 0.45, safe: 0.5 },
+  parry: {
+    window: 0.2, perfect: 0.09, hold: 0.2, cooldown: 0.5, radius: 2.4, facing: 0.2,
+    speedMult: 1.7, minSpeed: 75, damageMult: 2, perfectMult: 3.5,
+    ammo: 0.3, aimAssist: 0.9, // cosine of the cone that snaps a reflected bullet to its shooter
+  },
+  player: { hp: 100, killHeal: 15, waveHeal: 30, fallDamage: 25, killY: -28 },
+
+  bots: {
+    gunner:  { hp: 60, speed: 4.5, near: 11, far: 22, windup: 0.5, shots: 3, gap: 0.16, cooldown: [1.5, 2.6], bullet: 34, damage: 11, lead: 0.7 },
+    sniper:  { hp: 45, speed: 0, windup: 1.25, lock: 0.25, cooldown: [2.6, 3.8], bullet: 95, damage: 38, lead: 0.5 },
+    duelist: { hp: 90, speed: 8.2, reach: 3.4, windup: 0.4, lunge: 0.2, lungeSpeed: 19, recover: 0.8, damage: 28, stagger: 1.7, guard: 0.35 },
+    // The boss. Turns up every fifth wave with more health each time.
+    rival: {
+      hp: 420, hpPer: 140, speed: 8.6, near: 7, far: 12, reach: 4.6, cooldown: [0.7, 1.3],
+      windup: 0.38, second: 0.28, lunge: 0.2, lungeSpeed: 23, damage: 22, recover: 0.8, stagger: 2,
+      shotWind: 0.42, shots: 4, gap: 0.13, bullet: 58, shotDamage: 9, lead: 0.7,
+      zipSpeed: 30, zipWind: 0.32, dash: 26, guardTime: 0.65, guardCd: 2.8, dodgeCd: 1.7, guard: 0.2,
+      finisher: 140, fallDamage: 40,
+    },
+  },
+  bossEvery: 5,
+  killFeed: 5, // seconds each line stays up
+
+  // Characters from VRoid Studio, by who they replace. Made by tools/add-character.ps1.
+  characters: {
+  },
+  // Fight music, played in order from a random starting song. To add a song, put the file in the
+  // music folder and add a line. from and to are optional: which part to play, in seconds.
+  songs: [
+    // Original tracks, made by tools/songs.cs
+    { file: 'music/Night Transit.mp3', title: 'Night Transit', by: 'Terminal Velocity', from: 9.17, to: 137 },
+    { file: 'music/Platform Rain.mp3', title: 'Platform Rain', by: 'Terminal Velocity', from: 9.44, to: 140 },
+    { file: 'music/Concrete Canopy.mp3', title: 'Concrete Canopy', by: 'Terminal Velocity', from: 9.58, to: 142 },
+    { file: 'music/Dial-Up Heart.mp3', title: 'Dial-Up Heart', by: 'Terminal Velocity', from: 9.05, to: 135 },
+    { file: 'music/Chrome Moth.mp3', title: 'Chrome Moth', by: 'Terminal Velocity', from: 9.31, to: 138.5 },
+  ],
+
+  // Freeze frames, in seconds
+  stop: { parry: 0.04, perfect: 0.11, cut: 0.1, finisher: 0.18, slow: 0.45 },
+
+  // Style: one rank per 100 points. Drains over time, faster at high ranks and when you stand around.
+  style: {
+    ranks: ['DRIFT', 'SURGE', 'SEVER', 'MACH', 'TERMINAL'],
+    score: [1, 1.5, 2, 3, 4],
+    drain: [4, 6, 9, 13, 17], idleSpeed: 6, idleDrain: 1.8, breakDrain: 0.3, hurt: 35,
+  },
+
+  // Online play. bullet: how fast shots fly. safe: protection after you respawn, until you attack.
+  // mapScale: how large the maps in maps.js are built, along each side. 1.75 gives about 3x the floor space of 1.
+  // Everyone in a match needs the same value.
+  online: {
+    mapScale: 1.75,
+    hp: 100, bullet: 95, countdown: 2.5, endTime: 2.4, overTime: 12, soon: 5, tradeTime: 0.5, stagger: 0.9, finisher: 70, safe: 1.5, killHeal: 35,
+    sendRate: 1 / 40, delay: 0.06, relayDelay: 0.03, timeout: 9,
+    // size: players on each side, 0 for free-for-all. time: longest round (or whole free-for-all), in seconds.
+    modes: {
+      ffa: { name: 'Battlegrounds', note: 'Everyone for themselves, up to 8 players. First to 20 kills.', max: 8, size: 0, kills: 20, time: 480, respawn: 2.5, maps: ['mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
+      '1v1': { name: '1v1', note: 'One against one. First to 5 rounds.', max: 2, size: 1, wins: 5, time: 90, maps: ['shaft', 'requiem', 'metro', 'skyline', 'blackmile', 'mall'] },
+      '2v2': { name: '2v2', note: 'Two teams of two. Win a round by taking out the other team. First to 5.', max: 4, size: 2, wins: 5, time: 110, maps: ['mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
+      '3v3': { name: '3v3', note: 'Two teams of three. Win a round by taking out the other team. First to 5.', max: 6, size: 3, wins: 5, time: 130, maps: ['mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
+    },
+  },
+};

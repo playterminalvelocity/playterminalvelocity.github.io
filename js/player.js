@@ -1,0 +1,434 @@
+// Player movement and weapons. Driven only by an input object and a timestep.
+(() => {
+  const C = TV.C, W = TV.World, M = C.move, WR = C.wallRun, S = C.sword, P = C.parry, F = C.finisher;
+  const GUN = 0, BLADE = 1;
+
+  class Player {
+    constructor(loadout = {}, spawn = W.spawns[0]) {
+      this.gunKind = C.guns[loadout.gun] ? loadout.gun : 'pistol';
+      this.pos = { x: spawn.x, y: spawn.y, z: spawn.z };
+      this.prev = { ...this.pos };
+      this.vel = { x: 0, y: 0, z: 0 };
+      this.hw = 0.4; this.h = M.standH;
+      this.yaw = spawn.yaw || 0; this.pitch = 0;
+      this.eye = M.eyeStand; this.prevEye = this.eye;
+      this.hp = C.player.hp;
+      this.dead = false;
+      this.grounded = false; this.hitWall = null;
+      this.coyote = 0; this.jumpBuf = 0; this.wall = { x: 0, z: 0, t: 0 };
+      this.wallRun = null; this.wallRunCd = 0;
+      this.crouched = false; this.sliding = false; this.slideCd = 0;
+      this.dashT = 0; this.dashDir = { x: 0, z: 0 }; this.dashFrom = 0;
+      this.dashCharges = C.dash.charges; this.dashRe = 0;
+      this.grapple = null; this.grappleCd = 0; this.swungT = 9; // time since the grapple let go
+      this.weapon = GUN; this.switchT = 0;
+      this.ammo = this.gun.mag; this.fireCd = 0; this.reloadT = 0;
+      this.slash = 0; this.slashStep = 0; this.slashAge = 9; this.slashCd = 0; this.slashBuf = 0; this.comboT = 0; this.struck = true;
+      this.parryAge = 9; this.parryT = 0; this.parryCd = 0; this.guardEnd = 0;
+      this.finish = null; this.safeT = 0; // finisher in progress, and the protection it gives
+      this.stunT = 0;                     // online: your slash was parried
+    }
+
+    get gun() { return C.guns[this.gunKind]; }
+
+    get speed() { return Math.hypot(this.vel.x, this.vel.y, this.vel.z); }
+    get flatSpeed() { return Math.hypot(this.vel.x, this.vel.z); }
+    get mult() {
+      const s = C.speedDamage;
+      return 1 + TV.clamp((this.speed - s.from) / (s.to - s.from), 0, 1) * (s.max - 1);
+    }
+    // While the parry window is open you can't attack. The pose itself lingers a little longer.
+    get guarding() { return this.parryT > 0; }
+    look() {
+      const c = Math.cos(this.pitch);
+      return { x: -Math.sin(this.yaw) * c, y: Math.sin(this.pitch), z: -Math.cos(this.yaw) * c };
+    }
+    eyePos() { return { x: this.pos.x, y: this.pos.y + this.eye, z: this.pos.z }; }
+    chest() { return { x: this.pos.x, y: this.pos.y + this.h * 0.65, z: this.pos.z }; }
+
+    accelerate(wish, target, accel, dt) {
+      const add = target - (this.vel.x * wish.x + this.vel.z * wish.z);
+      if (add <= 0) return;
+      const a = Math.min(accel * target * dt, add);
+      this.vel.x += wish.x * a;
+      this.vel.z += wish.z * a;
+    }
+
+    scaleFlat(to) {
+      const s = this.flatSpeed;
+      if (s > 0.0001) { this.vel.x *= to / s; this.vel.z *= to / s; }
+    }
+
+    tick(input, dt, game) {
+      this.prev = { ...this.pos };
+      this.prevEye = this.eye;
+      const v = this.vel;
+
+      this.coyote -= dt; this.jumpBuf -= dt; this.wall.t -= dt; this.slideCd -= dt; this.grappleCd -= dt; this.wallRunCd -= dt;
+      this.swungT += dt; this.safeT -= dt; this.stunT -= dt;
+      if (this.grounded) this.coyote = M.coyote;
+      if (input.jumpP) this.jumpBuf = M.jumpBuffer;
+      if (this.dashCharges < C.dash.charges) {
+        this.dashRe += dt;
+        if (this.dashRe >= C.dash.recharge) { this.dashRe = 0; this.dashCharges++; TV.emit('dashReady'); }
+      }
+
+      const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw);
+      const wish = { x: -sn * input.f + cs * input.s, z: -cs * input.f - sn * input.s };
+      const wl = Math.hypot(wish.x, wish.z);
+      if (wl > 0) { wish.x /= wl; wish.z /= wl; }
+
+      this.updateLoadout(input, dt);
+      this.updateCrouch(input);
+      this.updateDash(input, wish, wl);
+      this.updateWallRun(input, dt);
+      this.updateJump(input);
+      this.updateGrapple(input, dt, game);
+
+      if (this.finish) {
+        this.rushToFinish(dt);
+      } else if (this.dashT > 0) {
+        v.x = this.dashDir.x * C.dash.speed; v.z = this.dashDir.z * C.dash.speed; v.y = 0;
+        this.dashT -= dt;
+        if (this.dashT <= 0) this.scaleFlat(Math.max(C.dash.exitMin, this.dashFrom + C.dash.exitBonus));
+      } else if (this.wallRun) {
+        this.runAlongWall(input, dt);
+      } else {
+        if (this.grounded) {
+          const fr = this.sliding ? C.slide.friction : M.friction;
+          const sp = this.flatSpeed;
+          this.scaleFlat(Math.max(0, sp - Math.max(sp, 3) * fr * dt));
+          if (wl > 0) {
+            if (this.sliding) {
+              const keep = this.flatSpeed;
+              this.accelerate(wish, M.runSpeed, 1.6, dt);
+              if (this.flatSpeed > keep) this.scaleFlat(keep); // steer only
+            } else this.accelerate(wish, this.crouched ? M.crouchSpeed : M.runSpeed, M.groundAccel, dt);
+          }
+        } else if (wl > 0) {
+          const before = this.flatSpeed;
+          this.accelerate(wish, M.runSpeed, M.airAccel, dt);
+          if (this.flatSpeed > before && this.flatSpeed > M.airGainCap) {
+            this.scaleFlat(Math.max(M.airGainCap, before + M.airGain * dt));
+          }
+        }
+        v.y -= (this.grapple ? C.grapple.gravity : M.gravity) * dt;
+        const s = this.flatSpeed;
+        if (s > M.softCap) this.scaleFlat(s - (s - M.softCap) * M.softDrag * dt);
+      }
+
+      const falling = v.y, wasGrounded = this.coyote >= M.coyote;
+      W.move(this, dt);
+      if (this.grounded && !wasGrounded && falling < -7) TV.emit('land', { force: -falling });
+      if (this.hitWall) this.wall = { ...this.hitWall, t: M.wallGrace };
+
+      const eyeTo = this.crouched ? M.eyeCrouch : M.eyeStand;
+      this.eye += (eyeTo - this.eye) * Math.min(1, dt * 16);
+
+      this.updateParry(input, dt);
+      this.updateGun(input, dt, game);
+      this.updateBlade(input, dt, game);
+      if (this.pos.y < C.player.killY) game.playerFell();
+    }
+
+    // ---------- Movement ----------
+
+    updateCrouch(input) {
+      const room = () => !W.overlap(this.pos.x, this.pos.y, this.pos.z, this.hw, M.standH);
+      if (input.slide) this.crouched = true;
+      else if (this.crouched && room()) this.crouched = false;
+      this.h = this.crouched ? M.crouchH : M.standH;
+
+      const was = this.sliding;
+      this.sliding = this.crouched && this.grounded && this.flatSpeed > C.slide.minSpeed;
+      if (this.sliding && !was) {
+        if (this.slideCd <= 0 && this.flatSpeed < C.slide.boostMax) {
+          this.scaleFlat(Math.min(C.slide.boostMax, this.flatSpeed + C.slide.boost));
+          this.slideCd = C.slide.boostCd;
+        }
+        TV.emit('slide');
+      }
+    }
+
+    updateDash(input, wish, wl) {
+      if (!input.dashP || this.dashCharges < 1 || this.dashT > 0 || this.finish || this.stunT > 0) return;
+      this.dashDir = wl > 0 ? { ...wish } : { x: -Math.sin(this.yaw), z: -Math.cos(this.yaw) };
+      this.dashFrom = this.flatSpeed;
+      this.dashT = C.dash.time;
+      this.dashCharges--;
+      this.endGrapple(false);
+      this.endWallRun();
+      TV.emit('dash');
+    }
+
+    // Is there a wall on the side that faces direction n (the wall's outward normal)?
+    wallAt(nx, nz) {
+      return !!W.overlap(this.pos.x - nx * 0.25, this.pos.y + 0.4, this.pos.z - nz * 0.25, this.hw, 1.0);
+    }
+
+    updateWallRun(input, dt) {
+      const v = this.vel, r = this.wallRun;
+      if (r) {
+        r.t += dt;
+        if (!input.jump) { // letting go of Space kicks you off the wall
+          this.endWallRun();
+          v.y = WR.jumpUp;
+          v.x += r.nx * WR.jumpOut; v.z += r.nz * WR.jumpOut;
+          TV.emit('jump', { wall: true });
+        } else if (this.grounded || this.grapple || r.t > WR.maxTime || !this.wallAt(r.nx, r.nz)) {
+          this.endWallRun();
+        }
+        return;
+      }
+      if (this.grounded || !input.jump || this.wallRunCd > 0 || this.dashT > 0 || this.grapple) return;
+      for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (!this.wallAt(nx, nz)) continue;
+        const into = v.x * nx + v.z * nz; // negative means moving toward the wall
+        const ax = v.x - nx * into, az = v.z - nz * into, along = Math.hypot(ax, az);
+        if (along < WR.minSpeed || into > 2) continue;
+        this.wallRun = { nx, nz, dx: ax / along, dz: az / along, t: 0 };
+        v.y = Math.max(v.y, WR.lift);
+        this.jumpBuf = 0;
+        TV.emit('wallrun');
+        return;
+      }
+    }
+
+    runAlongWall(input, dt) {
+      const r = this.wallRun, v = this.vel;
+      let s = Math.max(v.x * r.dx + v.z * r.dz, 0);
+      if (s < WR.maxSpeed) s = Math.min(WR.maxSpeed, s + WR.accel * dt * Math.max(0.3, input.f));
+      if (s < 4) { this.endWallRun(); return; }
+      v.x = r.dx * s - r.nx * WR.stick;
+      v.z = r.dz * s - r.nz * WR.stick;
+      v.y = Math.max(-3, v.y - WR.gravity * dt);
+    }
+
+    endWallRun() {
+      if (!this.wallRun) return;
+      this.wallRun = null;
+      this.wallRunCd = WR.cooldown;
+    }
+
+    updateJump() {
+      if (this.jumpBuf <= 0 || this.wallRun) return;
+      const v = this.vel;
+      const endDash = () => {
+        if (this.dashT > 0) { this.dashT = 0; this.scaleFlat(Math.max(C.dash.exitMin, this.dashFrom + C.dash.exitBonus)); }
+      };
+      if (this.grounded || this.coyote > 0) {
+        endDash();
+        v.y = M.jump;
+        if (this.sliding) this.scaleFlat(this.flatSpeed + C.slide.jumpBonus);
+        this.grounded = false; this.sliding = false;
+        this.coyote = 0; this.jumpBuf = 0;
+        TV.emit('jump');
+      } else if (this.wall.t > 0) { // too slow to wall run: a plain kick off the wall
+        endDash();
+        v.y = M.wallJumpUp;
+        v.x += this.wall.x * M.wallJumpOut;
+        v.z += this.wall.z * M.wallJumpOut;
+        this.wall.t = 0; this.jumpBuf = 0;
+        TV.emit('jump', { wall: true });
+      }
+    }
+
+    // What the grapple would hit right now: a surface or a bot.
+    grappleTarget(game) {
+      const o = this.eyePos(), d = this.look();
+      const hit = W.raycast(o, d, C.grapple.range);
+      let best = hit ? hit.t : C.grapple.range, bot = null;
+      for (const b of game.bots) {
+        const t = W.rayBox(o, d, W.entityBox(b), best, 0.35);
+        if (t >= 0 && t < best) { best = t; bot = b; }
+      }
+      if (!hit && !bot) return null;
+      return { x: o.x + d.x * best, y: o.y + d.y * best, z: o.z + d.z * best, bot };
+    }
+
+    updateGrapple(input, dt, game) {
+      if (input.grappleP && !this.grapple && this.grappleCd <= 0) {
+        const t = this.grappleTarget(game);
+        if (t) {
+          const e = this.eyePos();
+          this.grapple = { ...t, t: 0, len: Math.hypot(t.x - e.x, t.y - e.y, t.z - e.z) };
+          this.dashT = 0;
+          this.endWallRun();
+          TV.emit('grapple');
+        } else TV.emit('grappleMiss');
+      }
+      const g = this.grapple;
+      if (!g) return;
+      if (g.bot) {
+        if (g.bot.dead) return this.endGrapple(true);
+        g.x = g.bot.pos.x; g.y = g.bot.pos.y + 1.2; g.z = g.bot.pos.z;
+      }
+      g.t += dt;
+      const e = this.eyePos(), v = this.vel;
+      const dx = g.x - e.x, dy = g.y - e.y, dz = g.z - e.z, dist = Math.hypot(dx, dy, dz);
+      if (!input.grapple || dist < C.grapple.detach || g.t > C.grapple.maxTime) return this.endGrapple(true);
+      const nx = dx / dist, ny = dy / dist, nz = dz / dist, a = C.grapple.pull * dt;
+      v.x += nx * a; v.y += ny * a; v.z += nz * a;
+      // Flying past the anchor lets go, so you keep the momentum
+      if (g.t > 0.15 && dist < 9 && v.x * nx + v.y * ny + v.z * nz < 0) return this.endGrapple(true);
+      if (dist > g.len) { // rope is taut: cancel movement away from the anchor
+        const out = v.x * nx + v.y * ny + v.z * nz;
+        if (out < 0) { v.x -= nx * out; v.y -= ny * out; v.z -= nz * out; }
+      }
+      g.len = Math.min(g.len, dist);
+      const s = this.speed;
+      if (s > C.grapple.maxSpeed) { const k = C.grapple.maxSpeed / s; v.x *= k; v.y *= k; v.z *= k; }
+    }
+
+    endGrapple(boost) {
+      if (!this.grapple) return;
+      this.grapple = null;
+      this.swungT = 0;
+      this.grappleCd = C.grapple.cooldown;
+      if (boost) this.vel.y += C.grapple.releaseUp;
+    }
+
+    // ---------- Weapons ----------
+
+    updateLoadout(input, dt) {
+      this.switchT -= dt;
+      let want = this.weapon;
+      if (input.slot === GUN || input.slot === BLADE) want = input.slot;
+      if (input.cycle) want = 1 - this.weapon;
+      if (want === this.weapon) return;
+      this.weapon = want;
+      this.switchT = C.weapons.switch;
+      this.reloadT = 0;
+      this.slashAge = 9; this.struck = true; this.comboT = 0;
+      TV.emit('switch', { weapon: want });
+    }
+
+    get ready() { return this.switchT <= 0 && !this.guarding && this.stunT <= 0 && !this.finish; }
+
+    updateGun(input, dt, game) {
+      this.fireCd -= dt;
+      if (this.weapon !== GUN) return;
+      if (this.reloadT > 0) {
+        this.reloadT -= dt;
+        if (this.reloadT <= 0) { this.ammo = this.gun.mag; TV.emit('reloaded'); }
+      }
+      if ((input.reloadP && this.ammo < this.gun.mag || this.ammo <= 0) && this.reloadT <= 0 && this.switchT <= 0) {
+        this.reloadT = this.gun.reload;
+        TV.emit('reload');
+      }
+      if (!(input.fire || input.fireP) || !this.ready || this.fireCd > 0 || this.reloadT > 0 || this.ammo <= 0) return;
+      const G = this.gun;
+      this.fireCd = G.interval;
+      this.ammo--;
+      game.onShot(game.bullets.spawn(this.eyePos(), this.look(), game.bulletSpeed || G.speed, G.damage * this.mult, 'player', null, G.head));
+      TV.emit('shot', { player: true });
+    }
+
+    // A staggered enemy you are looking at, close enough to finish
+    finishTarget(game) {
+      const e = this.eyePos(), d = this.look();
+      let best = null, bl = F.range;
+      for (const b of game.bots) {
+        if (!b.open || b.dead) continue;
+        const dx = b.pos.x - e.x, dy = b.pos.y + 1.1 - e.y, dz = b.pos.z - e.z, l = Math.hypot(dx, dy, dz) || 1;
+        if (l > bl || (dx * d.x + dy * d.y + dz * d.z) / l < F.cone || !W.canSee(e, b.eye())) continue;
+        bl = l; best = b;
+      }
+      return best;
+    }
+
+    startFinish(b) {
+      const dx = b.pos.x - this.pos.x, dy = b.pos.y - this.pos.y, dz = b.pos.z - this.pos.z, flat = Math.hypot(dx, dz) || 1;
+      const go = Math.max(0, flat - 1.5) / flat;
+      this.finish = { bot: b, t: 0, vx: dx * go / F.travel, vy: dy / F.travel, vz: dz * go / F.travel };
+      this.endGrapple(false); this.endWallRun(); this.dashT = 0;
+      this.slash = 2; this.slashStep = 0; this.comboT = 0;
+      this.slashAge = 0; this.struck = false; this.slashBuf = 0;
+      this.slashCd = F.length;
+      this.safeT = F.safe;
+      TV.emit('finish', { bot: b });
+    }
+
+    rushToFinish(dt) {
+      const f = this.finish, b = f.bot, v = this.vel;
+      f.t += dt;
+      const moving = f.t < F.travel;
+      v.x = moving ? f.vx : 0; v.y = moving ? f.vy : 0; v.z = moving ? f.vz : 0;
+      // Turn to face them
+      const e = this.eyePos(), dx = b.pos.x - e.x, dy = b.pos.y + 1.2 - e.y, dz = b.pos.z - e.z, k = Math.min(1, dt * 22);
+      const turn = Math.atan2(-dx, -dz) - this.yaw;
+      this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
+      this.pitch += (Math.atan2(dy, Math.hypot(dx, dz)) - this.pitch) * k;
+      if (f.t >= F.strikeAt + 0.06) this.finish = null;
+    }
+
+    updateBlade(input, dt, game) {
+      this.slashAge += dt; this.slashCd -= dt; this.slashBuf -= dt; this.comboT -= dt;
+      if (this.weapon !== BLADE) return;
+      if (input.fireP) this.slashBuf = 0.15;
+      if ((this.slashBuf > 0 || input.fire) && this.slashCd <= 0 && this.ready) {
+        const open = this.finishTarget(game);
+        if (open) { this.startFinish(open); return; }
+        if (this.comboT <= 0) this.slashStep = 0; // combo dropped: start again from the first slash
+        this.slash = this.slashStep;
+        this.slashStep = 1 - this.slashStep;
+        this.slashAge = 0; this.struck = false; this.slashBuf = 0;
+        this.slashCd = S.slash;
+        this.comboT = S.slash + S.comboGap;
+        if (this.grounded && this.flatSpeed < M.runSpeed) {
+          this.vel.x -= Math.sin(this.yaw) * S.lunge; this.vel.z -= Math.cos(this.yaw) * S.lunge;
+        }
+        TV.emit('slash', { step: this.slash });
+      }
+      if (this.struck || this.slashAge < (this.slash === 2 ? F.strikeAt : S.strikeAt)) return;
+      this.struck = true;
+      const e = this.eyePos(), d = this.look();
+      if (this.slash === 2) {
+        const b = this.finish && this.finish.bot;
+        if (!b || b.dead || !game.bots.includes(b)) return;
+        this.vel.y = 3;
+        game.hurtBot(b, b.k.finisher || b.hp + 1, { melee: true, finisher: true, dir: d, step: 2, x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z });
+        return;
+      }
+      for (const b of game.bots) {
+        const dx = b.pos.x - e.x, dy = b.pos.y + 1.1 - e.y, dz = b.pos.z - e.z, l = Math.hypot(dx, dy, dz);
+        if (l > S.range || (dx * d.x + dy * d.y + dz * d.z) / (l || 1) < S.cone) continue;
+        if (b.guards(d)) { // the rival turned it: you both spring apart
+          this.vel.x -= d.x * 11; this.vel.z -= d.z * 11; this.slashCd += 0.18; this.comboT = 0;
+          TV.emit('clash', { x: b.pos.x - d.x * 0.7, y: b.pos.y + 1.3, z: b.pos.z - d.z * 0.7, bot: b });
+          continue;
+        }
+        game.hurtBot(b, S.damage[this.slash] * this.mult, { melee: true, dir: d, step: this.slash, x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z });
+      }
+    }
+
+    updateParry(input, dt) {
+      this.parryAge += dt; this.parryT -= dt; this.parryCd -= dt;
+      if (!input.parryP || this.parryCd > 0 || this.finish || this.stunT > 0) return;
+      this.parryAge = 0;
+      this.parryT = P.window;
+      this.parryCd = P.cooldown;
+      this.guardEnd = P.window + P.hold;
+      TV.emit('guard');
+    }
+
+    // True if the guard is up and facing something travelling along dir.
+    canParry(dir) {
+      if (this.parryT <= 0) return false;
+      const l = this.look();
+      return -(l.x * dir.x + l.y * dir.y + l.z * dir.z) > P.facing;
+    }
+
+    parried() {
+      const perfect = this.parryAge <= P.perfect;
+      this.parryT = Math.max(this.parryT, P.window); // one good parry carries through a burst
+      this.parryCd = Math.min(this.parryCd, 0.08);
+      this.guardEnd = Math.max(this.guardEnd, this.parryAge + P.window + P.hold);
+      this.ammo = perfect ? this.gun.mag : Math.min(this.gun.mag, this.ammo + Math.ceil(this.gun.mag * P.ammo));
+      if (this.ammo > 0) this.reloadT = 0;
+      return perfect;
+    }
+  }
+
+  TV.Player = Player;
+})();

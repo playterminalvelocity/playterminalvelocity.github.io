@@ -1,0 +1,180 @@
+// Rules of a match: waves, bosses, scoring, damage. No input, menus or graphics in here.
+(() => {
+  const C = TV.C, W = TV.World;
+
+  class Match {
+    constructor(mode, loadout = {}, map = 'runway') {
+      this.mode = mode; // 'waves', 'practice' or 'online'
+      this.online = false;
+      this.loadout = loadout;
+      W.load(map);
+      this.player = new TV.Player(loadout);
+      this.bots = [];
+      this.bullets = new TV.Bullets();
+      this.nav = mode === 'online' ? null : new TV.Nav();
+      this.style = new TV.Style();
+      this.queue = [];
+      this.spawnT = 0; this.breakT = 2; this.wave = 0;
+      this.score = 0; this.kills = 0; this.parries = 0; this.perfects = 0; this.finishers = 0; this.topSpeed = 0;
+      this.tally = { gunner: 0, duelist: 0, sniper: 0, rival: 0 }; // kills by enemy type
+      this.practiceType = 'gunner'; this.respawnT = 1;
+      this.time = 0;
+      if (mode === 'practice') { this.player.pos.x = 4; this.player.prev.x = 4; } // clear lane to the bot
+    }
+
+    get hostiles() { return this.bots.length + this.queue.length; }
+    get boss() { return this.bots.find((b) => b.type === 'rival') || null; }
+
+    // Caps simultaneous attackers so incoming fire stays readable.
+    mayAttack() {
+      const busy = this.bots.filter((b) => b.attacking).length;
+      return busy < (this.boss ? 2 : 2 + Math.floor(this.wave / 3));
+    }
+
+    // Everyone to draw, whether or not you can hit them
+    get everyone() { return this.bots; }
+
+    onShot() { /* the online match reports shots from here */ }
+
+    tick(input, dt) {
+      this.time += dt;
+      const p = this.player;
+      if (!p.dead) p.tick(input, dt, this);
+      this.topSpeed = Math.max(this.topSpeed, p.speed);
+      if (this.nav) this.nav.update(p, dt);
+      for (const b of this.everyone) b.tick(dt, this);
+      if (this.nav) this.separate();
+      this.bullets.tick(dt, this);
+      for (const b of this.bots) if (b.dead && b.fell) { TV.emit('botFell', b); TV.emit('slain', { who: b.type, way: 'fall' }); }
+      this.bots = this.bots.filter((b) => !b.dead);
+      if (this.mode === 'waves') this.runWaves(dt);
+      else if (this.mode === 'practice') this.runPractice(dt);
+      if (this.nav && !p.dead) this.style.tick(dt, p, this.bots.length > 0);
+    }
+
+    separate() {
+      const n = this.bots.length;
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        const a = this.bots[i], b = this.bots[j];
+        if (!a.landed || !b.landed || a.type === 'sniper' || b.type === 'sniper') continue;
+        const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z, d = Math.hypot(dx, dz);
+        if (d > 1.4 || d < 0.001 || Math.abs(a.pos.y - b.pos.y) > 1.5) continue;
+        const k = (1.4 - d) * 0.6;
+        a.vel.x += dx / d * k; a.vel.z += dz / d * k;
+        b.vel.x -= dx / d * k; b.vel.z -= dz / d * k;
+      }
+    }
+
+    spawn(type) {
+      const taken = (s) => this.bots.some((b) => Math.hypot(b.pos.x - s.x, b.pos.z - s.z) < 3);
+      let spots = (type === 'sniper' ? W.perches : W.groundSpawns).filter((s) => !taken(s));
+      if (!spots.length) return false;
+      const p = this.player.pos, far = (s) => Math.hypot(s.x - p.x, s.z - p.z);
+      if (type === 'rival') { // onto the plaza if there is room
+        const plaza = spots.filter((s) => Math.abs(s.x) < 15 && Math.abs(s.z) < 15 && far(s) > 8);
+        if (plaza.length) spots = plaza;
+      } else if (type !== 'sniper') spots = spots.sort((a, b) => far(b) - far(a)).slice(0, 6); // never on top of the player
+      const level = Math.max(1, Math.floor(this.wave / C.bossEvery));
+      const bot = TV.makeBot(type, spots[Math.floor(Math.random() * spots.length)], level);
+      this.bots.push(bot);
+      if (type === 'rival') TV.emit('boss', { bot });
+      return true;
+    }
+
+    runWaves(dt) {
+      if (this.player.dead) return;
+      if (!this.hostiles) {
+        if (this.breakT <= 0) this.breakT = 3;
+        const before = this.breakT;
+        this.breakT -= dt;
+        if (before > 0 && this.breakT <= 0) this.startWave();
+        return;
+      }
+      this.spawnT -= dt;
+      if (this.queue.length && this.spawnT <= 0 && this.bots.length < 10) {
+        if (this.spawn(this.queue[0])) this.queue.shift(); else this.queue.push(this.queue.shift());
+        this.spawnT = 0.55;
+      }
+    }
+
+    startWave() {
+      const n = ++this.wave, boss = n % C.bossEvery === 0;
+      if (n > 1) this.player.hp = Math.min(C.player.hp, this.player.hp + (boss ? C.player.hp : C.player.waveHeal));
+      const add = (type, count) => { for (let i = 0; i < count; i++) this.queue.push(type); };
+      if (boss) {
+        this.queue.push('rival');
+        add('gunner', Math.floor(n / C.bossEvery) - 1); // the first fight is one on one
+      } else {
+        add('gunner', 2 + Math.floor(n * 0.8));
+        add('duelist', Math.floor(n / 2));
+        add('sniper', Math.min(4, Math.floor(n / 3)));
+        this.queue.sort(() => Math.random() - 0.5);
+      }
+      this.spawnT = 0;
+      TV.emit('wave', { n, boss });
+    }
+
+    runPractice(dt) {
+      if (this.bots.length) { this.respawnT = 1; return; }
+      this.respawnT -= dt;
+      if (this.respawnT <= 0) this.bots.push(TV.makeBot(this.practiceType, { x: 4, y: 0, z: this.practiceType === 'sniper' ? -14 : -3 }));
+    }
+
+    setPractice(type) {
+      this.practiceType = type;
+      this.bots = []; this.respawnT = 0.2;
+      TV.emit('callout', { text: type.toUpperCase(), tone: 'plain' });
+    }
+
+    hurtBot(b, damage, info) {
+      if (b.dead) return;
+      b.hp -= damage; b.hurtT = 0.12;
+      const kill = b.hp <= 0;
+      if (info.finisher) this.finishers++;
+      TV.emit('hit', { ...info, damage, kill, bot: b });
+      if (!kill) {
+        this.style.hit(info.finisher ? 40 : 2);
+        if (info.finisher && b.finished) b.finished(info.dir);
+        return;
+      }
+      b.dead = true;
+      this.kills++; this.tally[b.type]++;
+      TV.emit('slain', { who: b.type, by: 'you', way: info.melee ? 'blade' : info.reflected ? 'parry' : this.player.gunKind, head: !!info.head, finisher: !!info.finisher });
+      this.style.kill(info, this.player);
+      const boss = b.type === 'rival';
+      this.score += Math.round((boss ? 1500 : 100) * this.player.mult * this.style.mult);
+      this.player.hp = Math.min(C.player.hp, this.player.hp + (boss ? C.player.hp : C.player.killHeal));
+      if (boss) TV.emit('bossDown', { practice: this.mode === 'practice' });
+    }
+
+    // source: who did it and with what, for the kill feed
+    hurtPlayer(damage, from, source = { way: 'fall' }) {
+      const p = this.player;
+      if (p.dead || p.safeT > 0) return;
+      TV.emit('hurt', { damage, from });
+      if (this.mode === 'practice') return;
+      this.style.hurt();
+      p.hp = Math.max(0, p.hp - damage);
+      if (p.hp <= 0) { p.dead = true; p.grapple = null; TV.emit('slain', { who: 'you', ...source }); TV.emit('died'); }
+    }
+
+    onParry(perfect, at) {
+      this.parries++;
+      if (perfect) this.perfects++;
+      this.score += Math.round((perfect ? 50 : 25) * this.style.mult);
+      this.style.parry(perfect);
+      TV.emit('parry', { perfect, x: at.x, y: at.y, z: at.z });
+    }
+
+    playerFell() {
+      const p = this.player, s = this.home || W.spawns[0];
+      p.endGrapple(false); p.finish = null; p.safeT = 0;
+      p.pos = { x: s.x, y: s.y, z: s.z }; p.prev = { ...p.pos };
+      p.vel = { x: 0, y: 0, z: 0 }; p.dashT = 0; p.yaw = s.yaw; p.pitch = 0;
+      this.hurtPlayer(C.player.fallDamage, null);
+      if (!p.dead) TV.emit('callout', { text: 'FELL OUT', tone: 'warn' });
+    }
+  }
+
+  TV.Match = Match;
+})();
