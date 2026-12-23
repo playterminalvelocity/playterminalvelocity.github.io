@@ -90,15 +90,20 @@ A kit puts on a whole outfit at once. Mix pieces from any of them:
 
 To add a piece, name it in `ITEMS` in `js/looks.js`, then shape it under the same name in `js/clothes.js`, or in `js/heads.js` for hair, faces, headwear and masks.
 
-### Models
+### Older character sets
 
-The menu also has a Models switch. Sculpted is the set you can dress. Blocky is the first set and only comes as Stray, Marrow, Hush and Kestrel, so it shows whoever your outfit is closest to. VRoid appears once you add a character made in [VRoid Studio](https://vroid.com/en/studio), and is used for anyone wearing the matching kit unchanged. To add one, export it as a `.vrm` file and run this from the game folder:
+Everyone in the game is sculpted, the set you can dress. Two other sets are still in the code but switched off. To use one, change `models` in `js/config.js`. Neither can change clothes.
+
+- `blocky`: the first set. It only comes as Stray, Marrow, Hush and Kestrel, so it shows whoever your outfit is closest to.
+- `vroid`: characters made in [VRoid Studio](https://vroid.com/en/studio), for anyone wearing the matching kit unchanged. Everyone else stays sculpted.
+
+To add a VRoid character, export it as a `.vrm` file and run this from the game folder:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\to\character.vrm" -As Stray
 ```
 
-`-As` is who it replaces: Stray, Marrow, Hush or Kestrel. Anyone without a VRoid model stays sculpted. To remove one, delete its line from `characters` in `js/config.js`.
+`-As` is who it replaces: Stray, Marrow, Hush or Kestrel. To remove one, delete its line from `characters` in `js/config.js`.
 
 ## Code
 
@@ -117,12 +122,12 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/online.js`, `js/net.js` | Online modes, teams and scoring; connections, codes and public matchmaking |
 | `js/game.js` | Input, menus, main loop |
 | `js/wardrobe.js` | The wardrobe screen |
-| `js/figures.js` | How the sculpted characters are put together, and how both sets of characters move |
+| `js/figures.js` | How the sculpted characters are put together, and how everyone moves |
 | `js/clothes.js`, `js/heads.js` | The two bodies and all clothes; faces, hair, headwear and masks |
 | `js/stance.js` | How others look on the move: running any way or along a wall, jumping, dashing, crouching and sliding |
 | `js/weapons.js` | The pistol, rifles and blade |
-| `js/avatars.js`, `js/corpses.js` | The blocky characters, and what is left of anyone defeated |
-| `js/vrm.js` | Loads characters made in VRoid Studio |
+| `js/avatars.js`, `js/corpses.js` | Every character with what they carry, and the older blocky set; what is left of anyone defeated |
+| `js/vrm.js` | Loads characters made in VRoid Studio (switched off) |
 | `js/render.js`, `js/hud.js` | Graphics, HUD |
 | `js/audio.js`, `js/music.js` | Sound effects; menu music (generated live) and fight songs |
 
