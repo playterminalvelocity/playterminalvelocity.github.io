@@ -93,7 +93,6 @@ kbd { padding: .05rem .45rem; font: 600 .8125rem/1.5 "Chakra Petch", Consolas, m
 .wardrobe .look fieldset:nth-child(n + 3) { grid-column: 1 / -1; }
 .wardrobe .actions { gap: .5rem; }
 .wardrobe .actions button { padding-inline: .9rem; }
-.wardrobe .note p { margin: 0 0 .75rem; }
 button:disabled { color: #6f6f79; background: transparent; cursor: not-allowed; }
 .lock { width: 11px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .look .tones { display: grid; grid-template-columns: repeat(8, minmax(0, 30px)); }
