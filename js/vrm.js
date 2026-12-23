@@ -204,5 +204,5 @@
   // Skeletons hold a texture each and some clothes have a shape of their own, so they need freeing with the body
   const free = (root) => root.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); if (o.isMesh && o.geometry.userData.own) o.geometry.dispose(); });
 
-  TV.Vrm = { add, parse, load, make, free, ready: (type) => !!cast[type] && cast[type].state === 'ready', any: () => Object.values(cast).some((c) => c.state === 'ready') };
+  TV.Vrm = { add, parse, load, make, free, ready: (type) => !!cast[type] && cast[type].state === 'ready' };
 })();

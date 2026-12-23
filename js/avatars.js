@@ -331,7 +331,7 @@
     TV.Figures.init(); TV.Weapons.init();
   }
 
-  // Which set of models is in use: blocky (this file), sculpted (figures.js) or vroid (vrm.js)
+  // Which set of models is in use: blocky (this file), sculpted (figures.js) or vroid (vrm.js). Chosen in config.js.
   let style = 'sculpted';
   const use = (s) => { style = ['blocky', 'vroid'].includes(s) ? s : 'sculpted'; };
 

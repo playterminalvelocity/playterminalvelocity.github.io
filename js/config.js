@@ -53,6 +53,8 @@ TV.C = {
   bossEvery: 5,
   killFeed: 5, // seconds each line stays up
 
+  // Which characters everyone sees: sculpted, or one of the older sets, blocky and vroid. Only sculpted ones can change clothes.
+  models: 'sculpted',
   // Characters from VRoid Studio, by who they replace. Made by tools/add-character.ps1.
   characters: {
   },

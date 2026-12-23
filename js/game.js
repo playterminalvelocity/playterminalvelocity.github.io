@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- Settings ----------
-  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, models: 'sculpted', name: '', mode: 'ffa', map: 'random' };
+  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', map: 'random' };
   const best = { wave: 0, score: 0, boss: false, fresh: '' }; // fresh: a kit that has been won and not looked at yet
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem('tv.settings') || '{}'));
@@ -436,16 +436,6 @@
   function paintLook() {
     const L = TV.Looks, box = $('look');
     const groups = [['edge', 'Blade', L.EDGES], ['gun', 'Gun', { pistol: { name: 'Pistol' }, rifle: { name: 'Rifle' } }]];
-    const sets = document.createElement('fieldset'), head = document.createElement('legend');
-    head.textContent = 'Models';
-    sets.append(head);
-    for (const [id, title] of [['blocky', 'Blocky'], ['sculpted', 'Sculpted'], ...(TV.Vrm.any() ? [['vroid', 'VRoid']] : [])]) {
-      const label = document.createElement('label'), radio = document.createElement('input'), name = document.createElement('span');
-      radio.type = 'radio'; radio.name = 'models'; radio.checked = TV.Avatars.style === id; name.textContent = title;
-      radio.addEventListener('change', () => { settings.models = id; save('tv.settings', settings); TV.Render.setStyle(id); });
-      label.append(radio, name);
-      sets.append(label);
-    }
     box.replaceChildren(...groups.map(([key, title, table]) => {
       const set = document.createElement('fieldset'), legend = document.createElement('legend');
       legend.textContent = title;
@@ -463,7 +453,7 @@
         set.append(label);
       }
       return set;
-    }), sets);
+    }));
   }
 
   // Browsers only allow sound after a click or key press, so the menu music waits for the first one
@@ -473,10 +463,9 @@
 
   function boot() {
     if (!window.THREE) { $('load-error').hidden = false; $('menu').hidden = true; return; }
-    TV.Avatars.use(settings.models);
+    TV.Avatars.use(C.models);
     TV.Render.init($('view'));
-    TV.on('character', () => { paintLook(); if (TV.Avatars.style === 'vroid') TV.Render.setStyle('vroid'); });
-    TV.Vrm.load();
+    if (C.models === 'vroid') { TV.on('character', () => TV.Render.setStyle('vroid')); TV.Vrm.load(); }
     TV.Hud.init($('hud'));
     for (const el of document.querySelectorAll('[data-set]')) {
       const key = el.dataset.set, outs = document.querySelectorAll(`[data-out="${key}"]`);
@@ -510,10 +499,7 @@
     paintLook();
     TV.Render.setLook(settings.look);
     const wear = (l) => { const lit = l.edge !== settings.look.edge; settings.look = l; save('tv.settings', settings); if (lit) paintLook(); };
-    TV.Wardrobe.init({
-      look: () => settings.look, wear, beaten, fresh: () => best.fresh, leave: showMenu,
-      blocky: () => TV.Avatars.style === 'blocky', sculpt: () => { settings.models = 'sculpted'; save('tv.settings', settings); TV.Render.setStyle('sculpted'); paintLook(); },
-    });
+    TV.Wardrobe.init({ look: () => settings.look, wear, beaten, fresh: () => best.fresh, leave: showMenu });
     // The figure beside the menu is a way in too
     const view = $('view'), over = (e) => { if ($('menu').hidden || innerWidth <= 820) return false; const { x, feet, metre } = TV.Render.spot(0); return Math.abs(e.clientX - x) < metre * 0.4 && e.clientY < feet && e.clientY > feet - metre * 2; };
     view.addEventListener('pointermove', (e) => { if (!$('menu').hidden) view.style.cursor = over(e) ? 'pointer' : ''; });

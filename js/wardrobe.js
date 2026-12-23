@@ -104,7 +104,6 @@
     $('fit-note').textContent = boss ? `You're trying on ${boss.name}'s clothes. ${boss.how}, to keep them.` : '';
     $('fit-note').hidden = !boss;
     $('undo').disabled = !past.length;
-    $('plain').hidden = !game.blocky();
   }
 
   // Put each row next to what it changes, as far as there is room. In a small window they are a list in the panel instead.
@@ -167,7 +166,6 @@
     $('slots').prepend(...ORDER.map(row));
     $('shuffle').addEventListener('click', shuffle);
     $('undo').addEventListener('click', undo);
-    $('sculpt').addEventListener('click', () => { game.sculpt(); paint(); });
     turning($('view'));
     addEventListener('resize', layout);
   }
