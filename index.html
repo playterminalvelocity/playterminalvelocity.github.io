@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=202612240047">
+  <link rel="stylesheet" href="css/style.css?v=202612240210">
 </head>
 <body>
   <canvas id="view" tabindex="-1"></canvas>
@@ -34,11 +34,12 @@
       <dt><kbd>Ctrl</kbd></dt><dd>Hold to slide</dd>
       <dt><kbd>Left click</kbd></dt><dd>Attack. The pistol fires; the blade slashes in a two-hit combo.</dd>
       <dt><kbd>Right click</kbd></dt><dd>Hold to grapple</dd>
-      <dt><kbd>F</kbd></dt><dd>Parry. Time it to send bullets back. Parrying a blade leaves them open: slash to finish.</dd>
+      <dt><kbd>F</kbd></dt><dd>Parry. Time it to send bullets back. Parrying a blade leaves them open: slash to finish. Pressing it for nothing makes you unstable.</dd>
       <dt><kbd>Scroll</kbd><kbd>Q</kbd></dt><dd>Switch between pistol and blade, or press 1 and 2</dd>
       <dt><kbd>R</kbd></dt><dd>Reload</dd>
       <dt><kbd>Tab</kbd></dt><dd>Hold to see the scoreboard</dd>
     </dl>
+    <p class="note"><b>Instability</b> is the bar at the top. Missed parries and sword clashes fill it. Sword hits and good parries take some off, and an elimination clears it. If there is no room for a missed parry, you can&rsquo;t parry for 3 seconds. If your slash is parried, or swords clash while the bar is full, you can&rsquo;t attack or parry for 5.</p>
 
     <div class="settings">
       <label>Mouse sensitivity <output data-out="sens"></output><input type="range" min="0.1" max="3" step="0.05" data-set="sens"></label>
@@ -165,34 +166,34 @@
     window.THREE = THREE;
     window.THREEX = { GLTFLoader, cloneSkinned, RoundedBoxGeometry, EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass };
   </script>
-  <script defer src="js/config.js?v=202612240047"></script>
-  <script defer src="js/world.js?v=202612240047"></script>
-  <script defer src="js/maps.js?v=202612240047"></script>
-  <script defer src="js/nav.js?v=202612240047"></script>
-  <script defer src="js/looks.js?v=202612240047"></script>
-  <script defer src="js/style.js?v=202612240047"></script>
-  <script defer src="js/player.js?v=202612240047"></script>
-  <script defer src="js/bullets.js?v=202612240047"></script>
-  <script defer src="js/vigil.js?v=202612240047"></script>
-  <script defer src="js/bots.js?v=202612240047"></script>
-  <script defer src="js/rival.js?v=202612240047"></script>
-  <script defer src="js/match.js?v=202612240047"></script>
-  <script defer src="js/net.js?v=202612240047"></script>
-  <script defer src="js/online.js?v=202612240047"></script>
-  <script defer src="js/audio.js?v=202612240047"></script>
-  <script defer src="js/music.js?v=202612240047"></script>
-  <script defer src="js/figures.js?v=202612240047"></script>
-  <script defer src="js/clothes.js?v=202612240047"></script>
-  <script defer src="js/heads.js?v=202612240047"></script>
-  <script defer src="js/crew.js?v=202612240047"></script>
-  <script defer src="js/stance.js?v=202612240047"></script>
-  <script defer src="js/weapons.js?v=202612240047"></script>
-  <script defer src="js/vrm.js?v=202612240047"></script>
-  <script defer src="js/avatars.js?v=202612240047"></script>
-  <script defer src="js/corpses.js?v=202612240047"></script>
-  <script defer src="js/render.js?v=202612240047"></script>
-  <script defer src="js/hud.js?v=202612240047"></script>
-  <script defer src="js/wardrobe.js?v=202612240047"></script>
-  <script defer src="js/game.js?v=202612240047"></script>
+  <script defer src="js/config.js?v=202612240210"></script>
+  <script defer src="js/world.js?v=202612240210"></script>
+  <script defer src="js/maps.js?v=202612240210"></script>
+  <script defer src="js/nav.js?v=202612240210"></script>
+  <script defer src="js/looks.js?v=202612240210"></script>
+  <script defer src="js/style.js?v=202612240210"></script>
+  <script defer src="js/player.js?v=202612240210"></script>
+  <script defer src="js/bullets.js?v=202612240210"></script>
+  <script defer src="js/vigil.js?v=202612240210"></script>
+  <script defer src="js/bots.js?v=202612240210"></script>
+  <script defer src="js/rival.js?v=202612240210"></script>
+  <script defer src="js/match.js?v=202612240210"></script>
+  <script defer src="js/net.js?v=202612240210"></script>
+  <script defer src="js/online.js?v=202612240210"></script>
+  <script defer src="js/audio.js?v=202612240210"></script>
+  <script defer src="js/music.js?v=202612240210"></script>
+  <script defer src="js/figures.js?v=202612240210"></script>
+  <script defer src="js/clothes.js?v=202612240210"></script>
+  <script defer src="js/heads.js?v=202612240210"></script>
+  <script defer src="js/crew.js?v=202612240210"></script>
+  <script defer src="js/stance.js?v=202612240210"></script>
+  <script defer src="js/weapons.js?v=202612240210"></script>
+  <script defer src="js/vrm.js?v=202612240210"></script>
+  <script defer src="js/avatars.js?v=202612240210"></script>
+  <script defer src="js/corpses.js?v=202612240210"></script>
+  <script defer src="js/render.js?v=202612240210"></script>
+  <script defer src="js/hud.js?v=202612240210"></script>
+  <script defer src="js/wardrobe.js?v=202612240210"></script>
+  <script defer src="js/game.js?v=202612240210"></script>
 </body>
 </html>

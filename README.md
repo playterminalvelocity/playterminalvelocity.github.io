@@ -13,7 +13,7 @@ A fast browser FPS. The faster you move, the harder you hit.
 | Left click | Attack: the gun fires, the blade slashes in a two-hit combo |
 | Left click on a staggered enemy, blade out | Finisher: rush in and execute |
 | Right click (hold) | Grapple, fired from the left hand |
-| F | Parry. Sends bullets back and refills ammo. Parrying a blade staggers its owner. |
+| F | Parry. Sends bullets back and refills ammo. Parrying a blade staggers its owner. Missing makes you unstable, see below. |
 | Scroll, Q, 1, 2 | Switch between gun and blade |
 | R | Reload |
 | Tab (hold) | Scoreboard: kills and your five best runs, or everyone in an online match |
@@ -24,6 +24,26 @@ In practice mode, B changes which enemy you practise against, including the boss
 **Waves:** Kestrel, the boss, arrives every fifth wave. Beat Kestrel once and the whole kit is yours in the wardrobe. Your style rank (Drift, Surge, Sever, Mach, Terminal) multiplies your score. Repeating the same trick earns less.
 
 **Ctrl+W:** browsers close the tab on Ctrl+W, which is easy to hit while sliding. With "Play fullscreen" on (the default), Chrome and Edge hand those keys to the game instead. In Firefox the browser asks before closing. Outside fullscreen, Ctrl+Tab also switches browser tabs, so let go of the slide before opening the scoreboard.
+
+## Instability
+
+The bar at the top of the screen shows how close you are to losing your balance. It appears once there is something in it, and it is always draining, by about 2.4% a second.
+
+| What happens | The bar |
+| --- | --- |
+| A parry that catches nothing | Up 20%, and more for each one after it in a row |
+| Two swords meet: a clash | Up 10 to 27% for both of you, and more for whoever is slower |
+| Your sword hits | Down 15% |
+| A good parry | Down 25%, and the next miss costs 20% again |
+| An elimination | Empty at once. It also ends both of the states below |
+
+**Parry fatigue:** when there is no room left for a missed parry, you can't parry for 3 seconds. You can still attack. The diamond under the crosshair is red whenever the next miss would do this.
+
+**Destabilized:** when someone parries your slash, or swords clash while your bar is full or you are fatigued, you can't attack or parry for 5 seconds. You can still run, slide, dash and grapple, so get away: others see you in red and can finish you off. Surviving a finisher ends it early.
+
+Duelists and Kestrel have a bar too. Clashes and parries fill it, and a full one staggers them.
+
+To change any of this, edit `clash` and `instability` in `js/config.js`.
 
 ## Out of bounds
 
@@ -57,7 +77,7 @@ Good to know:
 - One player's browser runs the match and passes messages on. That player can see the IP address of everyone who joins, and everyone who joins can see theirs. Players who only join can't see each other's. In public matches these are strangers.
 - If that player leaves, the match ends. In public matches the game then looks for another.
 - The free public [PeerJS](https://peerjs.com) service introduces the browsers and keeps the list of open matches. If it is down, nobody can connect. Some office, school and mobile networks block direct connections.
-- Your hits are judged on your screen, and parries on the defender's screen. There is no cheat protection, ranking or reporting.
+- Your hits are judged on your screen, and parries on the defender's screen. A sword clash counts for both of you as soon as either screen shows it. There is no cheat protection, ranking or reporting.
 
 ### Maps
 
@@ -130,7 +150,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/world.js` | The Runway and The Shaft, collision, raycasts |
 | `js/maps.js` | The five larger online maps. Add one here, then list it under `online` in `js/config.js`. |
 | `js/nav.js` | Enemy pathfinding |
-| `js/player.js` | Movement, wall running, guns, blade combo, finisher, parry |
+| `js/player.js` | Movement, wall running, guns, blade combo, finisher, parry, instability |
 | `js/bullets.js` | Projectiles and parrying |
 | `js/vigil.js` | The marksmen who shoot anyone out of bounds |
 | `js/bots.js`, `js/rival.js` | The three enemy types, and the boss |
