@@ -1,6 +1,6 @@
 // Rules of a match: waves, bosses, scoring, damage. No input, menus or graphics in here.
 (() => {
-  const C = TV.C, W = TV.World;
+  const C = TV.C, W = TV.World, VIGIL = { name: 'The Vigil' };
 
   class Match {
     constructor(mode, loadout = {}, map = 'runway') {
@@ -13,6 +13,8 @@
       this.bullets = new TV.Bullets();
       this.nav = mode === 'online' ? null : new TV.Nav();
       this.style = new TV.Style();
+      this.vigil = new TV.Vigil(); // who shoots you if you leave the map
+      this.killer = null; // { name } of whoever finished you, if anyone did
       this.queue = [];
       this.spawnT = 0; this.breakT = 2; this.wave = 0;
       this.score = 0; this.kills = 0; this.parries = 0; this.perfects = 0; this.finishers = 0; this.topSpeed = 0;
@@ -36,10 +38,14 @@
 
     onShot() { /* the online match reports shots from here */ }
 
+    get counts() { return this.mode !== 'practice'; } // can you die?
+    get watched() { return true; } // is the Vigil on duty?
+
     tick(input, dt) {
       this.time += dt;
       const p = this.player;
       if (!p.dead) p.tick(input, dt, this);
+      if (p.dead || !this.watched) this.vigil.reset(); else this.vigil.tick(p, dt, this);
       this.topSpeed = Math.max(this.topSpeed, p.speed);
       if (this.nav) this.nav.update(p, dt);
       for (const b of this.everyone) b.tick(dt, this);
@@ -155,26 +161,42 @@
       if (this.mode === 'practice') return;
       this.style.hurt();
       p.hp = Math.max(0, p.hp - damage);
-      if (p.hp <= 0) { p.dead = true; p.grapple = null; TV.emit('slain', { who: 'you', ...source }); TV.emit('died'); }
+      if (p.hp <= 0) { p.dead = true; p.grapple = null; this.killer = source.by === 'vigil' ? VIGIL : null; TV.emit('slain', { who: 'you', ...source }); TV.emit('died'); }
     }
 
-    onParry(perfect, at) {
+    onParry(perfect, at, bullet) {
       this.parries++;
       if (perfect) this.perfects++;
-      this.score += Math.round((perfect ? 50 : 25) * this.style.mult);
+      if (!bullet || !bullet.vigil) this.score += Math.round((perfect ? 50 : 25) * this.style.mult); // no farming points out there
       this.style.parry(perfect);
       TV.emit('parry', { perfect, x: at.x, y: at.y, z: at.z });
     }
 
-    playerFell() {
+    // Back to the start
+    sendBack(why) {
       const p = this.player, s = this.home || W.spawns[0];
       p.endGrapple(false); p.finish = null; p.safeT = 0;
       p.pos = { x: s.x, y: s.y, z: s.z }; p.prev = { ...p.pos };
       p.vel = { x: 0, y: 0, z: 0 }; p.dashT = 0; p.yaw = s.yaw; p.pitch = 0;
+      if (why) TV.emit('callout', { text: why, tone: 'warn' });
+    }
+
+    playerFell() {
+      this.sendBack();
       this.hurtPlayer(C.player.fallDamage, null);
-      if (!p.dead) TV.emit('callout', { text: 'FELL OUT', tone: 'warn' });
+      if (!this.player.dead) TV.emit('callout', { text: 'FELL OUT', tone: 'warn' });
+    }
+
+    // The Vigil got you. dir: which way the shot was going
+    shotDown(dir) {
+      const p = this.player, from = { x: p.pos.x - dir.x * 5, z: p.pos.z - dir.z * 5 };
+      if (p.safeT > 0) return;
+      if (this.counts) { this.hurtPlayer(p.hp, from, { by: 'vigil', way: 'rifle', d: [dir.x, dir.y, dir.z] }); return; }
+      TV.emit('hurt', { damage: 50, from });
+      this.sendBack('SHOT DOWN');
     }
   }
 
   TV.Match = Match;
+  Match.VIGIL = VIGIL;
 })();

@@ -30,7 +30,7 @@
       const swing = p.grapple || p.swungT < 0.8;
       let t;
       if (info.finisher) t = ['finish', 'EXECUTION', 60];
-      else if (info.reflected) t = ['return', 'RETURNED', 55];
+      else if (info.reflected) t = info.bullet && info.bullet.vigil ? ['stolen', 'STOLEN SHOT', 70] : ['return', 'RETURNED', 55];
       else if (swing && info.melee) t = ['swingcut', 'GRAPPLE SLASH', 52];
       else if (p.wallRun) t = info.head ? ['wallhead', 'WALL RUN HEADSHOT', 58] : ['wall', 'WALL RUN KILL', 44];
       else if (swing) t = ['swing', 'SWING SHOT', 44];

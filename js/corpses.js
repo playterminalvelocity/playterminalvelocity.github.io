@@ -80,7 +80,7 @@
       return;
     }
 
-    // Cut in two. The finisher comes straight down; the combo cuts across, one way then the other.
+    // Cut in two. The finisher comes straight down; the combo cuts across, left to right and then back.
     const top = root.userData.skinned ? window.THREEX.cloneSkinned(root) : root.clone(true), down = !!info.finisher;
     const n = (down ? new T.Vector3(1, 0.12, 0) : new T.Vector3(info.step === 1 ? 0.45 : -0.45, 1, 0.1)).normalize();
     const mid = spot('chest', 0, down ? 0.4 : 0.12, 0), feet = spot('footL', 0, 0, 0).add(spot('footR', 0, 0, 0)).multiplyScalar(0.5);
@@ -89,7 +89,7 @@
     const cap = () => (down ? capFor(n, mid, 0.13 * slim, 0.46 * slim, up) : capFor(n, mid, 0.29 * slim, 0.16 * slim / Math.max(0.55, up.y)));
     const comA = down ? spot('chest', 0.2, 0, 0) : spot('chest', 0, 0.5, 0);
     const comB = down ? spot('chest', -0.2, 0, 0) : mid.clone().add(feet).multiplyScalar(0.5);
-    const s = info.step === 1 ? 1 : -1;
+    const s = info.step === 1 ? -1 : 1; // the first cut goes to the right, the second comes back
     const slide = side.clone().multiplyScalar(down ? 2.6 : s * 2.2);
     piece(top, above, comA, up, down ? comA.y - 0.25 : 0.35, at, yaw, push(3, 3.2).add(slide), axis(down ? 1 : 4).addScaledVector(d, s * 3), { cap: cap() });
     piece(root, below, comB, down ? up : mid.clone().sub(feet).normalize(), comB.y - (down ? 0.25 : 0.15), at, yaw, push(1.2, 0.8).addScaledVector(slide, down ? -1 : -0.3), axis(down ? 1 : 1.2), { cap: cap() });

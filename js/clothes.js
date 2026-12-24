@@ -74,6 +74,7 @@
     if (o.tuck) R.forEach((r, i) => { const k = [0, -0.6, -1, 0.35][i]; if (k) { r[1] += g * k; r[2] += g * k; } });
     loft(f.on('chest', o.mat), R, { color, seg: 26, sub: 4, box: 2.1, wrinkle: { n: 26, amp: 0.022, f: (t) => 0.25 + (1 - t) ** 2 * 1.1 }, shade: (t, a) => (0.8 + t * 0.26) * (1 - 0.3 * Math.exp(-(((Math.abs(a) - 1.57) / 0.4) ** 2)) * (t > 0.3 ? 1 : 0.4)), ...o }); // darker under the arms
     if (!x.coat) x.bulk = g;
+    x.under = g;
     return g;
   }
   const collar = (f, color, y, h, r, o = {}) => loft(f.on('chest'), [[y, r + 0.004, r + 0.003, 0, 0.008], [y + 0.006, r + 0.009, r + 0.008, 0, 0.008], [y + h - 0.006, r + 0.006, r + 0.006, 0, 0.007], [y + h, r, r, 0, 0.007]].map(([a, w, d, q, z]) => [a, w * B.neck, d * B.neck, q, z]), { color, seg: 40, sub: 2, shade: (t, a) => 0.78 + 0.25 * Math.abs(Math.sin(a * 14)), ...o });
@@ -86,10 +87,14 @@
   // ---------- Below the waist ----------
   // Trousers. w: 0 is skin tight and 1 is loose. knee, hem: how much wider still, further down
   function pants(f, color, w, o = {}) {
-    const k = o.knee || 0, h = o.hem || 0, j = B.leg, m = (t) => mix(k, h, t), tight = w < 0.15, end = o.end || -0.4;
+    const k = o.knee || 0, h = o.hem || 0, j = B.leg, m = (t) => mix(k, h, t), tight = w < 0.15, end = o.end || -0.4, tuck = x.tall && !x.wide;
     // The thigh is rounded off, for when the knee is bent double. Kept, for whatever goes round them.
     x.leg = [[0.042, 0.004, 0.004], [0.03, 0.04 * j, 0.05 * j], [-0.01, 0.066 * j, 0.08 * j], [-0.06, 0.08 * j + k * 0.12, 0.094 * j + k * 0.12], [-0.14, 0.081 * j + w * 0.01 + k * 0.38, 0.094 * j + w * 0.008 + k * 0.38], [-0.28, 0.07 * j + w * 0.014 + k * 0.78, 0.077 * j + w * 0.014 + k * 0.78], [-0.4, 0.06 * j + w * 0.015 + k, 0.064 * j + w * 0.016 + k], [-0.445 - k * 0.1, 0.05 + k * 0.9, 0.052 + k * 0.9], [-0.466 - k * 0.3, 0.032 + k * 0.6, 0.034 + k * 0.6], [-0.474 - k * 0.5, 0.003, 0.003]];
     x.knee = [[0.064 + k * 0.5, 0.003, 0.003], [0.056 + k * 0.4, 0.034 + k * 0.6, 0.036 + k * 0.6], [0.034, 0.053 * j + w * 0.006 + k * 0.95, 0.056 * j + w * 0.006 + k * 0.95], [0, 0.06 * j + w * 0.012 + k, 0.064 * j + w * 0.012 + k], [-0.1, 0.06 * j + w * 0.012 + m(0.25), 0.07 * j + w * 0.01 + m(0.25), 0, 0.012], [-0.24, 0.048 * j + w * 0.02 + m(0.6), 0.054 * j + w * 0.02 + m(0.6), 0, 0.008], [end, 0.042 * j + w * 0.032 + h, 0.046 * j + w * 0.034 + h]];
+    if (tuck) { // into the boots, bunched up over the edge
+      const top = x.tall, r = outlineAt(x.knee, top + 0.024);
+      x.knee = [...x.knee.filter((q) => q[0] > top + 0.032), r, [top + 0.006, Math.min(r[1], 0.066), Math.min(r[2], 0.072), 0, Math.min(r[4], 0.005)], [top - 0.02, 0.049 * j, 0.052 * j, 0, 0.004], [-0.37, 0.044 * j, 0.049 * j]];
+    }
     for (const [n, s] of SIDES) {
       loft(f.on(`leg${n}`, o.mat), x.leg, { color, sub: 4, seg: 16, shade: (t) => 1 - t * 0.12, wrinkle: tight ? null : { n: 34, amp: 0.035, at: s, f: (t) => 0.3 + (t - 0.45) ** 2 * 3 }, ...o.thigh });
       loft(f.on(`knee${n}`, o.mat), x.knee, { color, sub: 5, seg: 16, wrinkle: tight ? null : { n: 40, amp: 0.05, at: -s, f: (t) => 0.25 + t ** 2 }, ...o.shin });
@@ -102,9 +107,10 @@
     loft(f.on('chest', o.mat), [outlineAt(torso(0), -0.026, 0.004), outlineAt(torso(0), -0.03, 0.011), outlineAt(torso(0), -0.056, 0.012), outlineAt(torso(0), -0.06, 0.008)], { color: o.band || color, seg: 40, sub: 2, box: 2.1, shade: (t, a) => (o.elastic ? 0.72 + 0.34 * Math.abs(Math.sin(a * 18)) : 1.12) });
   }
   function belt(f, y, color, metal, grow = 0.016, o = {}) {
+    if (x.buttoned) grow = Math.min(grow, 0.008);
     const at = (h, g) => outlineAt(torso(0), h, g), c = f.on('chest', 'gloss');
     loft(c, [at(y + 0.02, grow - 0.007), at(y + 0.016, grow), at(y - 0.016, grow), at(y - 0.02, grow - 0.007)], { color, seg: 28, sub: 1, box: 2.1, uv: [0, 0] });
-    if (!metal) return;
+    if (!metal || x.buttoned) return;
     const z = -(at(y, grow)[2] - at(y, 0)[4]) - 0.003, w = o.w || 0.045;
     slab(c, w, 0.038, 0.01, 0.004, metal, 0, y, z); slab(c, w * 0.6, 0.02, 0.012, 0.003, 0x141416, 0, y, z - 0.001); slab(c, 0.006, 0.024, 0.014, 0.002, metal, w * 0.1, y, z - 0.001);
   }
@@ -153,8 +159,8 @@
   // ---------- Bits and pieces ----------
   // Cloth hanging from the waist or neck, on its own joint so it can stream behind
   const hang = (f, name, y, z = 0, parent = 'rig') => { f.joint(name, parent, 0, y, z); return f.on(name); };
-  // The tails of a coat, let out for a skirt or wide trousers under them
-  const room = (R) => { const k = x.skirt ? 0.03 : x.wide ? 0.026 : 0; return R.map(([y, w, d, ...r]) => { const g = k * clamp((0.03 - y) / 0.12, 0, 1); return [y, w + g * 0.8, d + g, ...r]; }); };
+  // The tails of a coat, let out for a skirt or thick trousers under them
+  const room = (R) => { const k = x.skirt ? 0.03 : x.wide ? 0.026 : x.thick; return R.map(([y, w, d, ...r]) => { const g = k * clamp((0.03 - y) / 0.12, 0, 1); return [y, w + g * 0.8, d + g, ...r]; }); };
   // A loop round the neck: [height, radius, thickness, how far the front drops]
   const loop = (b, [y, r, w, drop], color, k = 1) => tube(b, Array.from({ length: 21 }, (_, i) => { const a = i / 20 * TAU; return V(Math.sin(a) * r * k, y - Math.cos(a) * drop * 0.22 + Math.sin(a * 3) * 0.006, 0.006 - Math.cos(a) * r * k); }), (t) => w * (1 + 0.1 * Math.sin(t * 40)), { seg: 8, flat: 0.8, color, uv: [2, 5], centre: V(0, y, 0), shade: (t) => 0.85 + 0.2 * Math.sin(t * 40) });
   const scarf = (f, color, k = 1) => { for (const l of [[0.425, 0.104, 0.043, 0.1], [0.475, 0.09, 0.04, -0.12]]) loop(f.on('chest'), l, color, k * B.neck ** 0.6); };
@@ -312,8 +318,8 @@
     hush: { main: 0x343534, cut(f) {
       const g = trunk(f, ink(0x343534), 0.008), c = f.on('chest'), R = rng(4);
       collar(f, ink(0x2a2b2a), 0.4, 0.09, 0.053, { shade: (t) => 0.8 + 0.3 * Math.abs(Math.sin(t * 7)) });
-      if (!x.closed) { const w = layer(g, 0.006, 0.4, 0.1), e = (t) => 0.1 - t * 0.75; loft(c, w, { a0: e, a1: () => 1.35, seg: 12, box: 2.1, color: ink(0x3f413f), wrinkle: { n: 14, amp: 0.02 } }); trim(c, w, { box: 2.1 }, e, 0.0045, ink(0x1d1e1d)); }
-      for (let i = 0; i < 6; i++) { const y = 0.13 - i * 0.038, k = (R() - 0.5) * 0.06, r = outlineAt(torso(g), y, 0.006); tube(c, Array.from({ length: 33 }, (_, q) => { const a = q / 32 * TAU; return surface([y + Math.sin(a + i * 2) * k * 0.5, r[1], r[2], 0, r[4]], { box: 2.1 }, 0, a).p; }), () => 0.023, { seg: 6, flat: 0.2, color: ink(i % 2 ? 0x55564f : 0x4b4c46), uv: [1, 10], centre: V(0, y, 0) }); }
+      if (!x.closed) { const w = layer(g, x.coat ? 0.003 : 0.006, 0.4, 0.1), e = (t) => 0.1 - t * 0.75; loft(c, w, { a0: e, a1: () => 1.35, seg: 12, box: 2.1, color: ink(0x3f413f), wrinkle: { n: 14, amp: 0.02 } }); trim(c, w, { box: 2.1 }, e, x.coat ? 0.003 : 0.0045, ink(0x1d1e1d)); }
+      for (let i = 0; i < 6; i++) { const y = 0.13 - i * 0.038, k = (R() - 0.5) * 0.06, r = outlineAt(torso(g), y, x.coat ? 0.001 : 0.006); tube(c, Array.from({ length: 33 }, (_, q) => { const a = q / 32 * TAU; return surface([y + Math.sin(a + i * 2) * k * 0.5, r[1], r[2], 0, r[4]], { box: 2.1 }, 0, a).p; }), () => 0.023, { seg: 6, flat: 0.2, color: ink(i % 2 ? 0x55564f : 0x4b4c46), uv: [1, 10], centre: V(0, y, 0) }); }
       if (x.coat) return;
       hem(f, ink(0x343534), g, -0.158, 0.01);
       sleeves(f, ink(0x343534), 0.011);
@@ -673,7 +679,7 @@
       } });
     } },
     // Soft soles, the big toe on its own
-    slip: { main: 0x2a2e34, cut(f) {
+    slip: { main: 0x2a2e34, tall: -0.2, cut(f) {
       const dark = ink(0x15171a), g = `glow-${x.edge}`;
       shoes(f, ink(0x2a2e34), { top: -0.2, thick: 0.026, sole: 0x14161a, box: 2.3, more(b, shin, s, over, n) {
         slab(b, 0.0065, 0.056, 0.085, 0.002, 0x050506, -s * 0.016, -0.05, -0.158); // the split
@@ -683,7 +689,7 @@
       } });
     } },
     // Laced to the shin, pointed at the toe and raised at the heel
-    vesper: { main: 0x1f1c22, cut(f) {
+    vesper: { main: 0x1f1c22, tall: -0.17, cut(f) {
       shoes(f, ink(0x1f1c22), { mat: 'gloss', top: -0.17, point: 1, heel: true, thick: 0.036, sole: 0x121014, more(b, shin, s, over, n) {
         laces(b, 4, 0x8b8494, [-0.012, -0.118], [0.05, -0.068], 0.02);
         if (!x.wide) for (let i = 0; i < 6; i++) { const y = -0.2 - i * 0.03, z = -0.072 - over; tube(shin, [V(-0.018, y, z + 0.004), V(0, y - 0.008, z - 0.002), V(0.018, y - 0.016, z + 0.004)], () => 0.003, { seg: 5, color: 0x8b8494, uv: [0, 0] }); tube(shin, [V(0.018, y, z + 0.004), V(0, y - 0.008, z - 0.002), V(-0.018, y - 0.016, z + 0.004)], () => 0.003, { seg: 5, color: 0x8b8494, uv: [0, 0] }); }
@@ -691,7 +697,7 @@
       } });
     } },
     // Steel in the toe, tread like a tractor
-    road: { main: 0x2a2223, cut(f) {
+    road: { main: 0x2a2223, tall: -0.15, cut(f) {
       shoes(f, ink(0x2a2223), { mat: 'gloss', top: -0.15, wide: 1.1, thick: 0.044, sole: 0x0d0c0d, box: 2.4, tread: true, more(b, shin, s, over) {
         ball(b, 0, -0.045, -0.128, 0.07, 0.038, 0.062, 0x8d8f98, { seg: 14 });
         if (!x.wide) for (const y of [-0.19, -0.26, -0.33]) strap(shin, y, 0.064 + over, 0x151213, 0xa6a8b0, s);
@@ -707,7 +713,7 @@
       } });
     } },
     // Knitted socks folded over tall buckled boots
-    stray: { main: 0x4b2a1c, cut(f) {
+    stray: { main: 0x4b2a1c, tall: -0.07, cut(f) {
       shoes(f, ink(0x4b2a1c), { top: -0.12, more(b, shin, s, over) {
         if (x.wide) return;
         loft(shin, [[-0.06, 0.062, 0.07, 0, 0.01], [-0.075, 0.07, 0.078, 0, 0.01], [-0.105, 0.07, 0.078, 0, 0.01], [-0.13, 0.064, 0.072, 0, 0.008]].map((r) => [r[0], r[1] + over, r[2] + over, 0, r[4]]), { color: 0x9a9ba0, seg: 16, wrinkle: { n: 14, amp: 0.02 } });
@@ -722,14 +728,14 @@
       } });
     } },
     // Quiet ones: soft, wrapped at the ankle
-    hush: { main: 0x232223, cut(f) {
+    hush: { main: 0x232223, tall: -0.24, cut(f) {
       shoes(f, ink(0x232223), { top: -0.24, thick: 0.02, sole: 0x111112, more(b, shin, s, over) {
         for (let i = 0; i < 3; i++) { const y = 0.036 - i * 0.022, z = -0.006 - i * 0.007; loft(b, [[y + 0.012, 0.06 + over, 0.074 + over + i * 0.008, 0, z], [y + 0.007, 0.065 + over, 0.08 + over + i * 0.008, 0, z], [y - 0.01, 0.063 + over * 0.7, 0.083 + over * 0.7 + i * 0.009, 0, z]], { color: ink(i % 2 ? 0x55544b : 0x65645a), seg: 18, sub: 1 }); }
         laces(b, 3, 0x6b6b62, [-0.03, -0.142], [-0.012, -0.118], 0.026);
       } });
     } },
     // Riding boots the colour of dried blood, plated down the shin
-    kestrel: { main: 0x2c0e15, cut(f) {
+    kestrel: { main: 0x2c0e15, tall: -0.08, cut(f) {
       shoes(f, ink(0x2c0e15), { mat: 'gloss', top: -0.08, thick: 0.03, sole: 0x0a0809, more(b, shin, s, over, n) {
         ball(b, 0, -0.05, -0.13, 0.064, 0.032, 0.058, 0x3b3c3b, { seg: 14 });
         if (x.wide) return;
@@ -741,21 +747,23 @@
 
   // ---------- Getting dressed ----------
   // main: the colour a dye replaces (without one it can't be dyed). collar: how far hair has to go round it. high: covers the
-  // neck. closed: nothing shows under it. tails: a long coat. wide: hides the top of the shoes. hood, cap: see heads.js
-  const PIECES = { top: TOP, coat: COAT, neck: NECK, arms: ARMS, legs: LEGS, feet: FEET };
+  // neck. closed: nothing shows under it. tails: a long coat. wide: hides the top of the shoes. tall: where on the shin they start, if trousers go in them. thick: how
+  // much further out a coat has to hang to clear them. hood, cap, shut: see heads.js
+  // More of them are in crew.js, with everything for extra and gear.
+  const PIECES = { top: TOP, coat: COAT, neck: NECK, arms: ARMS, legs: LEGS, feet: FEET, extra: {}, gear: {} };
 
   function build(l) {
     T = window.THREE; B = BUILDS[l.build];
     const f = new Fig(), piece = (s) => PIECES[s][l[s]] || {}, all = Object.keys(TV.Looks.SLOTS).map(piece), coat = piece('coat'), hat = piece('hat');
-    x = { build: l.build, edge: l.edge, skin: TV.Looks.TONES[l.tone], look: l, coat: !!coat.cut, tails: !!coat.tails, high: !!coat.high, closed: !!coat.closed, wide: !!piece('legs').wide, skirt: !!piece('legs').skirt, hood: !!hat.hood, cap: !!hat.cap, collar: Math.max(0, ...all.map((p) => p.collar || 0)),
-      bulk: 0, leg: null, knee: null, sleeve: null, puff: 0, bare: false, glove: null, palm: null, hair: 0 };
+    x = { build: l.build, edge: l.edge, skin: TV.Looks.TONES[l.tone], look: l, coat: !!coat.cut, tails: !!coat.tails, high: !!coat.high, closed: !!coat.closed, wide: !!piece('legs').wide, tall: piece('feet').tall || 0, skirt: !!piece('legs').skirt, thick: piece('legs').thick || 0, hood: !!hat.hood, cap: !!hat.cap, shut: !!hat.shut, collar: Math.max(0, ...all.map((p) => p.collar || 0)),
+      bulk: 0, under: 0, buttoned: false, leg: null, knee: null, sleeve: null, puff: 0, bare: false, glove: null, palm: null, hair: 0 };
     f.joint('rig', null, 0, 0, 0); f.joint('chest', 'rig', 0, 1.0, 0); f.joint('head', 'chest', 0, 0.69, 0);
     for (const [n, s] of SIDES) {
       f.joint(`leg${n}`, 'rig', s * 0.088, 0.9, 0); f.joint(`knee${n}`, `leg${n}`, 0, -0.41, 0);
       f.joint(`foot${n}`, `knee${n}`, 0, -0.4, 0).userData.sole = [0.08, -0.185, 0.1, 0.045]; // see under() in stance.js
       f.joint(`arm${n}`, 'chest', s * B.shoulder, 0.35, 0); f.joint(`elbow${n}`, `arm${n}`, 0, -0.27, 0); f.joint(`hand${n}`, `elbow${n}`, 0, -0.275, 0);
     }
-    for (const s of ['coat', 'top', 'arms', 'legs', 'feet', 'neck', 'hair', 'hat', 'mask', 'face']) { // outside in, as jackets decide what shows of the rest
+    for (const s of ['coat', 'top', 'arms', 'legs', 'feet', 'neck', 'hair', 'hat', 'mask', 'face', 'extra', 'gear']) { // outside in, as jackets decide what shows of the rest
       const p = piece(s), d = p.main !== undefined && l.dye[s];
       if (!p.cut) continue;
       main = p.main; dye = d ? TV.Looks.dyes(s)[d][1] : null;
@@ -774,7 +782,10 @@
     return f.done();
   }
 
-  // What heads.js needs to know about whoever is being dressed
-  const cut = { get T() { return T; }, get x() { return x; }, get dyed() { return dye !== null; }, V, ink, outlineAt, front, fit, spike, ring, ribbon, print };
+  // What heads.js and crew.js need: whoever is being dressed, and the tools above
+  const cut = {
+    get T() { return T; }, get B() { return B; }, get x() { return x; }, get dyed() { return dye !== null; }, SIDES, V, ink, outlineAt, torso, layer, fit, chestAt, front, upper, fore, cuff, sleeves, trunk, collar, hem,
+    jacket, pants, bind, waist, belt, shoes, laces, strap, hang, room, feathers, ribbon, ring, spike, print, pattern,
+  };
   TV.Clothes = { build, fist, PIECES, cut };
 })();

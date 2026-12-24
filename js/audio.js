@@ -98,6 +98,15 @@
     else if (e.bot.type === 'duelist') tone('sawtooth', 220, 480, 0.32, 0.12);
     else tone('square', 1250, 1250, 0.07, 0.07);
   });
+  // The Vigil: an alarm as you cross the line, a bolt sliding home, four even beats, then the shot. Its report arrives after it does
+  const later = (ms, f) => setTimeout(f, ms);
+  TV.on('vigilWarn', () => [[0, 1480], [120, 1110], [300, 1480], [420, 1110], [600, 1480]].forEach(([ms, f]) => later(ms, () => { tone('square', f, f, 0.1, 0.09); tone('sine', f / 2, f / 2, 0.12, 0.14); })));
+  TV.on('vigilAim', () => { noise('bandpass', 2600, 1100, 0.05, 0.55, 2.5); later(80, () => { noise('bandpass', 1300, 3000, 0.06, 0.6, 2.5); tone('triangle', 320, 180, 0.05, 0.2); }); });
+  TV.on('vigilBeat', (e) => { const f = 1900 - e.n * 210; tone('sine', f, f, 0.08, 0.2); noise('highpass', 5000, 7000, 0.02, 0.12); });
+  TV.on('vigilShot', (e) => {
+    if (e.mine) { noise('highpass', 6000, 700, 0.14, 0.8); tone('sawtooth', 1500, 55, 0.16, 0.3); }
+    later(e.mine ? 320 : 180, () => { noise('lowpass', 520, 50, 1.5, e.mine ? 0.6 : 0.35, 0.6); tone('sine', 78, 28, 0.9, e.mine ? 0.45 : 0.25); });
+  });
   TV.on('lunge', () => noise('bandpass', 500, 2000, 0.2, 0.4));
   TV.on('leap', () => noise('bandpass', 300, 900, 0.2, 0.15));
   TV.on('botLand', () => { tone('sine', 110, 35, 0.25, 0.4); noise('lowpass', 500, 90, 0.2, 0.3); });

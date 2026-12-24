@@ -7,9 +7,11 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let canvas, g, w, h;
   let hit, hurts, callout, title, parryT, missT, feed, rankT, bossFill, clock = 0, song = { t: 0 }, kills = [];
+  let sides, beat, burn; // for the Vigil: the red at both sides, the pulse of the ring, and the white when a shot gets you
 
   function reset() {
     hit = { t: 0 }; hurts = []; callout = { t: 0 }; title = { t: 0 }; parryT = 0; missT = 0; feed = []; rankT = 0; bossFill = 0; kills = [];
+    sides = beat = burn = 0;
   }
   reset();
 
@@ -165,6 +167,57 @@
     }
   }
 
+  // Past the edge of the map. A marksman's sights close in on you: the ring meets the parry ring as the shot lands, and is
+  // white from when a parry would turn it. The mark outside it shows where the shot comes from, white if you face it.
+  function vigil(match, dt) {
+    const v = match.vigil, p = match.player, cx = w / 2, cy = h / 2, out = TV.clamp(cy - 172, 84, 160); // out: how far from the middle their direction is marked, less in a low window
+    sides = v.warned ? Math.max(sides - dt * 1.6, v.from ? 0.5 : 0.28) : Math.max(0, sides - dt * 3);
+    beat = Math.max(0, beat - dt * 6);
+    if (sides > 0.01) {
+      const wide = w * 0.2, red = (a) => `rgba(255,24,46,${a * sides})`;
+      for (const [x0, x1] of [[0, wide], [w, w - wide]]) {
+        const f = g.createLinearGradient(x0, 0, x1, 0);
+        f.addColorStop(0, red(0.8)); f.addColorStop(0.3, red(0.3)); f.addColorStop(1, red(0));
+        g.fillStyle = f; g.fillRect(Math.min(x0, x1), 0, wide, h);
+      }
+    }
+    if (!v.warned) return;
+    let say = 'The Vigil shoots anyone out here';
+    if (v.from) {
+      const d = v.line(p), l = p.look(), faced = -(d.x * l.x + d.y * l.y + d.z * l.z) > C.parry.facing, now = v.left <= C.parry.window;
+      const r = 34 + Math.max(0, v.left) * (out - 50), tone = now ? '#fff' : RED;
+      say = faced ? 'Parry as the ring closes' : 'Turn to face the shot';
+      g.globalAlpha = 0.75;
+      for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        line(cx + x * (r + 6), cy + y * (r + 6), cx + x * w, cy + y * h, tone, 1);
+        for (let i = 1; i < 5; i++) { const at = r + 6 + i * 34; line(cx + x * at - y * 4, cy + y * at - x * 4, cx + x * at + y * 4, cy + y * at + x * 4, tone, 1); }
+      }
+      g.globalAlpha = 1;
+      arc(cx, cy, r, 0, 6.283, tone, (now ? 4 : 2) + beat * 3);
+      const right = -d.x * Math.cos(p.yaw) + d.z * Math.sin(p.yaw), fwd = d.x * Math.sin(p.yaw) + d.z * Math.cos(p.yaw), a = Math.atan2(-fwd, right), mark = faced ? INK : RED;
+      arc(cx, cy, out, a - 0.28, a + 0.28, mark, 5);
+      g.save(); g.translate(cx + Math.cos(a) * (out + 10), cy + Math.sin(a) * (out + 10)); g.rotate(a);
+      g.fillStyle = mark; shape([[0, -9], [13, 0], [0, 9]]);
+      g.restore();
+    }
+    const y = Math.min(Math.max(h * 0.17, 168), cy - out - 78);
+    text('TURN BACK', cx, y, 34, RED, 'center', 700);
+    text(say, cx, y + 30, 16, INK, 'center', 600);
+  }
+  // They got you: everything goes white, with their sights still burnt in
+  function burnt(dt) {
+    burn = Math.max(0, burn - dt * 2.4);
+    if (!burn) return;
+    const r = 34, cx = w / 2, cy = h / 2;
+    g.globalAlpha = burn ** 1.5 * (calm.matches ? 0.3 : 1);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#0a0a0d'; g.lineWidth = 3;
+    g.beginPath(); g.arc(cx, cy, r, 0, 6.283);
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(cx + x * r * 0.4, cy + y * r * 0.4); g.lineTo(cx + x * w, cy + y * h); }
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+
   // A staggered enemy you could finish right now
   function openings(p, match) {
     const target = p.finishTarget(match);
@@ -182,7 +235,7 @@
 
   // ---------- Kill feed, top right. Newest at the bottom. ----------
   // Online, a name is { name, ally } instead of one of these.
-  const NAMES = { you: 'YOU', gunner: 'GUNNER', duelist: 'DUELIST', sniper: 'SNIPER', rival: 'KESTREL' };
+  const NAMES = { you: 'YOU', gunner: 'GUNNER', duelist: 'DUELIST', sniper: 'SNIPER', rival: 'KESTREL', vigil: 'VIGIL' };
   const FOE = '#ff9aa5', ALLY = '#a9c6ff', KEEP = 5;
   const called = (n) => (typeof n === 'object' ? n.name : NAMES[n]), hue = (n) => (n === 'you' ? INK : n.ally ? ALLY : FOE);
   const shape = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
@@ -366,6 +419,7 @@
       text(`PARRIES ${match.parries}`, w / 2, m + 4, 18, INK, 'center', 700);
       text(`${match.perfects} perfect`, w / 2, m + 28, 13, DIM, 'center', 500);
       text(`B  change target (${match.practiceType})`, w / 2, h - m - 4, 13, DIM, 'center', 500);
+      text('Leave the arena to practise against the Vigil', w / 2, h - m - 26, 13, DIM, 'center', 500);
       if (match.boss) bossBar(match.boss, m);
     } else if (match.online) onlineHead(match, m);
     else {
@@ -463,6 +517,10 @@
     clock += dt;
     g.clearRect(0, 0, w, h);
     if (!live) return;
+    draw(match, dt, runs);
+    burnt(dt);
+  }
+  function draw(match, dt, runs) {
     const p = match.player;
     hit.t -= dt; callout.t -= dt; title.t -= dt; parryT -= dt; missT -= dt; rankT -= dt;
     for (const f of feed) f.t -= dt;
@@ -482,7 +540,12 @@
     killFeed(Math.max(20, Math.min(44, w * 0.03)));
     if (p.dead) {
       const m = Math.max(20, Math.min(44, w * 0.03));
-      if (!match.online) { text('DOWN', w / 2, h / 2, 64, RED, 'center', 700); if (runs) scoreboard(match, runs); return; }
+      if (!match.online) {
+        text('DOWN', w / 2, h / 2, 64, RED, 'center', 700);
+        if (match.killer) text(`${match.killer.name.toUpperCase()} GOT YOU`, w / 2, h / 2 + 48, 17, INK, 'center', 600);
+        if (runs) scoreboard(match, runs);
+        return;
+      }
       if (match.watch) tags(match);
       if (!runs && match.phase !== 'over') downNote(match, m);
       onlineHead(match, m);
@@ -491,6 +554,7 @@
     }
     if (match.online && match.phase === 'over') { onlineHead(match, Math.max(20, Math.min(44, w * 0.03))); scoreboard(match, runs); return; }
     if (match.online) tags(match);
+    vigil(match, dt);
     threats(match);
     openings(p, match);
     if (!runs) { crosshair(p, match); speedTape(p); }
@@ -524,11 +588,14 @@
   const say = (t, tone, time = 0.7) => { callout = { text: t, tone, t: time }; };
   TV.on('hit', (e) => {
     hit = { t: e.kill ? 0.28 : 0.12, kill: e.kill, head: e.head };
-    if (e.kill && e.reflected) say('RETURNED TO SENDER', 'perfect', 0.9);
+    if (e.kill && e.reflected) say(e.stolen || (e.bullet && e.bullet.vigil) ? 'STOLEN SHOT' : 'RETURNED TO SENDER', 'perfect', 0.9);
     if (e.finisher) say(e.kill ? 'EXECUTED' : 'HEAVY HIT', 'perfect', 0.9);
   });
   TV.on('parry', (e) => { parryT = 0.3; say(e.perfect ? 'PERFECT PARRY' : 'PARRY', e.perfect ? 'perfect' : 'good'); });
   TV.on('block', () => say('BLOCKED', 'plain', 0.4));
+  TV.on('vigilWarn', () => { sides = 1; });
+  TV.on('vigilBeat', () => { beat = 1; });
+  TV.on('vigilShot', (e) => { if (e.mine && !e.parry) burn = 1; });
   TV.on('hurt', (e) => { if (e.from) hurts.push({ from: { ...e.from }, t: 0.9 }); });
   TV.on('callout', (e) => say(e.text, e.tone, 2));
   TV.on('grappleMiss', () => { missT = 0.5; });

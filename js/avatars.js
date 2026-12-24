@@ -372,9 +372,17 @@
         else { const m = o.material.clone(); owned.push([o.material, m]); o.material = m; }
       }
     });
-    const mats = owned.map((p) => p[1]);
-    const eyes = root.getObjectByName('eyes');
-    return { ...v, root, eyes, weapons, head: root.getObjectByName('head'), flash: mats.filter((m) => m !== eyes.material), owned: mats };
+    const mats = owned.map((p) => p[1]), eyes = root.getObjectByName('eyes'), flash = mats.filter((m) => m !== eyes.material);
+    // A sword that can parry has metal and an edge of its own, so it can turn white without the others
+    const blades = weapons ? weapons[1] : type === 'rival' && root.getObjectByName('handR').children.find((c) => c.name === 'weapon');
+    let sword = null;
+    if (blades) {
+      const metal = blades.children[0], edge = blades.getObjectByName('edge');
+      metal.material = metal.material.clone(); edge.material = edge.material.clone();
+      sword = { metal: metal.material, edge: edge.material, tone: edge.material.color.toArray() };
+      mats.push(sword.metal, sword.edge);
+    }
+    return { ...v, root, eyes, weapons, sword, head: root.getObjectByName('head'), flash, owned: mats };
   }
 
   // rifle() is what the gunners and snipers carry; the player's sidearm is pistol().

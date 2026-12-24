@@ -5,18 +5,19 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const lerp = (a, b, t) => a + (b - a) * t;
   const smooth = (t) => t * t * (3 - 2 * t);
-  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+  const mix6 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 
   let T, X, renderer, composer, handPass, bloom, grade, scene, cam, hands, handCam, hemi, moon, sky, clouds, ash, ashPos;
-  let rope, bolts, glows, sparks, muzzle, gunRig, slide, hookRig, hookTip, bladeRig, trail, hook;
-  let skinMat, sleeveMat, fineHand, fineSkin, fineSleeve, bladeEdge, pistol, rifle, foreHand, showcase, worldMats, lampBulbs, look;
+  let rope, bolts, glows, sparks, muzzle, gunRig, slide, hookRig, hookTip, trail, hook;
+  let swordRig, bladeRig, armRig, fist; // the blade, and the arm that holds it
+  const mine = { metal: null, edge: null, tone: [1, 1, 1] }; // what it is made of, see whiten()
+  let skinMat, sleeveMat, fineHand, fineSkin, fineSleeve, pistol, rifle, foreHand, showcase, worldMats, lampBulbs, look;
   const places = {}; // one group of scenery per map
   let mapNow = null, baseHemi = 2.3, view = [50, 22, 3];
   const beacons = [], roomLights = [];
   const views = new Map();
   const parts = [];
-  const trailPts = [];
-  const MAX_PARTS = 700, MAX_BOLTS = 160, TRAIL = 14, ASH = 700;
+  const MAX_PARTS = 700, MAX_BOLTS = 160, TRAIL = 18, ASH = 700;
   let shake = 0, kick = 0, roll = 0, landDip = 0, lift = 0, fovNow = 100, orbit = 0, clock = 0, guardKick = 0, hookW = 0, hookPunch = 0;
   let flash = 0, nextBolt = 5, hurtTint = 0, cut = 0, punch = 0, warm = 0;
 
@@ -366,18 +367,21 @@
     views.delete(id);
   }
 
-  // How others swing: sideways cuts at chest height, then a chop from the shoulder for the finisher.
+  // The same sword moves as "Your sword" further down, as others see them: held flat across the body, cuts at chest height,
+  // a chop from the shoulder for the finisher, and a guard with the blade across the chest.
   // [arm raise, arm out to the right, wrist up, blade out to the right, elbow bend, shoulder twist].
   // An arm raise of PI/2 is level. The blade is level when the wrist cancels out the arm.
-  const CARRY = [1.0, -0.4, 0, 0, 0.42, 0];
+  const CARRY = [0.8, 0.05, -0.65, -1.15, 0.42, 0], WARD = [1.25, -0.7, -1.2, 1.2, 0.5, 0.35];
   const CUTS = [
-    [[1.2, 0.95, -0.75, 0.9, 0.4, -0.45], [0.85, -0.95, -1.0, -0.6, 0.08, 0.4]],  // right to left
-    [[1.0, -0.85, -0.9, -0.9, 0.45, 0.45], [1.25, 0.85, -1.05, 0.6, 0.08, -0.4]],  // left to right
+    [[1.0, -0.85, -0.9, -0.9, 0.45, 0.45], [0.85, 0.85, -0.7, 0.6, 0.08, -0.4]],  // left to right
+    [[1.2, 0.95, -0.75, 0.9, 0.4, -0.45], [0.85, -0.95, -1.0, -0.6, 0.08, 0.4]],  // and back again
     [[1.6, 0.35, 0.4, 0, 0.5, -0.3], [0.7, -0.3, -1.05, 0, 0.06, 0.3]],           // finisher
   ];
+  const DIM = 0.4; // how bright the edge is while a sword is only carried. It lights up to cut, and turns white to guard
+  const SEEN = 0.5; // how long a cut lasts to look at. The next one can start sooner, and carries on from wherever the arm is
   function cutPose(step, s) {
-    const heavy = step === 2, [from, to] = CUTS[step], [up, over, rest, end] = heavy ? [0.1, 0.18, 0.3, C.finisher.length] : [0.055, 0.15, 0.2, C.sword.slash];
-    if (s < up) return mix6(CARRY, from, smooth(s / up));
+    const [from, to] = CUTS[step], [up, over, rest, end] = step === 2 ? [0.1, 0.18, 0.3, C.finisher.length] : [0.045, 0.14, 0.26, SEEN];
+    if (s < up) return from;
     if (s < over) return mix6(from, to, smooth((s - up) / (over - up)));
     return s < rest ? to : mix6(to, CARRY, smooth((s - rest) / (end - rest)));
   }
@@ -413,15 +417,16 @@
       }
 
       // Arms: rotation.x of PI/2 points an arm straight ahead
-      let rx = 0.45, rz = 0, lx = 0.5, lz = 0.4, lean = 0, arch = 0, fast = 16, wx = 0, wz = 0, cut = null;
+      let rx = 0.45, rz = 0, lx = 0.5, lz = 0.4, lean = 0, arch = 0, fast = 16, wx = 0, wz = 0, cut = null, swings = false;
       if (b.type === 'remote') {
-        const guard = b.parryAge < b.guardEnd;
-        v.weapons[0].visible = b.weapon === 0; v.weapons[1].visible = b.weapon === 1 || guard;
-        if (guard) { [rx, rz, lx, lz] = [1.7, 0.9, 0.9, 0.5]; v.weapons[0].visible = false; }
-        else if (b.weapon === 1 && b.slashAge < (b.slash === 2 ? C.finisher.length : C.sword.slash)) { cut = cutPose(b.slash, b.slashAge); [rx, rz, wx, wz] = cut; rz = -rz; fast = 45; }
-        else if (b.weapon === 1) { rx = 1.0; rz = 0.4; }
+        const guard = b.parryAge < guardOf(b).end, blade = b.weapon === 1 || guard;
+        v.weapons[0].visible = !blade; v.weapons[1].visible = blade;
+        if (guard) { cut = WARD; lx = 0.7; lz = 0.35; }
+        else if (blade && b.slashAge < (b.slash === 2 ? C.finisher.length : SEEN)) cut = cutPose(b.slash, b.slashAge);
+        if (blade) { [rx, rz, wx, wz] = cut || CARRY; rz = -rz; if (cut) fast = 45; whiten(v.sword, whiteOf(b), 0.5, cut && !guard ? lerp(1, DIM, TV.clamp((b.slashAge - 0.22) * 5, 0, 1)) : DIM); }
         else if (b.reloading) { rx = 0.9; rz = 0.4; lx = 0.9; lz = 0.5; }
         else { rx = Math.PI / 2 + (b.rope ? Math.min(b.pitch, 0.15) : b.pitch); rz = 0; } // looking up a rope doesn't drag the gun up too
+        swings = blade && !guard && (b.slash === 2 ? b.slashAge > 0.09 && b.slashAge < 0.24 : b.slashAge > 0.03 && b.slashAge < 0.19);
         if (b.rope) [lx, lz] = ropeArm(b, v.root.position, 1.35 - low * 0.65);
         if (b.state === 'stagger') { rx = -0.5; lx = -0.3; }
         v.head.rotation.x = b.pitch * 0.7 - lean;
@@ -433,9 +438,11 @@
           burst: [0.5, 0.1, Math.PI / 2 + Math.asin(TV.clamp(b.aim.y, -1, 1)), 0], lunge: second ? [1.5, -1.1, 0.2, 0.1] : [0.6, 0.5, 0.2, 0.1],
           zip: [0.3, -0.3, 1.45, 0], recover: [0.35, 0, 0.25, 0.1], stagger: [-0.5, 0.2, -0.3, 0.3],
         }[b.state] || [0.5, 0, 0.3, 0.2];
+        whiten(v.sword, b.state === 'guard' ? 1 : 0, 0.5, b.state === 'lunge' || (winding && b.next === 'slash') ? 1 : DIM);
+        if (b.state === 'guard') { cut = WARD; [rx, rz, wx, wz] = cut; rz = -rz; lx = 0.7; lz = 0.35; fast = 45; }
         if (b.rope) [lx, lz] = ropeArm(b, v.root.position);
         if (winding && b.next === 'slash' && !second) wx = 0.5; // blade up by the shoulder
-        if (b.state === 'lunge') { lean = -0.3; fast = 40; wx = -0.9; }
+        if ((swings = b.state === 'lunge')) { lean = -0.3; fast = 40; wx = -0.9; }
         if (b.state === 'roar') arch = 0.3; // back from the waist, feet planted
       } else if (b.type === 'duelist') {
         const pose = {
@@ -444,7 +451,7 @@
         }[b.state] || [0.4, 0, 0.3, 0.2];
         [rx, rz, lx, lz] = pose;
         if (winding) wx = 0.5; // blade up by the shoulder
-        if (b.state === 'lunge') { lean = -0.3; wx = -0.9; }
+        if ((swings = b.state === 'lunge')) { lean = -0.3; wx = -0.9; }
       } else if (b.attacking) {
         const pitch = Math.asin(TV.clamp(b.aim.y, -1, 1));
         rx = Math.PI / 2 + pitch; rz = -0.12; lx = Math.PI / 2 + pitch - 0.1; lz = 0.5;
@@ -453,6 +460,7 @@
       TV.Figures.move(v, b, { rx, rz, lx, lz, wx, wz, cut, lean, arch, low, sp, ease, dt, clock });
       if (v.pose) v.pose();
       v.root.rotation.x = lerp(v.root.rotation.x, b.state === 'stagger' ? 0.25 : lean, ease);
+      follows(v, swings, dt);
       if (v.rope) {
         v.rope.visible = !!b.rope;
         if (b.rope) beam(v.rope, v.handL.getWorldPosition(grip), b.rope, 0.03);
@@ -469,6 +477,47 @@
     for (const [id, v] of views) if (!seen.has(id)) dropView(id, v);
   }
 
+  // The light a blade leaves behind when someone else cuts, drawn as a smooth line through where it has just been. It moves
+  // along with whoever holds it, or a lunge would drag it out into a sheet
+  const LINGER = 0.13, FINE = 4, SMEAR = 600; // how long it stays, steps drawn from one frame to the next, and most of them at once
+  let smears = null;
+  function buildSmears() {
+    const geo = new T.BufferGeometry();
+    for (const name of ['position', 'color']) geo.setAttribute(name, new T.BufferAttribute(new Float32Array(SMEAR * 18), 3).setUsage(T.DynamicDrawUsage));
+    smears = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+    smears.frustumCulled = false;
+    scene.add(smears);
+  }
+  function follows(v, on, dt) { // on: the blade is cutting right now
+    const path = v.path || (v.path = []);
+    for (const q of path) q.age += dt;
+    while (path.length && path[0].age > LINGER) path.shift();
+    if (!on) return;
+    const blade = v.weapons ? v.weapons[1] : v.handR.getObjectByName('weapon');
+    blade.updateWorldMatrix(true, false);
+    path.push({ age: 0, at: [0.68, 1.09].flatMap((up) => blade.localToWorld(grip.set(0, up, 0)).sub(v.root.position).toArray()) });
+  }
+  function syncSmears() {
+    const pos = smears.geometry.attributes.position, col = smears.geometry.attributes.color;
+    let n = 0;
+    for (const v of views.values()) {
+      const p = v.path || [], tone = v.sword ? v.sword.tone : TV.Avatars.RED, o = v.root.position, top = Math.max(...tone);
+      let last = null;
+      for (let i = 0; i < p.length - 1; i++) for (let k = i ? 1 : 0; k <= FINE; k++) {
+        const t = k / FINE, b = p[i], c = p[i + 1], a = p[i - 1] || b, d = p[i + 2] || c;
+        const now = { f: 1.05 / top * Math.max(0, 1 - lerp(b.age, c.age, t) / LINGER) ** 1.5 * smooth((i + t) / (p.length - 1)), at: b.at.map((q, j) => q + ((c.at[j] - a.at[j]) * t + (2 * a.at[j] - 5 * q + 4 * c.at[j] - d.at[j]) * t * t + (3 * q - a.at[j] - 3 * c.at[j] + d.at[j]) * t * t * t) / 2) };
+        if (last && n < SMEAR * 6) for (const [e, tip] of [[last, 0], [last, 1], [now, 0], [last, 1], [now, 1], [now, 0]]) {
+          pos.setXYZ(n, e.at[tip * 3] + o.x, e.at[tip * 3 + 1] + o.y, e.at[tip * 3 + 2] + o.z);
+          col.setXYZ(n++, ...tone.map((q) => q * e.f * tip)); // brightest along the tip, nothing further in
+        }
+        last = now;
+      }
+    }
+    smears.visible = n > 0 || warm > 0;
+    smears.geometry.setDrawRange(0, Math.max(3, n));
+    if (n) pos.needsUpdate = col.needsUpdate = true;
+  }
+
   function beam(m, a, b, w) {
     m.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
     m.lookAt(b.x, b.y, b.z);
@@ -477,9 +526,9 @@
 
   // ---------- First-person view ----------
   const limbs = []; // [blocky, sculpted] pairs
-  function limb(into, skin, sleeve, hx, hy, hz, rx, ry, left) {
-    // A hand at (hx,hy,hz) with a sleeve running back toward the camera
-    const parent = new T.Group(), fine = TV.Figures.viewLimb(fineHand, fineSleeve, fineSkin, left, rx, ry);
+  function limb(into, skin, sleeve, hx, hy, hz, rx, ry, left, apart) {
+    // A hand at (hx,hy,hz) with a sleeve running back toward the camera. apart: see viewLimb in figures.js
+    const parent = new T.Group(), fine = TV.Figures.viewLimb(fineHand, fineSleeve, fineSkin, left, rx, ry, apart);
     fine.position.set(hx, hy, hz);
     into.add(parent, fine);
     limbs.push([parent, fine]);
@@ -487,14 +536,15 @@
     const hand = new T.Mesh(new RB(0.075, 0.085, 0.1, 2, 0.03), skin);
     hand.position.set(hx, hy, hz);
     parent.add(hand);
-    const arm = new T.Mesh(new RB(0.11, 0.11, 0.5, 2, 0.04), sleeve);
+    const arm = new T.Mesh(new RB(0.11, 0.11, apart ? 1 : 0.5, 2, 0.04), sleeve);
     arm.position.set(hx, hy, hz);
     arm.rotation.set(rx, ry, 0);
-    arm.translateZ(0.28);
+    arm.translateZ(apart ? 0.53 : 0.28);
     parent.add(arm);
     const cuff = new T.Mesh(new RB(0.118, 0.118, 0.05, 2, 0.02), new T.MeshLambertMaterial({ color: 0x08080a }));
     cuff.position.set(hx, hy, hz); cuff.rotation.set(rx, ry, 0); cuff.translateZ(0.05);
     parent.add(cuff);
+    return fine;
   }
 
   function buildHands() {
@@ -548,12 +598,17 @@
     hookRig.visible = false;
     hands.add(hookRig);
 
-    bladeRig = new T.Group();
-    bladeRig.add(TV.Avatars.blade([3, 3, 3.4]));
-    bladeEdge = bladeRig.getObjectByName('edge');
-    bladeRig.scale.setScalar(0.6);
-    limb(bladeRig, skin, sleeve, 0, -0.02, 0, 1.9, 0);
-    hands.add(bladeRig);
+    // The sword and its arm turn separately, so the wrist can bend
+    swordRig = new T.Group(); bladeRig = new T.Group(); armRig = new T.Group();
+    const sword = TV.Avatars.blade([3, 3, 3.4]);
+    mine.metal = sword.children[0].material = sword.children[0].material.clone(); // its own, so it can flash
+    mine.metal.color.setScalar(0.5); // darker than the ones across the room
+    mine.edge = sword.getObjectByName('edge').material = hot(1, 1, 1);
+    fist = limb(armRig, skin, sleeve, 0, 0, 0, 0, 0, false, true).userData.fist;
+    bladeRig.add(sword, fist);
+    for (const g of [bladeRig, armRig]) { g.scale.setScalar(SIZE); swordRig.add(g); }
+    hands.add(swordRig);
+    moves = Object.fromEntries(Object.entries(MOVES).map(([name, list]) => [name, readMove(list)]));
 
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.BufferAttribute(new Float32Array(TRAIL * 6), 3));
@@ -564,7 +619,7 @@
     trail = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
     trail.material.color.setRGB(1.3, 1.3, 1.5);
     trail.frustumCulled = false;
-    hands.add(trail);
+    swordRig.add(trail);
     hook = new T.Object3D();
     setLook(TV.Looks.clean(look));
   }
@@ -585,14 +640,16 @@
     look = l;
     if (!hands) return;
     const rgb = TV.Looks.EDGES[l.edge].rgb, plain = TV.Avatars.style === 'blocky';
-    bladeEdge.material = hot(...rgb);
-    trail.material.color.setRGB(...rgb.map((c) => c * 0.44));
+    const pure = 1 - Math.min(...rgb) / Math.max(...rgb);
+    mine.tone = rgb.map((c) => c * (0.32 - pure * 0.17)); // this close to your eyes, a strong colour washes out to pink or grey
+    trail.material.color.setRGB(...rgb.map((c) => c * 0.3));
     const old = showcase;
     showcase = TV.Avatars.make(l.skin, l);
     // Hands, skin and sleeves to match. The light is close, so pale skin is toned down.
     const a = showcase.root.userData.arms || TV.Figures.make(l).root.userData.arms, tone = (m, hex) => { const c = m.color.setHex(hex); c.multiplyScalar(0.78 - 0.42 * Math.min(1, Math.max(c.r, c.g, c.b) * 1.6)); };
     tone(fineHand, a.glove === null ? a.skin : a.glove); tone(fineSkin, a.skin); fineSleeve.color.setHex(a.sleeve).multiplyScalar(0.8);
     skinMat.color.setHex(a.skin); sleeveMat.color.setHex(0x151518);
+    fist.visible = !plain;
     for (const [blocky, fine] of limbs) { blocky.visible = plain; fine.visible = !plain; fine.children[1].visible = !a.bare; fine.children[2].visible = a.bare; }
     const [gun, sword] = showcase.weapons;
     showcase.root.getObjectByName('handL').add(gun);
@@ -619,7 +676,7 @@
     facing = calm.matches ? stage.turn : lerp(facing, stage.turn, Math.min(1, dt * 12));
     const w = innerWidth, k = stage.near, on = w > 820 || stage.open, far = lerp(AFAR, NEAR, k);
     showcase.root.visible = on;
-    gunRig.visible = bladeRig.visible = hookRig.visible = trail.visible = false;
+    gunRig.visible = swordRig.visible = hookRig.visible = false;
     if (!on) return false;
     const panel = panelTo(k), half = Math.tan(handCam.fov * Math.PI / 360) * far;
     showcase.root.position.set((panel + (w - panel) / 2) / w * 2 * half * handCam.aspect - half * handCam.aspect, floorAt(k), -far);
@@ -631,17 +688,108 @@
     return true;
   }
 
-  //            x      y      z     rx     ry     rz
-  const IDLE   = [0.26, -0.27, -0.5, -0.55, 0.05, 0.38];
-  const AWAY   = [-0.2, -0.85, -0.45, -1.2, 0, 1.2];
-  const FINISH = [[0.12, 0.1, -0.46, 0.75, 0, 0.12], [0.04, -0.42, -0.5, -2.1, 0, 0.05]]; // straight down
-  const GUARD  = [0.16, -0.12, -0.46, -0.3, 0.15, 1.32];
-  const SLASH = [
-    [[0.44, -0.02, -0.52, -0.5, 0.25, -0.95], [-0.3, -0.24, -0.48, -1.3, -0.2, 2.1]],   // right to left
-    [[-0.36, -0.08, -0.52, -0.7, -0.25, 1.3], [0.42, -0.22, -0.48, -1.3, 0.25, -2.05]],  // left to right
-  ];
-  const mix6 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
-  const setPose = (o, p) => { o.position.set(p[0], p[1], p[2]); o.rotation.set(p[3], p[4], p[5]); };
+  // ---------- Your sword ----------
+  // Moves are drawn the way they look on a 16:9 screen. Each line is one moment: [seconds, hand across, hand down, metres from
+  // the eye, tip across, tip down, then which way the forearm runs: right, up, back]. 0 is the left or top edge of the screen
+  // and 1 the right or bottom one. The glowing edge is on top, unless a tenth number says how far to the right it faces.
+  const SIZE = 0.75, REACH = 1.09 * SIZE;
+  const HELD = [0.67, 0.75, 0.46, 0.15, 0.7, 0.5, -0.5, 0.6];
+  const MOVES = {
+    held: [[0, ...HELD], [1, ...HELD]], // flat across the bottom of the screen, where every move starts and ends
+    cut0: [ // left to right, dragged by the hand with the tip trailing
+      [0, -0.12, 0.5, 0.42, -0.7, 0.42, 0.6, -0.5, 0.6], [0.02, 0, 0.54, 0.42, -0.6, 0.42, 0.6, -0.48, 0.6], [0.035, 0.13, 0.58, 0.43, -0.42, 0.4, 0.62, -0.42, 0.6],
+      [0.05, 0.26, 0.6, 0.44, -0.24, 0.37, 0.66, -0.36, 0.6], [0.07, 0.4, 0.63, 0.45, -0.08, 0.34, 0.7, -0.3, 0.6], [0.09, 0.52, 0.67, 0.45, 0.02, 0.35, 0.74, -0.28, 0.58],
+      [0.11, 0.63, 0.74, 0.45, 0.18, 0.42, 0.76, -0.28, 0.56], [0.13, 0.82, 0.87, 0.45, 0.4, 0.52, 0.76, -0.3, 0.56], [0.15, 1.08, 1.06, 0.45, 0.58, 0.64, 0.76, -0.3, 0.56], [0.175, 1.45, 1.35, 0.45, 0.9, 0.95, 0.76, -0.3, 0.56],
+    ],
+    cut1: [ // and back again, right to left
+      [0, 1.1, 0.5, 0.42, 1.75, 0.4, 0.4, -0.7, 0.55], [0.015, 0.95, 0.52, 0.42, 1.6, 0.36, 0.32, -0.74, 0.55], [0.032, 0.8, 0.55, 0.43, 1.4, 0.34, 0.2, -0.8, 0.5], [0.05, 0.66, 0.58, 0.44, 1.2, 0.33, 0.08, -0.85, 0.5],
+      [0.067, 0.5, 0.64, 0.45, 1.01, 0.33, 0, -0.86, 0.5], [0.083, 0.34, 0.7, 0.45, 0.83, 0.38, -0.05, -0.86, 0.5], [0.1, 0.14, 0.76, 0.45, 0.65, 0.45, -0.12, -0.85, 0.5], [0.117, -0.04, 0.8, 0.45, 0.54, 0.51, -0.2, -0.82, 0.5],
+      [0.14, -0.2, 0.82, 0.45, 0.42, 0.53, -0.3, -0.8, 0.5], [0.165, -0.38, 0.84, 0.45, 0.27, 0.57, -0.4, -0.75, 0.5], [0.19, -0.65, 0.9, 0.45, -0.05, 0.68, -0.4, -0.75, 0.5],
+    ],
+    cut2: [ // the finisher: straight down
+      [0, 0.64, 0.5, 0.44, 0.45, -0.3, 0.4, -0.75, 0.5], [0.05, 0.62, 0.36, 0.42, 0.52, -0.8, 0.35, -0.8, 0.45], [0.1, 0.59, 0.34, 0.42, 0.5, -0.7, 0.32, -0.8, 0.45], [0.13, 0.56, 0.5, 0.44, 0.49, 0.02, 0.3, -0.75, 0.55],
+      [0.155, 0.53, 0.74, 0.45, 0.49, 0.5, 0.35, -0.6, 0.65], [0.185, 0.52, 0.92, 0.45, 0.5, 0.78, 0.4, -0.5, 0.7], [0.23, 0.52, 0.97, 0.45, 0.5, 0.86, 0.4, -0.5, 0.7], [0.32, 0.53, 0.96, 0.45, 0.48, 0.85, 0.42, -0.5, 0.68], [0.45, ...HELD],
+    ],
+    // Up across the face, hilt first, with the blade turned back along the forearm. It overshoots, settles and sinks a little
+    parry0: [
+      [0, 0.6, 0.6, 0.42, 1.0, 1.1, 0.5, -0.6, 0.55], [0.02, 0.47, 0.42, 0.42, 1.05, 0.88, 0.52, -0.58, 0.55], [0.036, 0.37, 0.42, 0.42, 0.93, 0.67, 0.55, -0.55, 0.55], [0.052, 0.29, 0.42, 0.42, 0.78, 0.57, 0.57, -0.52, 0.55],
+      [0.075, 0.23, 0.395, 0.42, 0.69, 0.55, 0.6, -0.5, 0.55], [0.1, 0.22, 0.39, 0.42, 0.67, 0.565, 0.6, -0.5, 0.55], [0.13, 0.245, 0.405, 0.42, 0.68, 0.61, 0.6, -0.5, 0.55], [0.165, 0.26, 0.44, 0.42, 0.72, 0.655, 0.59, -0.5, 0.55],
+      [0.21, 0.255, 0.475, 0.42, 0.77, 0.675, 0.58, -0.5, 0.55], [0.28, 0.25, 0.485, 0.42, 0.775, 0.67, 0.58, -0.5, 0.55], [0.36, 0.245, 0.5, 0.42, 0.76, 0.655, 0.58, -0.5, 0.55], [0.45, 0.24, 0.53, 0.42, 0.73, 0.645, 0.58, -0.5, 0.55], [1.2, 0.24, 0.54, 0.42, 0.73, 0.65, 0.58, -0.5, 0.55],
+    ],
+    // Now and then the blade hangs point down in front of you instead, then tips over
+    parry1: [
+      [0, 0.6, 0.6, 0.42, 1.0, 1.1, 0.5, -0.6, 0.55], [0.02, 0.5, 0.45, 0.42, 0.9, 1.0, 0.4, -0.7, 0.5, 0.6], [0.05, 0.49, 0.43, 0.42, 0.6, 1.25, 0.22, -0.82, 0.45, 1], [0.08, 0.485, 0.41, 0.42, 0.57, 1.3, 0.2, -0.84, 0.45, 1],
+      [0.2, 0.48, 0.42, 0.42, 0.58, 1.25, 0.2, -0.84, 0.45, 1], [0.27, 0.45, 0.43, 0.42, 0.64, 1.1, 0.28, -0.78, 0.48, 0.8], [0.34, 0.38, 0.45, 0.42, 0.71, 0.85, 0.42, -0.66, 0.52, 0.4], [0.42, 0.29, 0.5, 0.42, 0.75, 0.69, 0.55, -0.53, 0.55], [1.2, 0.24, 0.54, 0.42, 0.73, 0.65, 0.58, -0.5, 0.55],
+    ],
+    drop: [ // nothing came: the guard falls away
+      [0, 0.24, 0.53, 0.42, 0.73, 0.645, 0.58, -0.5, 0.55], [0.04, 0.245, 0.62, 0.42, 0.7, 0.625, 0.56, -0.52, 0.55], [0.08, 0.28, 0.73, 0.42, 0.67, 0.61, 0.52, -0.56, 0.55], [0.12, 0.33, 0.84, 0.42, 0.645, 0.62, 0.48, -0.6, 0.55],
+      [0.155, 0.41, 0.97, 0.42, 0.625, 0.7, 0.42, -0.65, 0.55], [0.19, 0.49, 1.14, 0.42, 0.6, 0.86, 0.4, -0.7, 0.55], [0.24, 0.55, 1.45, 0.43, 0.6, 1.2, 0.4, -0.7, 0.55],
+    ],
+    back: [ // and comes up again from below, hilt first
+      [0, 0.52, 1.45, 0.46, 0.2, 2.3, 0.35, -0.7, 0.55], [0.08, 0.54, 1.1, 0.46, 0.25, 1.8, 0.35, -0.7, 0.55], [0.15, 0.58, 0.93, 0.46, 0.22, 1.4, 0.4, -0.65, 0.57], [0.2, 0.63, 0.82, 0.46, 0.17, 1.08, 0.45, -0.58, 0.6],
+      [0.25, 0.665, 0.755, 0.46, 0.135, 0.8, 0.49, -0.52, 0.6], [0.3, ...HELD], [0.34, ...HELD],
+    ],
+    twirl: [ // turned one: a quick spin through the bottom, straight back to the start
+      [0, 0.25, 0.48, 0.42, 0.77, 0.67, 0.58, -0.5, 0.55], [0.035, 0.38, 0.44, 0.42, 0.74, 1.0, 0.35, -0.75, 0.5], [0.065, 0.48, 0.45, 0.42, 0.56, 1.3, 0.25, -0.8, 0.45], [0.095, 0.56, 0.5, 0.43, 0.38, 1.25, 0.3, -0.75, 0.5],
+      [0.125, 0.62, 0.58, 0.44, 0.24, 1.05, 0.4, -0.65, 0.55], [0.155, 0.67, 0.68, 0.45, 0.14, 0.86, 0.46, -0.56, 0.58], [0.19, ...HELD], [0.23, ...HELD],
+    ],
+  };
+  const UP = 0.24, OUT = 0.36; // how long the guard takes to fall away, and when the sword comes back after a slash
+  const until = (name) => moves[name][moves[name].length - 1].t;
+  let moves = null; // the same, as places and turns
+
+  // One moment, as plain numbers: where the hand is, how the sword is turned (a quaternion) and which way the forearm runs
+  function readMove(list) {
+    const wide = Math.tan(29 * Math.PI / 180) * 16 / 9, high = Math.tan(29 * Math.PI / 180), at = (x, y) => new T.Vector3((2 * x - 1) * wide, (1 - 2 * y) * high, -1);
+    let last = null;
+    return list.map(([t, x, y, d, tx, ty, ax, ay, az, side = 0]) => {
+      const h = at(x, y).multiplyScalar(d), ray = at(tx, ty), k = ray.dot(h), n = ray.lengthSq();
+      const far = (k + Math.sqrt(Math.max(0, k * k - n * (h.lengthSq() - REACH * REACH)))) / n; // how far off the tip has to be for the blade to reach it
+      const along = ray.multiplyScalar(far).sub(h).normalize(), edge = new T.Vector3(side, 1 - Math.abs(side), 0);
+      edge.addScaledVector(along, -edge.dot(along)).normalize();
+      const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(edge.clone().cross(along), along, edge.clone().negate()));
+      if (last && last.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w); // the short way round
+      last = q;
+      return { t, v: [h.x, h.y, h.z, q.x, q.y, q.z, q.w, ax, ay, az] };
+    });
+  }
+
+  // A smooth path through those moments
+  function poseAt(name, t) {
+    const m = moves[name], end = m.length - 1;
+    let i = 0;
+    while (i < end - 1 && t > m[i + 1].t) i++;
+    const a = m[i], b = m[i + 1], h = b.t - a.t, s = TV.clamp((t - a.t) / h, 0, 1), s2 = s * s, s3 = s2 * s;
+    const slope = (j, k) => { const p = m[Math.max(0, j - 1)], n = m[Math.min(end, j + 1)]; return (n.v[k] - p.v[k]) / (n.t - p.t) * h; };
+    return a.v.map((v, k) => (2 * s3 - 3 * s2 + 1) * v + (s3 - 2 * s2 + s) * slope(i, k) + (3 * s2 - 2 * s3) * b.v[k] + (s3 - s2) * slope(i + 1, k));
+  }
+
+  // The latest move and how far into it you are, or nothing when the sword is out of view
+  let guard = 0, dropAt = 9, fired = false, lastParry = 9;
+  function swordMove(p) {
+    const held = p.weapon === 1, back = (t) => (!held || t < 0 ? null : t < until('back') ? ['back', t] : ['held', 0]);
+    if (p.parryAge <= p.slashAge) {
+      const { won, end } = guardOf(p), t = p.parryAge - Math.min(end, dropAt);
+      if (t < 0) return [`parry${guard}`, p.parryAge];
+      if (won && held) return t < until('twirl') ? ['twirl', t] : ['held', 0];
+      return t < UP ? ['drop', t] : back(t - UP);
+    }
+    if (!held) return null;
+    const cut = `cut${p.slash}`;
+    if (p.slashAge < until(cut)) return [cut, p.slashAge];
+    return p.slash === 2 ? ['held', 0] : back(p.slashAge - OUT);
+  }
+  // A guard turns bullets until `open`, and is held up a moment longer unless it turned one. Works for anyone who can parry
+  function guardOf(p) {
+    const open = p.guardEnd - C.parry.hold, won = open > C.parry.window + 0.001;
+    return { open, won, end: won ? open : p.guardEnd };
+  }
+  // How white a guarding blade is: solid while it can turn something, then fading
+  const whiteOf = (p) => { const { open } = guardOf(p); return p.parryAge < 0.03 || p.parryAge > open + 0.13 ? 0 : p.parryAge < open ? 1 : 1 - (p.parryAge - open) / 0.13; };
+  function whiten(sword, w, bright = 0.86, lit = 1) { // the steel, then the edge, which has a colour of its own the rest of the time
+    sword.metal.emissive.setRGB(bright * w, bright * w, bright * w * 1.05);
+    sword.edge.color.setRGB(...sword.tone.map((c) => lerp(c * lit, 1, w)));
+  }
 
   // Where the rope leaves the screen: the launcher on the left hand, carried over from the hands camera
   let tmpV, tmpW;
@@ -663,9 +811,11 @@
     const swap = Math.max(0, p.switchT) / C.weapons.switch;
     const dip = swap * swap * 0.55 + TV.clamp(p.stunT * 2, 0, 1) * 0.16; // lowered while switching or stunned
 
-    // The parry is the newest action until a slash replaces it
-    const P = C.parry, parrying = p.parryAge < p.guardEnd + 0.16 && p.parryAge <= p.slashAge;
-    const guardW = parrying ? smooth(Math.min(1, p.parryAge / 0.06)) * (1 - smooth(TV.clamp((p.parryAge - p.guardEnd) / 0.16, 0, 1))) : 0;
+    // A gun makes way for the parry, and comes back sooner if you fire it
+    if (p.parryAge < lastParry) { dropAt = 9; guard = !guard && Math.random() < 0.25 ? 1 : 0; }
+    if (fired) { dropAt = Math.min(dropAt, p.parryAge); fired = false; }
+    lastParry = p.parryAge;
+    const lowerAt = Math.min(guardOf(p).end, dropAt), guardW = p.parryAge <= p.slashAge ? smooth(Math.min(1, p.parryAge / 0.06)) * (1 - smooth(TV.clamp((p.parryAge - lowerAt) / (dropAt < 9 ? 0.07 : 0.16), 0, 1))) : 0;
 
     gunRig.visible = p.weapon === 0;
     if (gunRig.visible) {
@@ -685,25 +835,7 @@
       muzzle.rotation.z = clock * 40;
     }
 
-    bladeRig.visible = p.weapon === 1 || guardW > 0.01;
-    let pose = p.weapon === 1 ? IDLE : AWAY;
-    let swinging = false;
-    if (guardW > 0) {
-      pose = mix6(pose, GUARD, guardW);
-      pose[5] += Math.sin(clock * 70) * guardKick * 0.08;
-    } else if (p.weapon === 1 && p.slashAge < (p.slash === 2 ? C.finisher.length : C.sword.slash)) {
-      const heavy = p.slash === 2, [from, to] = heavy ? FINISH : SLASH[p.slash], s = p.slashAge;
-      const [up, over, rest, end] = heavy ? [0.1, 0.17, 0.3, C.finisher.length] : [0.045, 0.13, 0.19, C.sword.slash];
-      if (s < up) pose = mix6(IDLE, from, smooth(s / up));
-      else if (s < over) { pose = mix6(from, to, easeOut((s - up) / (over - up))); swinging = true; }
-      else if (s < rest) pose = to;
-      else pose = mix6(to, IDLE, smooth((s - rest) / (end - rest)));
-    }
-    if (bladeRig.visible) {
-      setPose(bladeRig, pose);
-      bladeRig.position.x -= bx; bladeRig.position.y += by + lift - (p.weapon === 1 ? dip : 0);
-    }
-    updateTrail(swinging);
+    poseSword(p, dt, -bx, by + lift - (p.weapon === 1 ? dip : 0));
 
     // Left hand: up and pointing at the anchor while the grapple is attached
     hookW = lerp(hookW, p.grapple && !p.dead ? 1 : 0, Math.min(1, dt * (p.grapple ? 16 : 7)));
@@ -716,19 +848,54 @@
     }
   }
 
-  function updateTrail(on) {
-    if (on) {
-      bladeRig.updateMatrixWorld(true);
-      trailPts.push([bladeRig.localToWorld(new T.Vector3(0, 0.88, 0)), bladeRig.localToWorld(new T.Vector3(0, 1.08, 0))]);
-      if (trailPts.length > TRAIL) trailPts.shift();
-    } else if (trailPts.length) trailPts.shift();
-    const pos = trail.geometry.attributes.position, col = trail.geometry.attributes.color, n = trailPts.length;
-    trail.visible = n > 1;
-    for (let i = 0; i < n; i++) {
-      const [a, b] = trailPts[i], f = (i / Math.max(1, n - 1)) ** 1.5;
-      pos.setXYZ(i * 2, a.x, a.y, a.z); pos.setXYZ(i * 2 + 1, b.x, b.y, b.z);
-      col.setXYZ(i * 2, 0, 0, 0); col.setXYZ(i * 2 + 1, f, f, f * 1.1);
+  // A new move starts from wherever the sword is on screen, so nothing jumps
+  const FADE = 0.035;
+  let shown = null, now = ['', 0], blend = null;
+  function poseSword(p, dt, dx, dy) {
+    const m = swordMove(p);
+    swordRig.visible = true;
+    swordRig.position.set(dx, dy, 0); swordRig.rotation.z = dx * 1.6 - lift * 0.5;
+    bladeRig.visible = armRig.visible = !!m;
+    whiten(mine, whiteOf(p));
+    if (m) {
+      const [name, t] = m;
+      if (name !== now[0] || t < now[1]) blend = shown && { from: shown, t: 0 };
+      now = m;
+      let pose = poseAt(name, t);
+      if (blend) {
+        blend.t += dt;
+        const k = smooth(Math.min(1, blend.t / FADE)), f = blend.from, same = f[3] * pose[3] + f[4] * pose[4] + f[5] * pose[5] + f[6] * pose[6] < 0 ? -1 : 1; // two ways to write one turn
+        pose = pose.map((v, i) => lerp(f[i] * (i > 2 && i < 7 ? same : 1), v, k));
+        if (k === 1) blend = null;
+      }
+      shown = pose;
+      const [x, y, z, qx, qy, qz, qw, ax, ay, az] = pose, shudder = Math.sin(clock * 70) * guardKick;
+      if (!tmpV) { tmpV = new T.Vector3(); tmpW = new T.Vector3(); }
+      bladeRig.position.set(x + shudder * 0.006, y, z + guardKick * 0.03);
+      bladeRig.quaternion.set(qx, qy, qz, qw).normalize();
+      armRig.position.copy(bladeRig.position);
+      armRig.quaternion.setFromUnitVectors(tmpW.set(0, 0, 1), tmpV.set(ax, ay, az).normalize());
+      // The fist turns on the grip to meet the forearm, and takes hold the other way up when the blade lies back along it
+      tmpV.applyQuaternion(bladeRig.quaternion.clone().invert());
+      fist.rotation.set(0, Math.atan2(tmpV.x, tmpV.z), tmpV.y > 0.15 ? Math.PI : 0);
+    } else { shown = blend = null; now = ['', 0]; }
+    updateTrail(p);
+  }
+
+  // The light the tip leaves behind. It is worked out from the slash itself, so it is just as smooth at a low frame rate
+  function updateTrail(p) {
+    const pos = trail.geometry.attributes.position, col = trail.geometry.attributes.color, name = `cut${p.slash}`, on = p.weapon === 1 && p.slashAge < p.parryAge, first = p.slash === 2 ? 0.1 : 0.02;
+    let n = 0;
+    for (let i = TRAIL - 1; on && i >= 0; i--) {
+      const t = p.slashAge - i * 0.006;
+      if (t < first || t > Math.min(until(name), p.slash === 2 ? 0.2 : 1)) continue;
+      const [x, y, z, a, b, c, d] = poseAt(name, t), s = 1 / (a * a + b * b + c * c + d * d), f = (1 - i / TRAIL) ** 1.5;
+      const ux = 2 * (a * b - c * d) * s, uy = 1 - 2 * (a * a + c * c) * s, uz = 2 * (b * c + a * d) * s; // along the blade
+      pos.setXYZ(n * 2, x + ux * REACH * 0.8, y + uy * REACH * 0.8, z + uz * REACH * 0.8); pos.setXYZ(n * 2 + 1, x + ux * REACH, y + uy * REACH, z + uz * REACH);
+      col.setXYZ(n * 2, 0, 0, 0); col.setXYZ(n * 2 + 1, f, f, f * 1.1);
+      n++;
     }
+    trail.visible = n > 1;
     trail.geometry.setDrawRange(0, Math.max(0, n - 1) * 6);
     pos.needsUpdate = col.needsUpdate = true;
   }
@@ -744,6 +911,91 @@
       });
     }
   }
+
+  // A ring of light that races out from where a blade turned something. size: how far across it gets, in metres
+  const rings = [];
+  let shockTex = null;
+  function shock(e, size, strength, through) {
+    if (calm.matches) return;
+    if (!shockTex) {
+      const c = document.createElement('canvas'), g = c.getContext('2d');
+      c.width = c.height = 256;
+      const gr = g.createRadialGradient(128, 128, 0, 128, 128, 127);
+      for (const [at, k] of [[0, 0], [0.6, 0], [0.8, 0.16], [0.9, 0.5], [0.945, 1], [0.97, 0.7], [1, 0]]) gr.addColorStop(at, `rgba(255,255,255,${k})`);
+      g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+      shockTex = new T.CanvasTexture(c);
+    }
+    const s = new T.Sprite(new T.SpriteMaterial({ map: shockTex, transparent: true, depthWrite: false, depthTest: !through, blending: T.AdditiveBlending }));
+    s.position.set(e.x, e.y, e.z); s.scale.setScalar(0.01);
+    scene.add(s); rings.push({ s, size, strength, t: 0 });
+  }
+  function syncRings(dt) {
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i], k = (r.t += dt) / 0.2;
+      if (k < 1) { r.s.scale.setScalar(r.size * (1 - (1 - k) ** 2)); r.s.material.color.setScalar(r.strength * (1 - k) ** 1.2); continue; }
+      scene.remove(r.s); r.s.material.dispose(); rings.splice(i, 1);
+    }
+  }
+
+  // The Vigil, seen from where they aim: a glint far off, the line of their sights on your chest, and the shot
+  let star = null, glint = null, sight = null;
+  const streaks = [];
+  function starTex() {
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = c.height = 128;
+    const soft = g.createRadialGradient(64, 64, 0, 64, 64, 60);
+    for (const [at, k] of [[0, 1], [0.08, 0.8], [0.2, 0.2], [0.5, 0.05], [1, 0]]) soft.addColorStop(at, `rgba(255,255,255,${k})`);
+    g.fillStyle = soft; g.fillRect(0, 0, 128, 128);
+    for (const [turn, long, wide] of [[0, 62, 3.2], [Math.PI / 2, 62, 3.2], [Math.PI / 4, 34, 2], [-Math.PI / 4, 34, 2]]) { // spikes, thin at the ends
+      g.save(); g.translate(64, 64); g.rotate(turn);
+      const f = g.createLinearGradient(-long, 0, long, 0);
+      f.addColorStop(0, 'rgba(255,255,255,0)'); f.addColorStop(0.5, '#fff'); f.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = f; g.beginPath(); g.moveTo(-long, 0); g.lineTo(0, -wide); g.lineTo(long, 0); g.lineTo(0, wide); g.fill();
+      g.restore();
+    }
+    return new T.CanvasTexture(c);
+  }
+  const starSprite = (through) => new T.Sprite(new T.SpriteMaterial({ map: star, transparent: true, depthWrite: false, depthTest: !through, fog: false, blending: T.AdditiveBlending }));
+  let taper = null; // a beam that is thin where it reaches you, so it looks equally wide all the way from the horizon
+  const lightBeam = () => { const m = new T.Mesh(taper, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending })); m.frustumCulled = false; return m; };
+  function buildVigil() {
+    taper = new T.BoxGeometry(1, 1, 1);
+    for (let i = 0, q = taper.attributes.position; i < q.count; i++) if (q.getZ(i) > 0) q.setXY(i, q.getX(i) * 0.014, q.getY(i) * 0.014);
+    star = starTex(); glint = starSprite(true); sight = lightBeam();
+    glint.position.set(0, -300, 0); sight.position.set(0, -300, 0); // drawn once down there, so the first one doesn't stutter
+    scene.add(glint, sight);
+  }
+  function syncVigil(match, dt, live) {
+    const v = match.vigil, from = live && !match.player.dead ? v.from : null;
+    if (!warm) glint.visible = sight.visible = !!from;
+    if (from) {
+      const k = TV.clamp(1 - v.left / v.aim, 0, 1), c = cam.position, far = Math.hypot(from.x - c.x, from.y - c.y, from.z - c.z);
+      const waver = calm.matches || k > 0.45 ? 1 : 0.35 + 0.65 * Math.abs(Math.sin(clock * 34) * Math.sin(clock * 21)); // it settles as they do
+      glint.position.set(from.x, from.y, from.z);
+      glint.scale.setScalar(far * (v.fired ? 0.3 : lerp(0.02, 0.075, k * k)));
+      if (v.fired) glint.material.color.setRGB(3, 2.7, 2.6); else glint.material.color.setRGB(2.2, lerp(0.5, 1.5, k), lerp(0.6, 1.6, k));
+      beam(sight, from, { x: c.x, y: c.y - 0.55, z: c.z }, far * lerp(0.0016, 0.003, k));
+      sight.material.color.setRGB(1.5 * waver, 0.03 * waver, 0.07 * waver);
+    }
+    for (let i = streaks.length - 1; i >= 0; i--) {
+      const s = streaks[i], k = (s.t += dt) / 0.28;
+      if (k < 1) {
+        const e = (1 - k) ** 2;
+        beam(s.line, s.from, s.to, s.wide * (0.25 + e)); s.line.material.color.setRGB(2.6 * e, 2.2 * e, 2.3 * e);
+        s.flare.material.color.setScalar(3 * e);
+        continue;
+      }
+      for (const m of [s.line, s.flare]) { scene.remove(m); m.material.dispose(); }
+      streaks.splice(i, 1);
+    }
+  }
+  TV.on('vigilShot', (e) => {
+    const c = cam.position, line = lightBeam(), flare = starSprite(false);
+    flare.position.set(e.from.x, e.from.y, e.from.z); flare.scale.setScalar(calm.matches ? 9 : 30);
+    scene.add(line, flare);
+    streaks.push({ line, flare, from: { ...e.from }, to: e.mine ? { x: c.x, y: c.y - 0.2, z: c.z } : { ...e.to }, wide: e.mine ? 1.1 : 0.6, t: 0 });
+    if (e.mine) jolt(1.1);
+  });
 
   function syncEffects(match, a, dt) {
     const o = hook, col = new T.Color();
@@ -776,10 +1028,11 @@
         x += cs * k; z -= sn * k; y -= k * 0.8;
       }
       const w = b.parried ? 0.14 : mine ? 0.04 : 0.12;
-      const l = b.parried ? 2.6 : mine ? 2.2 : b.damage > 20 ? 3 : 0.9;
+      const l = b.vigil ? 14 : b.parried ? 2.6 : mine ? 2.2 : b.damage > 20 ? 3 : 0.9;
+      const gone = 0.3 + b.age * b.speed, len = Math.min(l, b.vigil ? Math.max(0.3, (gone - 1.8) / 1.3) : gone);
+      if (b.vigil) { x -= b.dir.x * len * 0.6; y -= b.dir.y * len * 0.6; z -= b.dir.z * len * 0.6; } // a streak this long has to trail behind, and start a step in front of whoever sent it
       o.position.set(x, y, z);
       o.lookAt(x + b.dir.x, y + b.dir.y, z + b.dir.z);
-      const len = Math.min(l, 0.3 + b.age * b.speed);
       o.scale.set(w, w, len); o.updateMatrix();
       bolts.setMatrixAt(n, o.matrix);
       bolts.setColorAt(n, mine ? col.setRGB(1, 1, 1.1) : col.setRGB(1, 0.5, 0.5));
@@ -796,8 +1049,8 @@
     rope.visible = !!p.grapple;
   }
 
-  function instanced(count, mat) {
-    const m = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), mat, count);
+  function instanced(count, mat, geo = new T.BoxGeometry(1, 1, 1)) {
+    const m = new T.InstancedMesh(geo, mat, count);
     m.frustumCulled = false; m.count = 0;
     scene.add(m);
     return m;
@@ -875,13 +1128,15 @@
     scene.add(moon);
     buildWorld();
     buildHands();
-    bolts = instanced(MAX_BOLTS, hot(3, 3, 3));
-    glows = instanced(MAX_BOLTS, new T.MeshBasicMaterial({ transparent: true, opacity: 0.4, depthWrite: false, blending: T.AdditiveBlending }));
+    const bolt = new T.SphereGeometry(0.56, 16, 8); // round when it comes straight at you, and thin at both ends
+    bolts = instanced(MAX_BOLTS, hot(3, 3, 3), bolt);
+    glows = instanced(MAX_BOLTS, new T.MeshBasicMaterial({ transparent: true, opacity: 0.4, depthWrite: false, blending: T.AdditiveBlending }), bolt);
     sparks = instanced(MAX_PARTS, hot(2, 2, 2));
     rope = new T.Mesh(new T.BoxGeometry(1, 1, 1), hot(0.6, 0.62, 0.7));
     rope.frustumCulled = false;
     scene.add(rope);
 
+    buildVigil(); buildSmears();
     TV.Corpses.init(T, scene, burst);
     warmUp();
 
@@ -923,7 +1178,7 @@
   }
 
   function reset() {
-    parts.length = 0; trailPts.length = 0;
+    parts.length = 0; shown = blend = null;
     shake = kick = roll = landDip = hurtTint = cut = punch = hookW = 0;
     TV.Corpses.clear();
     showMap();
@@ -983,8 +1238,10 @@
     clouds.position.x = cam.position.x * 0.5; clouds.position.z = cam.position.z * 0.5;
 
     weather(dt);
-    syncBots(match, a, wdt);
+    syncBots(match, a, wdt); syncSmears();
     syncEffects(match, a, wdt);
+    syncRings(dt); // these keep going through a freeze frame
+    syncVigil(match, dt, live);
     TV.Corpses.tick(wdt);
     if (!live) rope.visible = false;
     const showHands = live && !p.dead;
@@ -1007,11 +1264,12 @@
 
   const ASHEN = [0.05, 0.05, 0.06], EMBER = [2.6, 0.12, 0.16], WHITE = [1.4, 1.4, 1.5];
   const jolt = (n) => { shake = Math.min(1.2, Math.max(shake, n)); };
-  TV.on('shot', (e) => { if (e.player) { kick = 1; jolt(0.25); } });
+  TV.on('shot', (e) => { if (e.player) { kick = 1; fired = true; jolt(0.25); } });
   TV.on('parry', (e) => {
     jolt(e.perfect ? 1 : 0.6);
     if (e.perfect) { cut = 0.5; punch = 0.7; }
     guardKick = 1;
+    shock(e, e.perfect ? 6 : 4, e.perfect ? 1.5 : 0.9, true);
     burst(e.x, e.y, e.z, WHITE, e.perfect ? 40 : 18, e.perfect ? 14 : 9, 0.35, 0.06);
     burst(e.x, e.y, e.z, EMBER, e.perfect ? 22 : 8, 8, 0.5, 0.05);
   });
@@ -1050,7 +1308,7 @@
   }
 
   TV.on('graze', (e) => burst(e.x, e.y, e.z, EMBER, 5, 6, 0.3, 0.05));
-  TV.on('deflect', (e) => { burst(e.x, e.y, e.z, WHITE, 14, 10, 0.3, 0.05); });
+  TV.on('deflect', (e) => { shock(e, 3, 0.9); burst(e.x, e.y, e.z, WHITE, 14, 10, 0.3, 0.05); });
   TV.on('clash', (e) => { jolt(0.8); guardKick = 1; burst(e.x, e.y, e.z, WHITE, 26, 12, 0.35, 0.05); burst(e.x, e.y, e.z, EMBER, 10, 8, 0.4, 0.05); });
   TV.on('rage', (e) => { jolt(1); burst(e.x, e.y + 1, e.z, EMBER, 70, 15, 0.9, 0.09, 2); });
   TV.on('staggered', (e) => { const p = e.bot.pos; burst(p.x, p.y + 1.4, p.z, WHITE, 30, 10, 0.5, 0.06); });

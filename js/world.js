@@ -73,6 +73,13 @@
   }
   box(0, 17, 0, 1.6, 1.2, 40.4, 'gantry');
   box(0, 15.8, 0, 5, 2, 5, 'gantry');
+
+  // Loose slabs past the edge, for anyone willing to be shot at (see vigil.js)
+  for (const s of [-1, 1]) {
+    const a = s < 0 ? 3 : 0, b = 3 - a; // level with the deck they broke away from
+    box(0, a, s * 62, 18, 2.4, 12, 'tower'); box(s * 6, a + 9, s * 65, 1.6, 9, 1.6, 'pylon'); box(s * -13, a - 1, s * 60, 5, 1.8, 6, 'tower');
+    box(s * 62, b, 0, 12, 2.4, 18, 'tower'); box(s * 65, b + 9, s * -6, 1.6, 9, 1.6, 'pylon'); box(s * 60, b - 1, s * 13, 6, 1.8, 5, 'tower');
+  }
   }
 
   // ---------- The Shaft: 1v1 ----------
@@ -90,6 +97,9 @@
     both(11, 5.6, 0, 3, 0.6, 15, 'bridge');       // catwalks over the drop
     both(0, 15.5, -9, 36, 1.2, 1.6, 'gantry');
     box(0, 15.5, 0, 1.6, 1.2, 54, 'gantry');
+    // Ledges outside the long walls: out of sight, and past the edge
+    both(20, 9.4, 0, 4, 0.6, 44, 'bridge');
+    for (const z of [-15, 15]) both(20, 8.8, z, 4, 1.2, 0.6, 'gantry');
   }
 
   function overlap(x, y, z, hw, h) {
@@ -172,6 +182,12 @@
     return !raycast(a, d, l);
   }
 
+  // Past the edge of the map, where the Vigil shoots. edge: how far it reaches each way from the middle, and how high
+  function outside(p) {
+    const e = TV.World.edge;
+    return Math.abs(p.x) > e[0] || Math.abs(p.z) > e[1] || p.y > e[2];
+  }
+
   const DOWN = { x: 0, y: -1, z: 0 };
   const groundBelow = (x, y, z, max) => raycast({ x, y, z }, DOWN, max);
 
@@ -179,14 +195,14 @@
   const maps = {
     runway: {
       name: 'The Runway',
-      build: runway,
+      build: runway, edge: [49, 49],
       spawns: [{ x: 0, y: 0.01, z: 14, yaw: 0 }],
       lamps: RUNWAY_PERCHES.map((p) => ({ light: [p.x, p.y + 1.6, p.z], bulb: [p.x + 3.7, p.y + 0.15, p.z + 3.7] })),
       marks: [['36', 0, 3, -30.5, 0], ['09', 30.5, 3, 0, -Math.PI / 2], ['18', 0, 0, 30.5, Math.PI], ['27', -30.5, 0, 0, Math.PI / 2]],
     },
     shaft: {
       name: 'The Shaft', note: 'Small, over a drop',
-      build: shaft,
+      build: shaft, edge: [18.4, 28.4],
       teams: [[0, -4, 4].map((x) => ({ x, y: 0.01, z: 23, yaw: 0 })), [0, 4, -4].map((x) => ({ x, y: 0.01, z: -23, yaw: Math.PI }))],
       ffa: [[0, 23, 0], [0, -23, Math.PI], [-12, 14, 0], [12, -14, Math.PI], [13, 22, 0], [-13, -22, Math.PI], [0, 4, 0], [0, -4, Math.PI]].map(([x, z, yaw]) => ({ x, y: 0.01, z, yaw })),
       spawns: [{ x: 0, y: 0.01, z: 23, yaw: 0 }, { x: 0, y: 0.01, z: -23, yaw: Math.PI }],
@@ -201,6 +217,7 @@
     m.build({ box, deco, sign });
     Object.assign(TV.World, {
       map: name, spawns: m.spawns || m.teams[0], teams: m.teams, ffa: m.ffa, lamps: m.lamps, marks: m.marks || [], lights: m.lights || [], mood: m.mood || {}, size: m.size || 1,
+      edge: [0, 1, 2].map((i) => (m.edge && m.edge[i]) || Infinity),
     });
   }
   // lamps: [x, y, z] for a red beacon with its bulb in the same place, or { light, bulb }
@@ -209,7 +226,7 @@
   }
 
   TV.World = {
-    boxes, decor, signs, maps, add, load, move, overlap, rayBox, raycast, canSee, groundBelow,
+    boxes, decor, signs, maps, add, load, move, overlap, rayBox, raycast, canSee, groundBelow, outside,
     entityBox: (e) => ({
       x0: e.pos.x - e.hw, x1: e.pos.x + e.hw, y0: e.pos.y, y1: e.pos.y + e.h, z0: e.pos.z - e.hw, z1: e.pos.z + e.hw,
     }),

@@ -5,7 +5,7 @@
 // The host is the referee: who is in, on which team, when rounds start and who won.
 // Everything received is range-checked.
 (() => {
-  const C = TV.C, D = C.online, W = TV.World, VERSION = `3-${D.mapScale}`;
+  const C = TV.C, D = C.online, W = TV.World, VERSION = `4-${D.mapScale}`;
   const num = (v, lo, hi, or = 0) => (Number.isFinite(v) ? TV.clamp(v, lo, hi) : or);
   const whole = (v, lo, hi) => Math.floor(num(v, lo, hi, lo));
   const vec = (a, lim) => {
@@ -151,6 +151,8 @@
     get everyone() { return [...this.people.values()].filter((p) => p.bot && p.in && !p.bot.dead).map((p) => p.bot); }
     get cast() { return [...this.people.values()].filter((p) => p.bot).map((p) => p.bot); } // the others in the room, in the arena or not
     get fighting() { return this.phase === 'live'; }
+    get counts() { return this.fighting; }
+    get watched() { return this.me.in && ['wait', 'soon', 'live'].includes(this.phase); }
     get matchPoint() { return this.teams ? Math.max(...this.points) >= this.rules.wins - 1 : this.leader().kills >= this.rules.kills - 3; }
     get heat() { return this.phase === 'wait' || this.phase === 'soon' ? 1 : this.phase === 'over' ? 2 : this.matchPoint ? 4 : 3; }
     ranked() { return this.here.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.id - b.id); }
@@ -437,7 +439,7 @@
       const q = info.bullet;
       this.room.event({
         k: 'hit', lf: b.life, id: q ? q.id : 0, dm: damage, d: arr(info.dir), sp: q ? q.speed : 0, base: q ? q.damage : 0,
-        m: info.melee ? 1 : 0, h: info.head ? 1 : 0, rf: info.reflected ? 1 : 0, fin: info.finisher ? 1 : 0, st: info.step || 0,
+        m: info.melee ? 1 : 0, h: info.head ? 1 : 0, rf: info.reflected ? 1 : 0, fin: info.finisher ? 1 : 0, st: info.step || 0, vg: q && q.vigil ? 1 : 0,
       }, b.who);
     }
 
@@ -447,11 +449,11 @@
       TV.emit('parry', { perfect, x: at.x, y: at.y, z: at.z });
       if (!bullet) return;
       if (bullet.net) this.turned.add(bullet.net);
-      this.room.event({ k: 'reflect', old: bullet.net || 0, id: bullet.id, p: arr(bullet.pos), d: arr(bullet.dir), sp: bullet.speed, dm: bullet.damage });
+      this.room.event({ k: 'reflect', old: bullet.net || 0, id: bullet.id, p: arr(bullet.pos), d: arr(bullet.dir), sp: bullet.speed, dm: bullet.damage, ...(bullet.vigil ? { vg: arr(bullet.vigil) } : {}) });
       bullet.net = 0;
     }
 
-    // by: the person who did it, or nobody for a fall
+    // by: the person who did it. Nobody for a fall, or for the Vigil, who sign themselves in `how`
     hurtPlayer(damage, from, how = {}, by = null) {
       const p = this.player;
       if (p.dead || p.safeT > 0 || this.phase === 'over') return;
@@ -462,7 +464,7 @@
         if (by) this.room.event({ k: 'ow', dm: damage, ...how }, by.id);
         return;
       }
-      p.dead = true; p.grapple = null; p.finish = null; this.downT = 0; this.killer = by;
+      p.dead = true; p.grapple = null; p.finish = null; this.downT = 0; this.killer = by || (how.by === 'vigil' ? TV.Match.VIGIL : null);
       this.room.event({ k: 'died', lf: this.life, by: by ? by.id : -1, dm: damage, ...how });
       this.record(this.me, by, how);
       TV.emit('died');
@@ -475,7 +477,7 @@
       const tag = (q) => (q.id === this.meId ? 'you' : { name: q.name.toUpperCase(), ally: !this.enemy(q) });
       TV.emit('slain', by
         ? { who: tag(who), by: tag(by), way: how.m ? 'blade' : how.rf ? 'parry' : by.look.gun, head: !!how.h, finisher: !!how.fin }
-        : { who: tag(who), way: 'fall' });
+        : how.by === 'vigil' ? { who: tag(who), by: 'vigil', way: 'rifle' } : { who: tag(who), way: 'fall' });
     }
 
     // ---------- Things we were told ----------
@@ -506,6 +508,7 @@
           for (const b of this.bullets.list) if (b.net ? b.net === m.old : owner === this.meId && b.id === id && b.owner === 'player') b.dead = true;
           const b = this.incoming(m, who);
           b.parried = true;
+          if (Array.isArray(m.vg)) { b.vigil = unit(m.vg); this.seenShot(b.vigil, b.pos); }
           TV.emit('deflect', { ...b.pos, bot: who.bot });
           return;
         }
@@ -528,6 +531,11 @@
             const yaw = fair.bot.yaw;
             TV.emit('cutdown', { bot: b, melee: !!m.m, finisher: !!m.fin, step: whole(m.st, 0, 2), head: !!m.h, dir: { x: -Math.sin(yaw), y: 0, z: -Math.cos(yaw) }, x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z });
           }
+          if (!fair && m.by === 'vigil' && !b.dead) {
+            const d = unit(m.d), at = { x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z };
+            this.seenShot(d, at);
+            TV.emit('cutdown', { bot: b, melee: false, finisher: false, step: 0, head: false, dir: d, ...at });
+          }
           b.dead = true; b.life = Math.max(b.life, life); b.buf = [];
           if (!this.teams) who.alive = true; // free-for-all: they will be back
         }
@@ -541,12 +549,18 @@
       return b;
     }
 
+    // The Vigil fired at someone else
+    seenShot(d, to) {
+      const far = C.vigil.far;
+      TV.emit('vigilShot', { from: { x: to.x - d.x * far, y: to.y - d.y * far, z: to.z - d.z * far }, to, mine: false });
+    }
+
     // They confirmed our hit
     landed(m, foe, kill) {
       if (kill) this.kills++;
       if (m.fin) this.finishers++;
       TV.emit('hit', {
-        kill, bot: foe, damage: num(m.dm, 0, 200), head: !!m.h, melee: !!m.m, finisher: !!m.fin, reflected: !!m.rf, step: whole(m.st, 0, 2),
+        kill, bot: foe, damage: num(m.dm, 0, 200), head: !!m.h, melee: !!m.m, finisher: !!m.fin, reflected: !!m.rf, stolen: !!m.vg, step: whole(m.st, 0, 2),
         dir: this.player.look(), x: foe.pos.x, y: foe.pos.y + 1.2, z: foe.pos.z,
       });
     }
@@ -572,7 +586,7 @@
         if (b) b.dead = true;
       }
       this.hurtPlayer(num(m.dm, 0, 160), { x: foe.pos.x, z: foe.pos.z },
-        { m: m.m ? 1 : 0, h: m.h ? 1 : 0, fin: m.fin ? 1 : 0, rf: m.rf ? 1 : 0, st: whole(m.st, 0, 2) }, who);
+        { m: m.m ? 1 : 0, h: m.h ? 1 : 0, fin: m.fin ? 1 : 0, rf: m.rf ? 1 : 0, st: whole(m.st, 0, 2), vg: m.vg ? 1 : 0 }, who);
     }
   }
 

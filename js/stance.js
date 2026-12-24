@@ -292,18 +292,18 @@
   // Where a coat or scarf goes in a low pose: angles for its joint, and how flat it lies. It trails behind
   // the way they are moving (ahead and side are speeds forward and to the left) and along the floor, not through it.
   function hang(v, g, ahead, side) {
-    const s = v.low, coat = g.name === 'coat', from = coat ? s.hips.y : a.copy(g.position).applyQuaternion(s.chest).add(s.hips).y + 0.09;
+    const s = v.low, coat = g.name === 'coat', hip = coat || g.name === 'gear', from = hip ? s.hips.y : a.copy(g.position).applyQuaternion(s.chest).add(s.hips).y + 0.09;
     d.set(side, 0, Math.max(ahead, 0) + 2).normalize();
     const up = Math.max(Math.acos(clamp((from - 0.1) / length(g), 0, 1)), Math.min(1.2, Math.hypot(ahead, side) * 0.06));
     d.multiplyScalar(Math.sin(up)); d.y = -Math.cos(up);
-    d.applyQuaternion(spare.copy(coat ? s.pelvis : s.chest).invert());
+    d.applyQuaternion(spare.copy(hip ? s.pelvis : s.chest).invert());
     const k = coat ? 0.6 * Math.sin(up) / (d.x * d.x + d.z * d.z || 1) : 0, sx = 1 - k * d.x * d.x, sz = 1 - k * d.z * d.z;
     let x = Math.atan2(-d.z, -d.y);
-    if (g.name === 'tail') x = g.position.z < 0 ? clamp(x, 0, 1.3) : clamp(x, -1.4, 0.12); // lies on the chest or the back, not in it
+    if (!hip) x = g.position.z < 0 ? clamp(x, 0, 1.3) : clamp(x, -1.4, 0.12); // lies on the chest or the back, not in it
     return { x, z: Math.asin(clamp(d.x, -1, 1)), sx, sz };
   }
 
-  // Angles that let a coat hang straight down when the hips lean
+  // Angles that let something hang straight down when the hips lean
   function plumb(v) {
     d.copy(DOWN).applyQuaternion(spare.copy(v.low.pelvis).invert());
     return { x: Math.atan2(-d.z, -d.y), z: Math.atan2(d.x, -d.y) };

@@ -30,13 +30,13 @@
   // ---------- Faces: 512 x 420, eyes at y 206 ----------
   const EY = 206, GAP = 112, css = (h, a = 1, k = 1) => `rgba(${[16, 8, 0].map((s) => Math.round((h >> s & 255) * k)).join()},${a})`;
   function eye(g, s, o, mood) {
-    const tight = mood === 'hurt', m = o.male;
+    const tight = mood === 'hurt', m = o.male, up = o.up || 1;
     if (m) o = { ...o, h: o.h * 0.87, lash: o.lash * 0.88 };
     if (mood === 'angry') o = { ...o, h: o.h * 0.8, size: o.size * 0.9, droop: o.droop + 6, tilt: o.tilt - 5, frown: o.frown + 22 };
     if (tight) o = { ...o, h: o.h * 1.12, size: o.size * 0.78, frown: -14 };
     const brow = (y, bend, dip = 0) => { g.strokeStyle = o.brow; g.lineWidth = m ? 13 : 8; g.beginPath(); g.moveTo(-38, y + bend + (m ? 8 : 0)); g.quadraticCurveTo(10, y - (m ? 9 : 20) + dip, 50, y - bend * 0.3 + (m ? 4 : -2)); g.stroke(); };
     const socket = () => { if (!o.socket) return; const h = g.createRadialGradient(0, 8, 10, 0, 8, 84); h.addColorStop(0, o.socket); h.addColorStop(1, o.socket.replace(/[\d.]+\)$/, '0)')); g.fillStyle = h; g.fillRect(-90, -80, 180, 180); };
-    g.save(); g.translate(256 + s * GAP, EY); g.scale(s, 1); // draw the right eye, mirror it for the left
+    g.save(); g.translate(256 + s * GAP, EY); g.scale(s * (o.big || 1), o.big || 1); // draw the right eye, mirror it for the left
     g.lineCap = 'round';
     if (mood === 'shut' || tight && s < 0) { // closed lid, squeezed when hurt
       socket();
@@ -47,17 +47,17 @@
       brow(-58, tight ? 24 : 0, tight ? 20 : 0);
       g.restore(); return;
     }
-    g.strokeStyle = 'rgba(70,36,40,.35)'; g.lineWidth = 4; g.beginPath(); g.moveTo(-34, -o.h * 0.62 - 6); g.quadraticCurveTo(12, -o.h - 16, 52, -o.h * 0.55 - 8 + o.tilt); g.stroke(); // fold of the lid
+    g.strokeStyle = 'rgba(70,36,40,.35)'; g.lineWidth = 4; g.beginPath(); g.moveTo(-34, -o.h * up * 0.62 - 6); g.quadraticCurveTo(12, -o.h * up - 16, 52, -o.h * up * 0.55 - 8 + o.tilt); g.stroke(); // fold of the lid
     socket();
     const lid = new Path2D(); // almond, higher at the outer corner
-    lid.moveTo(-46, 10 + o.droop); lid.bezierCurveTo(-34, -o.h, 26, -o.h - 8, 54, -8 + o.tilt); lid.bezierCurveTo(50, o.h * 0.8, -26, o.h, -46, 10 + o.droop);
+    lid.moveTo(-46, 10 + o.droop); lid.bezierCurveTo(-34, -o.h * up, 26, (-o.h - 8) * up, 54, -8 + o.tilt); lid.bezierCurveTo(50, o.h * 0.8, -26, o.h, -46, 10 + o.droop);
     g.fillStyle = o.white; g.fill(lid);
     g.save(); g.clip(lid);
     const i = g.createLinearGradient(0, -o.h, 0, o.h); i.addColorStop(0, o.dark); i.addColorStop(1, o.iris);
     g.fillStyle = i; g.beginPath(); g.ellipse(2, 0, o.size, o.size * 1.25, 0, 0, 7); g.fill();
     g.fillStyle = '#08070a'; g.beginPath(); g.ellipse(2, 0, o.size * 0.42 * (o.slit || 1), o.size * 0.62, 0, 0, 7); g.fill();
-    g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(-60, -70, 130, 70 - o.h * 0.35); // shadow from the lid
-    g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.ellipse(-10 * s, -o.h * 0.38, 8, 11, 0.3, 0, 7); g.fill();
+    g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(-60, -70, 130, 70 - o.h * up * 0.35); // shadow from the lid
+    g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.ellipse(-10 * s, -o.h * up * 0.38, 8, 11 * (0.4 + up * 0.6), 0.3, 0, 7); g.fill();
     g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(13 * s, o.h * 0.36, 5, 6, 0, 0, 7); g.fill();
     if (!o.plain) { // fibres in the iris, and a dark edge
       for (let k = 0; k < 26; k++) { const a = k / 26 * TAU, r = o.size; g.strokeStyle = k % 2 ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.2)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(2 + Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.62); g.lineTo(2 + Math.cos(a) * r * 0.92, Math.sin(a) * r * 1.15); g.stroke(); }
@@ -65,18 +65,18 @@
     }
     g.restore();
     g.strokeStyle = '#0c090b'; // lashes
-    g.lineWidth = o.lash; g.beginPath(); g.moveTo(-46, 10 + o.droop); g.bezierCurveTo(-34, -o.h, 26, -o.h - 8, 54, -8 + o.tilt); g.stroke();
+    g.lineWidth = o.lash; g.beginPath(); g.moveTo(-46, 10 + o.droop); g.bezierCurveTo(-34, -o.h * up, 26, (-o.h - 8) * up, 54, -8 + o.tilt); g.stroke();
     g.lineWidth = o.lash * 0.6; for (const [x, y] of m ? [[60, -13]] : [[66, -22], [62, -36]]) { g.beginPath(); g.moveTo(50, -10 + o.tilt); g.lineTo(x, y + o.tilt); g.stroke(); }
     g.lineWidth = m ? 2 : 3; g.beginPath(); g.moveTo(44, 14); g.quadraticCurveTo(14, o.h * 0.86, -16, o.h * 0.72); g.stroke();
     if (o.lower && !m) { g.lineWidth = 3.4; for (const [x, k] of [[34, 0.62], [20, 0.78], [6, 0.84]]) { g.beginPath(); g.moveTo(x, o.h * k); g.lineTo(x + 5, o.h * k + 15); g.stroke(); } }
-    brow(-o.h - 26, o.frown);
+    brow(-o.h * up - 26, o.frown);
     g.restore();
   }
   const glow = (g, x, y, r, color, a) => { const h = g.createRadialGradient(x, y, 4, x, y, r); h.addColorStop(0, css(color, a)); h.addColorStop(1, css(color, 0)); g.fillStyle = h; g.fillRect(x - r, y - r, r * 2, r * 2); };
   const line = (g, w, color, ...pts) => { g.strokeStyle = color; g.lineWidth = w; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.stroke(); };
 
-  // h: how open the eyes are, size: of the iris, tilt, droop: outer and inner corners, frown: how low the brows come.
-  // mouth: how far the middle and one corner of the mouth curl up. under, over: what is painted before and after the eyes
+  // big: scale of the eyes, h: how open they are, up: how much of that is above the middle, size: of the iris, tilt, droop: outer and inner corners, frown: how low the brows come.
+  // mouth: how far the middle, one corner and the other corner curl up, and half its width, bold: drawn heavily. under, over: what is painted before and after the eyes
   const FACE = {
     // Mascara, two days old
     static: { iris: 0xaeb4c0, dark: 0x3c404b, h: 47, tilt: 4, droop: 4, size: 33, white: '#dedee3', lash: 13, socket: 'rgba(10,8,12,.92)', frown: 2, mouth: [8, 0], over(g) {
@@ -108,9 +108,9 @@
     kestrel: { iris: 0xff3a4c, dark: 0x6d0716, h: 38, tilt: -8, droop: 6, size: 31, slit: 0.55, white: '#efe8ea', lash: 13, socket: 'rgba(60,10,24,.5)', frown: 16, mouth: [7, 7], over(g) { line(g, 6, 'rgba(158,48,62,.8)', [396, 116], [346, 300]); } },
   };
   function mouth(g, o, mood) {
-    const [mid, end] = o.mouth;
+    const [mid, end, start = 0, half = 20] = o.mouth;
     g.strokeStyle = 'rgba(120,64,62,.55)'; g.lineWidth = 4; g.beginPath(); g.moveTo(254, 272); g.lineTo(259, 280); g.stroke(); // nose
-    g.strokeStyle = o.lips || 'rgba(110,42,48,.85)'; g.lineWidth = 5;
+    g.strokeStyle = o.lips || (o.bold ? 'rgba(28,10,12,.92)' : 'rgba(110,42,48,.85)'); g.lineWidth = o.bold ? 7 : 5;
     if (mood === 'angry' || mood === 'hurt') { // bared teeth, or an open mouth
       const w = mood === 'angry' ? 30 : 15, h = mood === 'angry' ? 13 : 17, m = new Path2D();
       m.moveTo(256 - w, 322); m.quadraticCurveTo(256, 322 - h * (mood === 'angry' ? 0.7 : 1.1), 256 + w, 322); m.quadraticCurveTo(256 + w * 0.8, 322 + h, 256, 322 + h); m.quadraticCurveTo(256 - w * 0.8, 322 + h, 256 - w, 322);
@@ -120,7 +120,7 @@
     } else if (o.lips) {
       g.fillStyle = o.lips; g.beginPath(); g.moveTo(231, 325); g.quadraticCurveTo(244, 311, 256, 318); g.quadraticCurveTo(268, 311, 281, 325); g.quadraticCurveTo(256, 345, 231, 325); g.fill();
       line(g, 3, 'rgba(18,4,10,.85)', [234, 325], [256, 327], [278, 325]);
-    } else { g.beginPath(); g.moveTo(236, 326); g.quadraticCurveTo(256, 326 - mid, 276, 326 - end); g.stroke(); }
+    } else { g.beginPath(); g.moveTo(256 - half, 326 - start); g.quadraticCurveTo(256, 326 - mid, 256 + half, 326 - end); g.stroke(); }
   }
   // Drawn when first needed: one for each mood of each face, with its eye and brow colours
   MATS.face = (key) => {
@@ -144,11 +144,13 @@
     m.color.setRGB(4, 0.18, 0.25);
     return own(flat(m));
   };
-  PIECES.face = Object.fromEntries(Object.entries(FACE).map(([id, o]) => [id, { main: o.iris, cut(f) {
+  PIECES.face = {};
+  const face = (id, o) => { FACE[id] = o; PIECES.face[id] = { main: o.iris, cut(f) {
     const x = K.x;
     loft(f.on('head', `face-${id}.${x.build}.${K.dyed ? ink(o.iris).toString(16) : 'own'}.${x.hair.toString(16)}.calm`), band(0.1, -0.17, 14, 0.0022), { sub: 1, seg: 18, a0: -0.82, a1: 0.82, uv: [1, 1] });
     if (o.extra) o.extra(f);
-  } }]));
+  } }; };
+  for (const [id, o] of Object.entries(FACE)) face(id, o);
 
   // ---------- Hair ----------
   // Loose hair hangs on three joints so it can swing: down the back and on each side
@@ -161,7 +163,7 @@
   // One lock, falling from the scalp and draping over the head. a: angle round it, e: height on it (1.57 is the crown)
   //   layer: how far out it lies, lift: how much it stands up, sweep: sideways, hold: how much it hangs in toward the neck,
   //   weight: how fast it falls, back: how far it stays off the back, over: falls down the chest and not through it,
-  //   blunt: cut straight across, rope: round and even, like a loc
+  //   blunt: cut straight across, rope: round and even, like a loc, knots: thicker and thinner along the way
   function lock(b, a, e, len, w, o) {
     const x = K.x, n = V(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)), down = V(0, -1, 0), lift = x.cap ? 0 : o.lift || 0;
     const p = n.clone().multiply(V(0.2, 0.214, 0.198)), dir = down.clone().addScaledVector(n, n.y).normalize();
@@ -183,7 +185,7 @@
       if (o.over && p.y < -0.22) p.z = Math.min(p.z, -(K.front(p.y + 0.69) + 0.02) * clamp((-0.22 - p.y) / 0.14, 0, 1));
     }
     const base = o.tone === undefined ? 1 : o.tone, shine = Math.max(0.035, len / steps * 0.95);
-    tube(b, pts, o.rope ? (t) => w * (t > 0.98 ? 0.45 : 1) : (t) => w * (t < 0.35 ? 0.62 + t * 1.1 : o.blunt ? (t > 0.99 ? 0.4 : 1) : 1.005 * (1 - ((t - 0.35) / 0.65) ** 1.9)) + 0.0006, {
+    tube(b, pts, o.rope ? (t) => w * (t > 0.98 ? 0.45 : o.knots && Math.round(t * steps) % 2 ? 1 - o.knots : 1) : (t) => w * (t < 0.35 ? 0.62 + t * 1.1 : o.blunt ? (t > 0.99 ? 0.4 : 1) : 1.005 * (1 - ((t - 0.35) / 0.65) ** 1.9)) + 0.0006, {
       seg: 5, flat: o.rope ? 1 : 0.42, color: o.color, uv: o.rope ? [1, 9] : [1, 1], m: o.m,
       shade: o.rope ? (t) => base * (0.75 + (Math.round(t * steps) % 2) * 0.4) : (t) => { const y = pts[Math.round(t * steps)].y; return base * (0.62 + t * 0.5) * (1 + 0.55 * Math.min(1, 0.05 / shine) * Math.exp(-(((y - 0.1) / shine) ** 2))); }, // dark roots, a band of light
     });
@@ -258,7 +260,7 @@
     }
   }
 
-  // full: how it looks, front: what still shows under a hood
+  // full: how it looks, front: what still shows under a hood. A helmet is shut and lets none of it out
   const strands = (h) => {
     for (let i = 0; i < 11; i++) h.put(-0.95 + i * 0.19 + h.R() * 0.06, 0.95, 0.15 + h.R() * 0.07, 0.026, { sweep: (h.R() - 0.5) * 0.7 });
     for (const s of SIDES) for (let i = 0; i < 4; i++) h.loose(s * (0.95 + i * 0.1), 0.5, 0.36 + h.R() * 0.16, 0.026, { back: 0 });
@@ -268,6 +270,7 @@
     const x = K.x, h = new Hair(f, seed, ink(main), o.ties && o.ties(x));
     x.hair = h.color;
     h.scalp(o.scalp);
+    if (x.shut) return;
     if (x.hood) (o.front || strands)(h, x); else full(h, x);
   } });
 
@@ -505,4 +508,6 @@
     } },
     hush: { main: 0x1a191a, cut(f) { loft(f.on('head'), band(-0.05, -0.205, 8, 0.008), { sub: 1, seg: 26, color: ink(0x1a191a), wrinkle: { n: 9, amp: 0.01 }, shade: (t) => 1.1 - t * 0.45 }); } },
   };
+
+  Object.assign(K, { headAt, band, on, knob, rail, css, line, glow, face, style }); // for crew.js
 })();

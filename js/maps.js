@@ -5,6 +5,8 @@
 // across the ground and V upwards (online.mapScale in config.js). `put` and `pair` place things that
 // must keep their real size, such as cars and benches: the spot is on the plan, what you build there is in metres.
 // Spawn yaw: 0 looks toward -z, -PI/2 toward +x, PI/2 toward -x, PI toward +z.
+// edge: how far the map reaches from its middle, [across, along, and up if it matters], on the plan. The Vigil shoots anyone
+// past it (see vigil.js), so whatever is built out there is for the brave: a way round, or somewhere to catch your breath.
 (() => {
   const PI = Math.PI, EAST = -PI / 2, WEST = PI / 2, NORTH = 0, SOUTH = PI;
   const K = TV.C.online.mapScale, V = 1 + (K - 1) / 2;
@@ -51,6 +53,9 @@
     for (let i = -3; i <= 3; i++) box(i * 7, 12.8, 0, 0.5, 0.7, 12, 'steel');
     box(0, 12.7, 0, 48, 0.5, 0.5, 'steel');
     deco(0, 13.1, 0, 48, 0.06, 12, 'glass');
+    // Up there is past the edge
+    pair(-20, 13, 14, (b) => { b(0, 2.4, 0, 7, 2.4, 4, 'steel'); b(1.5, 3.2, 0, 2, 0.8, 2, 'dark'); });
+    pair(10, 13, 17, (b) => b(0, 1.3, 0, 9, 1.3, 1.2, 'steel')); pair(-35, 13, -3, (b) => b(0, 2.6, 0, 4, 2.6, 5, 'dark'));
 
     // Kerb and rail along the drop. You can step over it.
     const kerb = (x, z, w, d) => {
@@ -123,6 +128,9 @@
       box(s * 17.5, 22, 0, 1, 23, 68, 'stone'); box(0, 22, s * 34.5, 36, 23, 1, 'stone');
       box(s * 11, 21, 0, 12, 1, 68, 'dark'); box(0, 21, s * 21, 10, 1, 26, 'dark'); // roof, torn open over the crossing
     }
+    // On the roof, past the edge: the stump of a spire, and what fell off it
+    box(0, 28, 29, 5, 7, 5, 'stone');
+    pair(11, 21, 15, (b) => { b(0, 1.3, 0, 5, 1.3, 2, 'stone'); b(3.4, 0.7, 2, 1.8, 0.7, 1.8, 'rubble'); }); pair(-10.5, 21, 3, (b) => b(0, 2.2, 0, 2.4, 2.2, 4, 'stone'));
     // Two rows of columns
     for (const z of [-26, -18, -10, 10, 18, 26]) for (const s of [-1, 1]) {
       box(s * 8, 20, z, 1.4, 20, 1.4, 'stone'); box(s * 8, 0.7, z, 2, 0.7, 2, 'stone');
@@ -180,14 +188,22 @@
     const TOP = 11;
     box(0, 0, 0, 92, 1, 36, 'ballast');
     for (const s of [-1, 1]) {
-      box(0, TOP + 1, s * 18.5, 92, 13, 1, 'ceramic'); box(s * 45.5, TOP + 1, 0, 1, 13, 36, 'dark');
+      box(0, TOP + 1, s * 18.5, 92, 13, 1, 'ceramic'); box(s * 45.5, TOP + 1, 0, 1, TOP - 4.4, 36, 'dark'); box(s * 45.5, 5.4, 0, 1, 6.4, 6, 'dark');
       box(0, P, s * 14.5, 76, P, 7, 'tile');   // side platforms
       for (const e of [3.95, 10.95]) deco(0, P + 0.012, s * e, 76, 0.02, 0.1, 'paint'); // edge lines
       box(s * 42, TOP, 0, 6, TOP, 6, 'ceramic'); // end wall between the tunnels
       for (const t of [-1, 1]) { // tunnel mouths
         box(s * 42, TOP, t * 14.5, 6, TOP, 7, 'ceramic'); box(s * 42, TOP, t * 7, 6, TOP - 5.4, 8, 'ceramic');
-        deco(s * 44.95, 5.2, t * 7, 0.06, 5.2, 7.9, 'void'); deco(s * 38.97, 5.5, t * 7, 0.04, 0.08, 8, 'red');
+        box(s * 45.5, 5.4, t * 14.5, 1, 6.4, 7, 'dark');
+        deco(s * 38.97, 5.5, t * 7, 0.04, 0.08, 8, 'red'); sign('TURN BACK', s * 38.94, 6.5, t * 7, s * -PI / 2, 0.8, 'red');
+        // Past the edge the tunnels go on, and meet: a way round, for whoever is fast enough
+        box(s * 56, 5.4, t * 11.5, 20, 6.4, 1, 'ceramic'); deco(s * 46, 5.3, t * 7, 0.05, 0.1, 8, 'red');
+        for (const x of [49, 55, 61]) deco(s * x, 3.4, t * 10.97, 1.6, 0.07, 0.05, 'red');
+        for (const e of [6.4, 7.6]) deco(s * 52, 0.13, t * e, 14, 0.13, 0.08, 'steel');
+        for (let i = 0; i < 9; i++) deco(s * (46.4 + i * 1.4), 0.05, t * 7, 0.3, 0.06, 2.2, 'wood');
       }
+      box(s * 56, 0, 0, 20, 1, 24, 'ballast'); box(s * 56, 6.4, 0, 20, 1, 24, 'dark'); box(s * 66.5, 6.4, 0, 1, 7.4, 24, 'dark'); box(s * 51.5, 5.4, 0, 11, 5.4, 6, 'ceramic');
+      deco(s * 61.5, 5.38, 0, 4, 0.05, 0.25, 'cold'); sign('THEY SEE YOU', s * 65.95, 3, 0, s * -PI / 2, 1.1, 'dead');
       for (const e of [6.4, 7.6]) deco(0, 0.13, s * e, 90, 0.13, 0.08, 'steel'); // rails
       for (let i = -32; i <= 32; i++) deco(i * 1.4, 0.05, s * 7, 0.3, 0.06, 2.2, 'wood');
     }
@@ -251,6 +267,12 @@
     roof(-33, 2, 0, 22, 26); roof(33, 2, 0, 22, 26);
     roof(4, 6, -29, 26, 18); roof(-4, 6, 29, 26, 18);
     roof(-28, 11, -31, 12, 12); roof(28, 11, 31, 12, 12);
+    // Past the edge: four more, close enough to jump to
+    for (const s of [-1, 1]) {
+      roof(s * -57, 2, s * -18, 14, 14); roof(s * 22, 4, s * -50, 14, 12);
+      sign('THEY SEE YOU', s * -49.86, -1.6, s * -18, s * PI / 2, 1.6, 'red');
+      pair(s * -60, 2, s * -20, (b) => b(0, 2.6, 0, 4, 2.6, 6, 'dark')); pair(s * 24, 4, s * -52, (b) => b(0, 2.2, 0, 6, 2.2, 3, 'steel'));
+    }
     // Ways across: stairs in the air, and long billboards to run along
     for (const s of [-1, 1]) {
       for (const [z, wide] of [[7, 2.6], [-4.4, 1.6]]) steps('x', s, s * 10.5, -s * z, 0, 2 + LIP, 12, wide, 'steel', 0.4);
@@ -291,6 +313,9 @@
     both(20, 6, -8, 10, 1.2, 64, 'asphalt');
     box(0, 6, 0, 30, 1, 5, 'asphalt');
     for (const [dir, z] of [[1, 18], [-1, -18], [-1, 36], [1, -36]]) steps('x', dir, dir * 7.9, z, 0, 6, 7.2, 5, 'concrete', 1);
+    // Past the edge: where the road went on, and a lane that never got finished
+    both(0, -1, 63, 14, 1.4, 14, 'asphalt'); both(0, -2.4, 63, 6, 44, 3, 'concrete'); both(-4.5, 0.4, 61, 3, 1.4, 5, 'container2');
+    both(36, 4, -14, 8, 1.2, 22, 'asphalt'); both(36, 2.8, -14, 3, 48, 3, 'concrete'); both(39.8, 4.7, -14, 0.3, 0.7, 16, 'concrete'); both(35, 5, -8, 3.4, 1, 0.5, 'concrete');
     // Piers down into the cloud
     both(0, -1.4, 18, 7, 44, 3, 'concrete'); both(0, -1.4, 42, 7, 44, 3, 'concrete');
     both(20, 4.8, -28, 4, 50, 3, 'concrete'); both(20, 4.8, 6, 4, 50, 3, 'concrete');
@@ -327,14 +352,14 @@
   function add(name, m) {
     const M = m.mood, spot = ([x, y, z]) => [x * K, y * V, z * K];
     TV.World.add(name, {
-      ...m, size: K, build: (raw) => m.build(kit(raw)), lamps: m.lamps.map(spot),
+      ...m, size: K, build: (raw) => m.build(kit(raw)), lamps: m.lamps.map(spot), edge: [m.edge[0] * K, m.edge[1] * K, (m.edge[2] || Infinity) * V],
       lights: m.lights.map(([x, y, z, tone, strength, reach]) => [...spot([x, y, z]), tone, strength * K * K, reach * K]),
       mood: { ...M, fog: [M.fog[0] * V, M.fog[1] * K], view: [M.view[0] * K, M.view[1] * V, M.view[2] * V] },
     });
   }
 
   add('mall', {
-    name: 'Dead Mall', note: 'Two floors, escalators, indoors', build: mall,
+    name: 'Dead Mall', note: 'Two floors, escalators, indoors', build: mall, edge: [43.2, 26.2, 12.35],
     teams: [[at(-37, 0, 4.5, EAST), at(-37, 0, -4.5, EAST), at(-36, 0, 10, EAST)], [at(37, 0, -4.5, WEST), at(37, 0, 4.5, WEST), at(36, 0, -10, WEST)]],
     ffa: mirror([at(-37, 0, 4, EAST), at(-32, 0, -18, SOUTH), at(0, 0, -18, SOUTH), at(-37, 6, 0, EAST), at(-16, 6, -18, SOUTH), at(-30, 6, 17, NORTH)]),
     mood: { hemi: 4.6, ground: 0x343842, moon: 6.5, fog: [24, 120], view: [30, 9.2, 4] },
@@ -342,7 +367,7 @@
     lights: [[-20, 4.4, -9, RED, 110, 30], [0, 10.8, 0, COLD, 200, 40], [20, 4.4, 9, VIOLET, 120, 30], [-30, 10, 12, VIOLET, 110, 30], [30, 10, -12, RED, 90, 30]],
   });
   add('requiem', {
-    name: 'Requiem', note: 'Ruined cathedral, indoors', build: requiem,
+    name: 'Requiem', note: 'Ruined cathedral, indoors', build: requiem, edge: [18.2, 35.2, 20.4],
     teams: [[at(0, 0, 28, NORTH), at(-4.5, 0, 28, NORTH), at(4.5, 0, 28, NORTH)], [at(0, 0.9, -31, SOUTH), at(-4.5, 0.9, -31, SOUTH), at(4.5, 0.9, -31, SOUTH)]],
     ffa: [at(0, 0, 28, NORTH), at(0, 0.9, -31, SOUTH), at(-13, 0, 24, NORTH), at(13, 0, -24, SOUTH), at(13, 7, 24, NORTH), at(-13, 7, -24, SOUTH), at(0, 7, 30, NORTH), at(-13, 0, -4, EAST), at(13, 0, 8, WEST), at(-13, 7, 18, NORTH), at(13, 7, -18, SOUTH)],
     mood: { hemi: 4.4, ground: 0x343740, moon: 8.5, fog: [20, 105], view: [15, 12, 5] },
@@ -350,7 +375,7 @@
     lights: [[0, 10.6, 11, 0xffa05a, 110, 34], [0, 10.6, -11, 0xffa05a, 110, 34], [-14, 13, 0, VIOLET, 160, 34], [14, 13, 6, RED, 130, 34], [0, 4, -26, 0xff8a4a, 60, 20]],
   });
   add('metro', {
-    name: 'Last Stop', note: 'Underground station, indoors', build: metro,
+    name: 'Last Stop', note: 'Underground station, indoors', build: metro, edge: [46, 19],
     teams: [[at(-37, P, 1.8, EAST), at(-37, P, 14, EAST), at(-37, P, -14, EAST)], [at(37, P, -1.8, WEST), at(37, P, -14, WEST), at(37, P, 14, WEST)]],
     ffa: mirror([at(-37, P, 2, EAST), at(-37, P, 14, EAST), at(-20, P, -14, EAST), at(-30, 0, -7, EAST), at(-3, 6.2, -16, EAST), at(-20, 4.7, 7, EAST)]),
     mood: { hemi: 4.9, ground: 0x3a3e47, moon: 0, fog: [18, 95], view: [24, 8.5, 3] },
@@ -358,7 +383,7 @@
     lights: [[-26, 7.6, 12, COLD, 170, 36], [26, 7.6, -12, COLD, 170, 36], [0, 9.8, 0, PALE, 120, 28], [-26, 5, -13, VIOLET, 120, 30], [26, 7, 12, RED, 90, 30]],
   });
   add('skyline', {
-    name: 'Skyline', note: 'Rooftops, open air', build: skyline,
+    name: 'Skyline', note: 'Rooftops, open air', build: skyline, edge: [47, 41],
     teams: [[at(-41, 2, 0, EAST), at(-40, 2, -10, EAST), at(-36, 2, 10.5, EAST)], [at(41, 2, 0, WEST), at(40, 2, 10, WEST), at(36, 2, -10.5, WEST)]],
     ffa: mirror([at(-41, 2, 0, EAST), at(-35, 2, 10.5, NORTH), at(14, 6, -25, SOUTH), at(-5, 6, -34, SOUTH), at(-25, 11, -28, SOUTH), at(-9, 0, -8, EAST)]),
     mood: { hemi: 4, moon: 5.6, fog: [40, 210], view: [58, 24, 2] },
@@ -366,7 +391,7 @@
     lights: [[-17.5, 8, -15, RED, 60, 26], [17.5, 8, 15, VIOLET, 60, 26], [-33, 8, 0, COLD, 30, 22], [33, 8, 0, COLD, 30, 22]],
   });
   add('blackmile', {
-    name: 'Black Mile', note: 'Broken motorway, open air', build: blackmile,
+    name: 'Black Mile', note: 'Broken motorway, open air', build: blackmile, edge: [28.5, 53],
     teams: [[at(0, 0, 47, NORTH), at(-5, 0, 47, NORTH), at(-2.5, 0, 48, NORTH)], [at(0, 0, -47, SOUTH), at(5, 0, -47, SOUTH), at(2.5, 0, -48, SOUTH)]],
     ffa: mirror([at(0, 0, 47, NORTH), at(-5.8, 0, 35, NORTH), at(20, 6, 20, NORTH), at(22.5, 6, -38, SOUTH), at(22.5, 6, -14, SOUTH), at(-1, 0, 13, SOUTH)]),
     mood: { hemi: 4.8, ground: 0x30333d, moon: 6.6, fog: [34, 185], view: [56, 22, 2] },

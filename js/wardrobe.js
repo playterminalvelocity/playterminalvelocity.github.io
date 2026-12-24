@@ -2,7 +2,7 @@
 (() => {
   const L = TV.Looks, SLOTS = Object.keys(L.SLOTS), $ = (id) => document.getElementById(id);
   // A row for each slot from the top down, and how high on the body it points, in metres
-  const ROWS = { hat: 1.95, hair: 1.82, face: 1.67, mask: 1.56, neck: 1.43, coat: 1.28, top: 1.12, arms: 0.95, legs: 0.58, feet: 0.08 }, ORDER = Object.keys(ROWS);
+  const ROWS = { hat: 1.95, hair: 1.82, face: 1.67, extra: 1.62, mask: 1.56, neck: 1.43, coat: 1.28, top: 1.12, arms: 0.95, gear: 0.8, legs: 0.58, feet: 0.08 }, ORDER = Object.keys(ROWS);
   const LEAST = 48, GAP = [0.4, 0.58]; // the room a row needs in pixels, and how far its arrows stand from the middle at the top and at the bottom
   const NAMES = 184, DYES = 190; // room for the names, and for the colours beside one
   const CHEVRON = '<svg viewBox="0 0 24 44" aria-hidden="true"><path d="M18 3 6 22l12 19"/></svg>', LOCK = '<svg class="lock" viewBox="0 0 12 14" aria-hidden="true"><path d="M1 6h10v7H1zM3.2 6V4a2.8 2.8 0 0 1 5.6 0v2"/></svg>';

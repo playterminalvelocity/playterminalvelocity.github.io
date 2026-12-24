@@ -6,7 +6,7 @@
 // PeerJS makes the introductions through its free public service. Nothing loads until you go online.
 (() => {
   const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-  const PRIVATE = 'terminal-velocity-room-', PUBLIC = `terminal-velocity-open3-${Math.round(TV.C.online.mapScale * 100)}-`; // only finds matches on the same maps
+  const PRIVATE = 'terminal-velocity-room-', PUBLIC = `terminal-velocity-open4-${Math.round(TV.C.online.mapScale * 100)}-`; // only finds matches on the same maps
   const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alikes
   const SIZE = 6, SLOTS = 12, FLOOD = 900; // most messages a second from one player
   const STATE_GAP = 24; // milliseconds between bundles of positions

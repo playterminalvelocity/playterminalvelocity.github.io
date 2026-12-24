@@ -26,7 +26,7 @@ TV.C = {
     pistol: { name: 'PISTOL', damage: 18, speed: 150, interval: 0.17, mag: 10, reload: 0.8, head: 1.6 }, // fewer, heavier shots
     rifle:  { name: 'RIFLE', damage: 11, speed: 150, interval: 0.1, mag: 24, reload: 1.25, head: 1.4 },  // steady fire, slow reload
   },
-  // Two slashes that loop: right-to-left, then left-to-right
+  // Two slashes that loop: left to right, then back again
   sword: { damage: [30, 38], range: 5, cone: 0.35, slash: 0.32, comboGap: 0.45, strikeAt: 0.07, lunge: 3 },
   // A slash at a staggered enemy pulls you in for a finishing blow
   finisher: { range: 7, cone: 0.6, travel: 0.12, strikeAt: 0.13, length: 0.45, safe: 0.5 },
@@ -36,6 +36,11 @@ TV.C = {
     ammo: 0.3, aimAssist: 0.9, // cosine of the cone that snaps a reflected bullet to its shooter
   },
   player: { hp: 100, killHeal: 15, waveHeal: 30, fallDamage: 25, killY: -28 },
+  // The Vigil, who shoot anyone outside a map's edge. warn: how long before one of them aims. aim: from then until the shot lands.
+  // flight: how long before that it is fired. Parry it, and the next one lands `again` later, times `haste` for each one parried,
+  // but never sooner than `least`. ease: how fast your time comes back inside. The shot always kills. damage is what it does
+  // to whoever you send it into, before the usual parry bonus.
+  vigil: { warn: 2, aim: 1, flight: 0.12, again: 1.6, haste: 0.88, least: 0.5, ease: 1, notice: 0.15, deep: -6, far: 120, speed: 200, damage: 45 },
 
   bots: {
     gunner:  { hp: 60, speed: 4.5, near: 11, far: 22, windup: 0.5, shots: 3, gap: 0.16, cooldown: [1.5, 2.6], bullet: 34, damage: 11, lead: 0.7 },

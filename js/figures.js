@@ -3,7 +3,7 @@
 // whole character costs fewer draw calls than the blocky ones in avatars.js.
 // The bodies and everything they wear are in clothes.js and heads.js.
 (() => {
-  let T, RB, Cloth, Gloss;
+  let T, RB, Cloth, Gloss, aim;
   const PI = Math.PI, shared = new Map();
   const once = (key, make) => { if (!shared.has(key)) shared.set(key, make()); return shared.get(key); };
   const sgn = (v, p) => Math.sign(v) * Math.abs(v) ** p;
@@ -122,7 +122,7 @@
 
   // Rounded box, for buckles, soles and armour
   function slab(b, w, h, d, r, color, x, y, z, rx = 0, ry = 0, rz = 0) {
-    const g = once(`rb${w},${h},${d},${r}`, () => new RB(w, h, d, Math.max(w, h, d) < 0.07 ? 1 : 2, r)), base = b.p.length / 3, col = new T.Color(color);
+    const g = once(`rb${w},${h},${d},${r}`, () => new RB(w, h, d, Math.max(w, h, d) < 0.07 || r <= 0.001 ? 1 : 2, r)), base = b.p.length / 3, col = new T.Color(color);
     const m = new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(1, 1, 1));
     const v = new T.Vector3(), P = g.attributes.position, N = g.attributes.normal;
     for (let i = 0; i < P.count; i++) {
@@ -213,7 +213,7 @@
     }
   }
 
-  const JOINTS = ['rig', 'chest', 'head', 'armL', 'armR', 'elbowL', 'elbowR', 'handL', 'handR', 'legL', 'legR', 'kneeL', 'kneeR', 'footL', 'footR'], SWAY = ['coat', 'skirt', 'tail', 'hairB', 'hairL', 'hairR'];
+  const JOINTS = ['rig', 'chest', 'head', 'armL', 'armR', 'elbowL', 'elbowR', 'handL', 'handR', 'legL', 'legR', 'kneeL', 'kneeR', 'footL', 'footR'], SWAY = ['coat', 'skirt', 'hem', 'tail', 'cape', 'gear', 'hairB', 'hairL', 'hairR'], DRAPED = ['skirt', 'hem'];
 
   // l: a look, see looks.js. The latest outfits are kept, so making the same one again is cheap.
   // always: this one is never thrown out
@@ -230,15 +230,15 @@
   // The joints and loose pieces of any figure that uses these names
   function parts(root) {
     const v = { joints: Object.fromEntries(JOINTS.map((n) => [n, root.getObjectByName(n)])), sway: SWAY.map((n) => root.getObjectByName(n)).filter(Boolean) };
-    const skirt = v.sway.find((g) => g.name === 'skirt');
-    if (skirt) root.userData.pose = v.pose = drape(skirt, v.joints);
+    const cloth = v.sway.flatMap((g) => (DRAPED.includes(g.name) ? g.children.map((mesh) => drape(g, mesh, v.joints)) : g.name === 'cape' ? g.children.map((mesh) => flow(g, mesh)) : []));
+    if (cloth.length) root.userData.pose = v.pose = () => { for (const fall of cloth) fall(); };
     return v;
   }
 
-  // A skirt bends with the legs in it: whichever part a thigh swings towards goes with it, settling onto the
+  // A skirt, or the hem of a jacket, bends with the legs in it: whichever part a thigh swings towards goes with it, settling onto the
   // thigh as it rises, and the rest hangs
-  function drape(g, j) {
-    const mesh = g.children[0], rest = mesh.geometry, P = rest.attributes.position, row = g.userData.row;
+  function drape(g, mesh, j) {
+    const rest = mesh.geometry, P = rest.attributes.position, row = g.userData.row;
     mesh.geometry = rest.clone(); mesh.geometry.userData = { own: true }; // freed with the body, see vrm.js
     const p = mesh.geometry.attributes.position, n = mesh.geometry.attributes.normal, y0 = mesh.position.y;
     const legs = [j.legL, j.legR].map((leg) => ({ leg, m: new T.Matrix4(), x: 0, z: 0, up: 0 })), thigh = g.userData.thigh || 0.118, soft = (t) => { const k = clamp(t, 0, 1); return k * k * (3 - 2 * k); };
@@ -267,6 +267,25 @@
         const k = i + row - 1, x = n.getX(i) + n.getX(k), y = n.getY(i) + n.getY(k), z = n.getZ(i) + n.getZ(k), s = 1 / (Math.hypot(x, y, z) || 1);
         n.setXYZ(i, x * s, y * s, z * s); n.setXYZ(k, x * s, y * s, z * s);
       }
+    };
+  }
+
+  // A cape lies on the shoulders, streams out further the lower it hangs, and ripples run down it. See drift
+  function flow(g, mesh) {
+    const rest = mesh.geometry, P = rest.attributes.position.array, N = rest.attributes.normal.array, STEPS = 16, ys = [], zs = [], cs = [], sn = [];
+    mesh.geometry = rest.clone(); mesh.geometry.userData = { own: true };
+    const { position, normal } = mesh.geometry.attributes, p = position.array, n = normal.array;
+    let long = 0.01; for (let o = 1; o < P.length; o += 3) long = Math.max(long, -P[o]);
+    const down = Float32Array.from({ length: P.length / 3 }, (_, i) => clamp(-P[i * 3 + 1] / long, 0, 1) * STEPS); // how far down each point is
+    return () => {
+      const { bend = 0, gust = 0, beat = 0 } = g.userData;
+      for (let i = 0, y = 0, z = 0; i <= STEPS; i++) { const t = i / STEPS, a = bend * t ** 1.2 + gust * t * Math.sin(beat - t * 5.5); ys[i] = y; zs[i] = z; cs[i] = Math.cos(a); sn[i] = Math.sin(a); y -= cs[i] * long / STEPS; z += sn[i] * long / STEPS; }
+      for (let i = 0, o = 0; i < down.length; i++, o += 3) {
+        const k = Math.min(STEPS - 1, Math.floor(down[i])), f = down[i] - k, c = mix(cs[k], cs[k + 1], f), s = mix(sn[k], sn[k + 1], f), z = P[o + 2];
+        p[o + 1] = mix(ys[k], ys[k + 1], f) + z * s + Math.max(0, P[o + 1]); p[o + 2] = mix(zs[k], zs[k + 1], f) + z * c;
+        n[o + 1] = N[o + 1] * c + N[o + 2] * s; n[o + 2] = N[o + 2] * c - N[o + 1] * s;
+      }
+      position.needsUpdate = normal.needsUpdate = true;
     };
   }
 
@@ -348,11 +367,17 @@
     const hips = own(v.low && v.low.pelvis), chest = own(v.low && v.low.chest);
     for (const g of v.sway) {
       if (g.name.startsWith('hair')) { swing(g, ahead, side, vy, turn, clock, dt, low && v.low.nape * low); continue; }
-      const skirt = g.name === 'skirt', k = skirt ? 0.02 : 0.05, front = g.position.z < 0 ? 0.3 : 1, u = g.userData, wave = Math.sin(clock * (3 + sp * 0.6)) * (0.015 + sp * 0.005) * front;
-      const [f, l] = g.name === 'tail' ? chest : hips, back = g.name === 'coat' && f < 0; // backing off, their heels kick a coat out behind them
+      const skirt = DRAPED.includes(g.name), heavy = g.name === 'gear', k = skirt || heavy ? 0.02 : 0.05, front = g.position.z < 0 ? 0.3 : 1, u = g.userData, wave = Math.sin(clock * (3 + sp * 0.6)) * (0.015 + sp * 0.005) * front;
+      const [f, l] = g.name === 'tail' || g.name === 'cape' ? chest : hips, back = g.name === 'coat' && f < 0; // backing off, their heels kick a coat out behind them
       let x = -clamp((back ? f * -0.024 : f * k * front) + Math.abs(vy) * 0.02, -0.25, 0.8), z = clamp(l * k * front, -0.4, 0.4), sx = 1, sz = 1;
       if (g.name === 'coat' && v.low && v.low.wall) { const p = TV.Stance.plumb(v); x += p.x * v.low.wall; z += p.z * v.low.wall; } // not into the wall they are leaning out from
+      if (heavy && v.low) { const p = TV.Stance.plumb(v); x += p.x; z += p.z; }
       if (low && !skirt) { const h = TV.Stance.hang(v, g, ahead, side); x = mix(x, h.x, low); z = mix(z, h.z, low); sx = mix(sx, h.sx, low); sz = mix(sz, h.sz, low); }
+      if (heavy) { const a = aim.set(0, 1, 0).applyQuaternion(v.joints[`leg${u.side > 0 ? 'R' : 'L'}`].quaternion); x = Math.max(x, Math.atan2(a.z, a.y) - 0.1); z = Math.max(0, z * u.side) * u.side; } // the leg behind it pushes it along
+      if (g.name === 'cape') { // the rest of it is up to flow()
+        x = Math.min(x, 0.03); u.bend = mix(u.bend || 0, -x * 0.95 * (1 - low), soft); x *= mix(0.55, 1, low);
+        u.gust = mix(u.gust || 0, (0.05 + Math.min(sp, 16) * 0.016 + Math.min(0.12, Math.abs(vy) * 0.01)) * (1 - low * 0.8), soft); u.beat = (u.beat || id || 0) + dt * (2 + Math.min(sp, 16) * 0.8);
+      }
       g.rotation.x = mix(g.rotation.x, x - wave, soft); u.z = mix(u.z || 0, z, soft);
       g.rotation.z = u.z + Math.sin(clock * 2.3 + 1) * 0.015 + (g.name === 'coat' ? Math.sin(v.walk || 0) * Math.min(0.06, sp * 0.008) * (1 - low) : 0);
       g.scale.set(sx, 1, sz);
@@ -384,15 +409,17 @@
     j.chest.rotation.y = -0.08;
   }
 
-  // First-person hand, sleeve and bare arm, in the same space as render.js's blocky ones
-  function viewLimb(hand, sleeve, skin, left, rx, ry) {
-    const g = new T.Group(), h = buffer(), s = buffer(), a = buffer(), side = left ? -1 : 1;
-    TV.Clothes.fist(h, new T.Matrix4().makeScale(side, 1, 1), 0xffffff, 1.08);
+  // First-person hand, sleeve and bare arm, in the same space as render.js's blocky ones.
+  // apart: the fist is a mesh of its own, so the wrist can bend, and the arm is longer
+  function viewLimb(hand, sleeve, skin, left, rx, ry, apart) {
+    const g = new T.Group(), h = buffer(), s = buffer(), a = buffer(), fist = apart ? buffer() : h, side = left ? -1 : 1, more = (...rings) => (apart ? rings : []);
+    TV.Clothes.fist(fist, new T.Matrix4().makeScale(side, 1, 1), 0xffffff, 1.08);
+    if (apart) g.userData.fist = new T.Mesh(toGeometry(fist), hand);
     const m = new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, 0)).multiply(new T.Matrix4().makeRotationX(PI / 2)); // +Y now runs back along the arm
     loft(h, [[0, 0.024, 0.022], [0.05, 0.027, 0.024], [0.1, 0.032, 0.03]], { color: 0xffffff, seg: 14, m, uv: [0, 0], shade: (t) => 1 - t * 0.3 });
-    loft(a, [[0.05, 0.026, 0.023], [0.1, 0.034, 0.031], [0.2, 0.046, 0.043], [0.34, 0.05, 0.048], [0.54, 0.055, 0.053]], { color: 0xffffff, seg: 18, sub: 4, m, uv: [0, 0], shade: (t) => 1 - t * 0.25 });
+    loft(a, [[0.05, 0.026, 0.023], [0.1, 0.034, 0.031], [0.2, 0.046, 0.043], [0.34, 0.05, 0.048], [0.54, 0.055, 0.053], ...more([0.75, 0.06, 0.058], [1, 0.066, 0.064])], { color: 0xffffff, seg: 18, sub: 4, m, uv: [0, 0], shade: (t) => 1 - t * 0.25 });
     loft(s, [[0.058, 0.03, 0.028], [0.05, 0.043, 0.04], [0.062, 0.049, 0.046], [0.095, 0.049, 0.046], [0.11, 0.046, 0.043]], { color: 0x9a9a9a, seg: 20, m, sub: 3 }); // cuff
-    loft(s, [[0.1, 0.045, 0.042], [0.14, 0.056, 0.053], [0.24, 0.058, 0.056], [0.38, 0.064, 0.062], [0.54, 0.07, 0.068]], { color: 0xffffff, seg: 22, sub: 7, m, wrinkle: { n: 30, amp: 0.035 }, uv: [3, 4] });
+    loft(s, [[0.1, 0.045, 0.042], [0.14, 0.056, 0.053], [0.24, 0.058, 0.056], [0.38, 0.064, 0.062], [0.54, 0.07, 0.068], ...more([0.75, 0.076, 0.074], [1, 0.082, 0.08])], { color: 0xffffff, seg: 22, sub: 7, m, wrinkle: { n: apart ? 45 : 30, amp: 0.035 }, uv: [3, apart ? 6 : 4] });
     g.add(new T.Mesh(toGeometry(h), hand), new T.Mesh(toGeometry(s), sleeve), new T.Mesh(toGeometry(a), skin));
     g.children[2].visible = false;
     return g;
@@ -400,7 +427,7 @@
 
   function init() {
     if (T) return;
-    T = window.THREE; RB = window.THREEX.RoundedBoxGeometry;
+    T = window.THREE; RB = window.THREEX.RoundedBoxGeometry; aim = new T.Vector3();
     // Cloth-like shading plus a cold rim of light, so dark clothes stand out from dark walls.
     // A subclass, because cloning a material drops onBeforeCompile.
     const rim = (s) => {
