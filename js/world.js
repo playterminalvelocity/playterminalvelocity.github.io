@@ -3,7 +3,17 @@
 (() => {
   const listeners = {};
   TV.on = (name, fn) => (listeners[name] = listeners[name] || []).push(fn);
-  TV.emit = (name, data) => { for (const fn of listeners[name] || []) fn(data || {}); };
+  TV.emit = (name, data) => { for (const fn of listeners[name] || []) { try { fn(data || {}); } catch (e) { TV.fault(name, e); } } }; // one that fails can't take the others with it
+  // Something went wrong. The game carries on, and keeps the latest ones for the problem report in game.js
+  TV.faults = [];
+  TV.fault = (where, e) => {
+    const text = `${where}: ${(e && e.message) || e}`, had = TV.faults.find((f) => f.text === text);
+    if (had) { had.times++; return; }
+    TV.faults.push({ text, at: String((e && e.stack) || '').split('\n').slice(1, 5).map((l) => l.trim().replace(/\(?(https?|file):\S*\//, '')).join(' < '), times: 1 });
+    if (TV.faults.length > 12) TV.faults.shift();
+    TV.emit('fault', TV.faults[TV.faults.length - 1]);
+    console.error(where, e);
+  };
   TV.rand = (a, b) => a + Math.random() * (b - a);
   TV.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

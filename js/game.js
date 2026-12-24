@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- Settings ----------
-  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', map: 'random' };
+  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', map: 'random', light: false };
   const best = { wave: 0, score: 0, boss: false, fresh: '' }; // fresh: a kit that has been won and not looked at yet
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem('tv.settings') || '{}'));
@@ -96,8 +96,9 @@
   });
   addEventListener('blur', () => { if (state === 'playing') pause(); });
   // Safety net for Ctrl+W where fullscreen keyboard capture isn't available (Firefox)
+  let leaving = false;
   addEventListener('beforeunload', (e) => {
-    if (state === 'playing' || state === 'paused') { e.preventDefault(); e.returnValue = ''; }
+    if (!leaving && (state === 'playing' || state === 'paused')) { e.preventDefault(); e.returnValue = ''; }
   });
   // ---------- State and menus ----------
   let state = 'menu', match = new TV.Match('practice', settings.look);
@@ -136,8 +137,12 @@
   }
 
   async function enter(noLock) {
+    if (TV.Render.lost) { // nothing to see yet
+      if (state !== 'paused') { state = 'paused'; showPause(); say('The graphics card has stopped. If the picture doesn\'t come back in a few seconds, reload the page.', true); }
+      return;
+    }
     TV.Audio.start(); TV.Music.start();
-    $('lock-note').hidden = true;
+    $('lock-note').hidden = $('reload').hidden = true;
     clearInput();
     if (!noLock) {
       const fs = goFullscreen(); // both requests must start inside the same click
@@ -152,7 +157,7 @@
       }
     }
     state = 'playing';
-    last = performance.now(); acc = 0;
+    last = came = performance.now(); acc = 0;
     show(null);
   }
 
@@ -382,8 +387,47 @@
     setTimeout(() => TV.emit('callout', { text: 'KESTREL\'S KIT UNLOCKED', tone: 'good' }), 2600);
   });
 
+  // ---------- When something goes wrong ----------
+  // Kept on this computer only, and shown to nobody unless the player copies it from the menu
+  let trouble = [], backT = 0;
+  try { const kept = JSON.parse(localStorage.getItem('tv.trouble') || '[]'); if (Array.isArray(kept)) trouble = kept.filter((q) => q && typeof q.text === 'string'); } catch (e) { /* unreadable: start again */ }
+  const paintReport = () => { for (const b of document.querySelectorAll('[data-act=report]')) b.hidden = !trouble.length; };
+  function note(text, at = '') {
+    trouble = [...trouble, { when: new Date().toISOString().slice(0, 19), text, at, playing: `${state}, ${match.kind || match.mode}, ${TV.World.map}` }].slice(-20);
+    save('tv.trouble', trouble); paintReport();
+  }
+  TV.on('fault', (e) => note(e.text, e.at));
+  addEventListener('error', (e) => { if (e.message) TV.fault('page', e.error || e.message); });
+  addEventListener('unhandledrejection', (e) => TV.fault('page', e.reason));
+  async function copyReport(b) {
+    const lines = trouble.map((q) => `${q.when}  ${q.text}  (${q.playing})${q.at ? `\n    ${q.at}` : ''}`);
+    const text = ['Terminal Velocity problem report', navigator.userAgent, `Graphics: ${TV.Render.card()}, ${innerWidth} x ${innerHeight}${settings.light ? ', lighter' : ''}`, ...lines].join('\n'), label = 'Copy problem report';
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Couldn\'t copy it'; }
+    setTimeout(() => { b.textContent = label; }, 1400);
+  }
+
+  // The graphics card gave up on the page. The browser usually hands it back within a second or two; go easier on it from then on
+  function say(text, reload) { $('lock-note').textContent = text; $('lock-note').hidden = false; $('reload').hidden = !reload; }
+  TV.on('pictureLost', () => {
+    note('the graphics card stopped');
+    settings.light = true; save('tv.settings', settings); paintSettings(); // saved now, in case they have to reload
+    pause();
+    say('The graphics card stopped for a moment. Getting the picture back.');
+    clearTimeout(backT);
+    backT = setTimeout(() => say('The picture isn\'t coming back by itself. Reload the page to carry on.', true), 6000);
+  });
+  TV.on('pictureBack', () => {
+    clearTimeout(backT);
+    TV.Render.setLight(settings.light);
+    say('The picture is back, with lighter graphics so it doesn\'t happen again. You can change that below.');
+  });
+  function reload() { leaving = true; location.reload(); }
+
+  // One part failing must not stop the rest, or the picture would freeze for good
+  function attempt(part, f) { try { f(); } catch (e) { TV.fault(part, e); return false; } return true; }
+
   // ---------- Loop ----------
-  let last = performance.now(), acc = 0;
+  let last = performance.now(), acc = 0, came = 0; // came: when they last started or resumed
 
   function advance(dt) {
     scale = 1;
@@ -394,25 +438,29 @@
     }
     acc += dt * scale;
     while (acc >= C.STEP) {
-      match.tick(input, C.STEP);
+      acc -= C.STEP;
+      if (!attempt('rules', () => match.tick(input, C.STEP))) acc = 0;
       for (const k of EDGES) input[k] = false;
       input.slot = -1;
-      acc -= C.STEP;
+    }
+    const p = match.player;
+    if (![p.pos.x, p.pos.y, p.pos.z, p.vel.x, p.vel.y, p.vel.z, p.yaw, p.pitch].every(Number.isFinite)) { // nowhere to be found: put them back
+      TV.fault('rules', 'the player was lost'); match.sendBack(); TV.Render.reset();
     }
     if (deadT > 0) { deadT -= dt; if (deadT <= 0) showResults(); }
   }
 
   function frame(now) {
+    requestAnimationFrame(frame);
     const dt = TV.clamp((now - last) / 1000, 0, 0.1);
+    if (state === 'playing' && now - last > 1000 && now - came > 3000) note(`everything stopped for ${((now - last) / 1000).toFixed(1)} s`);
     last = now;
     const running = state === 'playing' || match.online;
     if (running) advance(dt);
     const live = state !== 'menu';
-    TV.Render.frame(match, acc / C.STEP, state === 'paused' && !match.online ? 0 : dt, live, running ? scale : 1);
-    TV.Hud.frame(match, dt, live && state !== 'over', state === 'playing' && held.has('Tab') ? runs : null);
-    TV.Audio.wind(state === 'playing' ? match.player.speed : 0);
-    TV.Music.set(heat(live), state !== 'playing', state === 'menu');
-    requestAnimationFrame(frame);
+    attempt('picture', () => TV.Render.frame(match, acc / C.STEP, state === 'paused' && !match.online ? 0 : dt, live, running ? scale : 1));
+    attempt('hud', () => TV.Hud.frame(match, dt, live && state !== 'over', state === 'playing' && held.has('Tab') ? runs : null));
+    attempt('sound', () => { TV.Audio.wind(state === 'playing' ? match.player.speed : 0); TV.Music.set(heat(live), state !== 'playing', state === 'menu'); });
   }
 
   // How heavy the music should be, 0 to 4
@@ -461,10 +509,16 @@
     addEventListener(type, () => { if (state === 'menu') { TV.Audio.start(); TV.Music.start(); } });
   }
 
+  const painters = [], paintSettings = () => painters.forEach((f) => f());
   function boot() {
     if (!window.THREE) { $('load-error').hidden = false; $('menu').hidden = true; return; }
     TV.Avatars.use(C.models);
-    TV.Render.init($('view'));
+    try { TV.Render.init($('view')); } catch (e) {
+      $('load-error').querySelector('h2').textContent = 'The 3D view couldn\'t start';
+      $('load-error').querySelector('p').textContent = 'The browser isn\'t giving the game a graphics card. Close the browser completely, open it again and come back.';
+      $('load-error').hidden = false; $('menu').hidden = true;
+      throw e;
+    }
     if (C.models === 'vroid') { TV.on('character', () => TV.Render.setStyle('vroid')); TV.Vrm.load(); }
     TV.Hud.init($('hud'));
     for (const el of document.querySelectorAll('[data-set]')) {
@@ -480,9 +534,11 @@
         settings[key] = el.type === 'checkbox' ? el.checked : Number(el.value);
         paint(); save('tv.settings', settings);
         if (key === 'fullscreen' && !el.checked) leaveFullscreen();
+        if (key === 'light') TV.Render.setLight(el.checked);
       });
-      paint();
+      paint(); painters.push(paint);
     }
+    paintReport();
     document.addEventListener('click', (e) => {
       const act = e.target.closest('[data-act]');
       if (!act) return;
@@ -490,7 +546,7 @@
         waves: () => start('waves'), practice: () => start('practice'),
         resume: () => enter(), restart: () => start(match.mode), quit: showMenu,
         online: () => showOnline(), find: () => findMatch(), host: hostPrivate, join: joinPrivate, copy: copyInvite, ready: () => readyUp(),
-        swap: () => match.online && match.switchTeam(), unhost: () => showOnline(), wardrobe: openWardrobe,
+        swap: () => match.online && match.switchTeam(), unhost: () => showOnline(), wardrobe: openWardrobe, report: () => copyReport(act), reload,
       })[act.dataset.act]();
     });
     $('join-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinPrivate(); });

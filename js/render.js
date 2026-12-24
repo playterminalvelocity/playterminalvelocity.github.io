@@ -19,7 +19,7 @@
   const parts = [];
   const MAX_PARTS = 700, MAX_BOLTS = 160, TRAIL = 18, ASH = 700;
   let shake = 0, kick = 0, roll = 0, landDip = 0, lift = 0, fovNow = 100, orbit = 0, clock = 0, guardKick = 0, hookW = 0, hookPunch = 0;
-  let flash = 0, nextBolt = 5, hurtTint = 0, cut = 0, punch = 0, warm = 0;
+  let flash = 0, nextBolt = 5, hurtTint = 0, cut = 0, punch = 0, warm = 0, samples = null, lost = false;
 
   // ---------- Surfaces ----------
   function grime(base, metal) {
@@ -349,7 +349,7 @@
   // stay ready, so nothing stutters when someone comes into view.
   const spare = new Map();
   function getReady(v, where, eye) {
-    if (!composer) return;
+    if (!composer || lost) return;
     renderer.setRenderTarget(composer.readBuffer); // shaders depend on what is drawn into
     renderer.compile(v.root, eye, where);
     renderer.setRenderTarget(null);
@@ -1138,8 +1138,6 @@
 
     buildVigil(); buildSmears();
     TV.Corpses.init(T, scene, burst);
-    warmUp();
-
     const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 });
     composer = new X.EffectComposer(renderer, target);
     composer.addPass(new X.RenderPass(scene, cam));
@@ -1153,21 +1151,52 @@
     composer.addPass(new X.OutputPass());
     addEventListener('resize', resize);
     resize();
+    setLight(TV.settings.light);
+    // The graphics card can give up on a page: a driver restart, or too much to do at once. Three.js sets everything up again
+    // when it comes back. game.js tells the player.
+    canvas.addEventListener('webglcontextlost', () => { lost = true; TV.emit('pictureLost'); });
+    canvas.addEventListener('webglcontextrestored', () => { lost = false; warmUp(); TV.emit('pictureBack'); });
+    warmUp();
   }
 
-  // Draw every character and a cut body once, out of sight, so the first kill doesn't stutter
+  // What the graphics card is called, for the problem report
+  function card() { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return String((x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) || 'unknown'); }
+
+  // Lighter graphics: fewer pixels, softer edges and a coarser shadow
+  let light = false;
+  function setLight(on) {
+    if (light === !!on) return;
+    light = !!on;
+    moon.shadow.mapSize.setScalar(light ? 2048 : 4096);
+    if (moon.shadow.map) { moon.shadow.map.dispose(); moon.shadow.map = null; }
+    for (const t of [composer.renderTarget1, composer.renderTarget2]) { t.dispose(); t.samples = light ? 2 : 4; }
+    resize();
+  }
+
+  // Draw one of everything once, out of sight, so every shader is built before a match and none has to be during one: the
+  // characters, whole and as cut bodies, with the kits that have materials of their own, and what only turns up in a fight
+  const RARE = ['slip', 'vesper', 'ossuary', 'whiteout'];
   function warmUp() {
-    for (const [i, type] of Object.keys(TV.Looks.FOES).entries()) {
-      const v = TV.Avatars.make(type);
+    if (samples) scene.remove(samples);
+    scene.add((samples = new T.Group()));
+    const show = (o) => { samples.add(o); o.position.y = -20; o.traverse((q) => { q.frustumCulled = false; }); };
+    const looks = RARE.map((k) => TV.Looks.wear(TV.Looks.clean({}), k)), who = [...Object.keys(TV.Looks.FOES).map((type) => [type]), ...looks.map((l) => [l.skin, l])];
+    who.forEach((w, i) => {
+      const v = TV.Avatars.make(...w);
       v.root.position.set(i * 3, -20, 0);
       v.root.traverse((o) => { o.frustumCulled = false; });
-      TV.Corpses.add(v.root, { melee: true, step: 0, dir: { x: 0, y: 0, z: -1 } }, { x: 0, y: 0, z: 0 });
-    }
+      TV.Corpses.add(v.root, { melee: w.length < 2, step: 0, dir: { x: 0, y: 0, z: -1 } }, { x: 0, y: 0, z: 0 }); // the enemies cut in two, the rest in one piece: there is only room for 12
+    });
+    for (const w of who.slice(-RARE.length)) show(TV.Avatars.make(...w).root);
+    const box = new T.BoxGeometry(0.1, 0.1, 0.1);
+    show(new T.Mesh(box, new T.MeshBasicMaterial({ transparent: true, depthWrite: false }))); show(new T.Mesh(box, hot(1, 1, 1)));
+    show(new T.Sprite(new T.SpriteMaterial({ map: ring || (ring = ringTex()), transparent: true, depthWrite: false })));
+    for (const root of [gunRig, hookRig, swordRig]) getReady({ root }, hands, handCam);
     warm = 3;
   }
 
   function resize() {
-    const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio || 1, 1.5);
+    const w = innerWidth, h = innerHeight, r = light ? Math.min(devicePixelRatio || 1, 1) * 0.8 : Math.min(devicePixelRatio || 1, 1.5);
     renderer.setPixelRatio(r);
     renderer.setSize(w, h, false);
     composer.setPixelRatio(r);
@@ -1179,7 +1208,7 @@
 
   function reset() {
     parts.length = 0; shown = blend = null;
-    shake = kick = roll = landDip = hurtTint = cut = punch = hookW = 0;
+    shake = kick = roll = landDip = hurtTint = cut = punch = hookW = lift = 0; fovNow = TV.settings.fov;
     TV.Corpses.clear();
     showMap();
     for (const [id, v] of [...views]) dropView(id, v);
@@ -1197,10 +1226,11 @@
 
   // scale: how fast the match is running, so freeze frames hold the whole scene
   function frame(match, a, dt, live, scale = 1) {
+    if (lost) return;
     clock += dt;
     const wdt = dt * scale;
     cut = Math.max(0, cut - dt * 5.5); punch = Math.max(0, punch - dt * 5);
-    if (warm > 0 && --warm === 0) { for (const type of Object.keys(TV.Looks.FOES)) addSpare(type, type); TV.Corpses.clear(); }
+    if (warm > 0 && --warm === 0) { for (const type of Object.keys(TV.Looks.FOES)) if (!spare.has(type)) addSpare(type, type); TV.Corpses.clear(); scene.remove(samples); samples = null; }
     const p = match.player, quiet = calm.matches;
     clouds.material.uniforms.time.value = clock;
 
@@ -1252,6 +1282,13 @@
     grade.uniforms.hurt.value = hurtTint;
     grade.uniforms.cut.value = quiet ? 0 : cut;
     composer.render(dt);
+    keepShaders();
+  }
+
+  // Three.js throws a shader away once nothing drawn needs it. The next body or blade to need it would have to build it again,
+  // and everything stops while that happens: a moment on a fast computer, far longer on a slow one. So each one is held on to.
+  function keepShaders() {
+    for (const p of renderer.info.programs) if (!p.kept) { p.kept = true; p.usedTimes++; }
   }
 
   // Screen position of a world point; used by the HUD for threat markers.
@@ -1321,5 +1358,5 @@
   TV.on('grapple', () => { hookPunch = 1; });
   TV.on('land', (e) => { landDip = Math.min(0.28, e.force * 0.012); });
 
-  TV.Render = { init, reset, frame, spare, project, stage, spot, setStyle, setLook: (l) => setLook(TV.Looks.clean(l)), debug: () => ({ renderer, scene, hemi, moon, bloom, gunRig, bladeRig, cam, handCam }) };
+  TV.Render = { get lost() { return lost; }, init, reset, frame, setLight, card, spare, project, stage, spot, setStyle, setLook: (l) => setLook(TV.Looks.clean(l)), debug: () => ({ renderer, scene, hemi, moon, bloom, gunRig, bladeRig, cam, handCam }) };
 })();
