@@ -20,6 +20,7 @@
   const MAX_PARTS = 700, MAX_BOLTS = 160, TRAIL = 18, ASH = 700;
   let shake = 0, kick = 0, roll = 0, landDip = 0, lift = 0, fovNow = 100, orbit = 0, clock = 0, guardKick = 0, hookW = 0, hookPunch = 0;
   let flash = 0, nextBolt = 5, hurtTint = 0, cut = 0, punch = 0, warm = 0, samples = null, lost = false;
+  let slack = 0, daze = 0, met = null; // destabilized: how limp your arm is and how much colour is gone. met: where blades just met
 
   // ---------- Surfaces ----------
   function grime(base, metal) {
@@ -377,6 +378,8 @@
     [[1.2, 0.95, -0.75, 0.9, 0.4, -0.45], [0.85, -0.95, -1.0, -0.6, 0.08, 0.4]],  // and back again
     [[1.6, 0.35, 0.4, 0, 0.5, -0.3], [0.7, -0.3, -1.05, 0, 0.06, 0.3]],           // finisher
   ];
+  // Thrown back by another blade, and with no strength left to lift anything
+  const THROWN = [1.15, 1.05, 0.1, 0.9, 0.55, -0.5], LIMP = [0.12, 0.24, -0.75, 0.35, 0.2, 0];
   const DIM = 0.4; // how bright the edge is while a sword is only carried. It lights up to cut, and turns white to guard
   const SEEN = 0.5; // how long a cut lasts to look at. The next one can start sooner, and carries on from wherever the arm is
   function cutPose(step, s) {
@@ -389,6 +392,13 @@
   function ropeArm(b, at, up = 1.35) {
     const dx = b.rope.x - at.x, dy = b.rope.y - at.y - up, dz = b.rope.z - at.z, side = Math.atan2(-dx, -dz) - b.yaw;
     return [1.3 + TV.clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.6, 1.2) * 0.2, TV.clamp(-Math.atan2(Math.sin(side), Math.cos(side)), -0.7, 0.5)];
+  }
+
+  // Open to a finisher: whatever they wear goes blood red, and glows. Then back to its own colours
+  function redden(v, on) {
+    if (on) v.dye = v.flash.map((m) => m.color.clone());
+    v.flash.forEach((m, i) => { m.color.copy(v.dye[i]); if (on) { m.color.r *= 0.6; m.color.g *= 0.04; m.color.b *= 0.06; } });
+    if (!on) v.dye = null;
   }
 
   function syncBots(match, a, dt) {
@@ -406,8 +416,9 @@
       const low = TV.Stance.track(v, b, dt); // how far down they are. Only players crouch and slide
 
       const winding = b.state === 'windup', k = winding ? 1 - b.t / (b.windFor || b.k.windup) : 0;
-      const hurt = b.hurtT > 0 ? 0.7 : 0;
-      for (const m of v.flash) m.emissive.setScalar(hurt);
+      const hurt = b.hurtT > 0 ? 0.7 : 0, red = b.state === 'stagger' && !hurt ? 0.2 + (calm.matches ? 0 : 0.07 * Math.sin(clock * 9)) : 0;
+      if (!!red !== !!v.dye) redden(v, red);
+      for (const m of v.flash) if (red) m.emissive.setRGB(red, 0, red * 0.04); else m.emissive.setScalar(hurt);
       v.eyes.visible = b.attacking && Math.sin(clock * 40) > -0.3 || b.state === 'lunge' || b.state === 'roar';
       v.flare.visible = winding;
       if (winding) { const s = lerp(2.6, 0.5, k); v.flare.scale.set(s, s, 1); v.flare.material.opacity = 0.3 + k * 0.7; v.flare.material.color.setRGB(3, 0.15, 0.22); }
@@ -428,8 +439,12 @@
         else { rx = Math.PI / 2 + (b.rope ? Math.min(b.pitch, 0.15) : b.pitch); rz = 0; } // looking up a rope doesn't drag the gun up too
         swings = blade && !guard && (b.slash === 2 ? b.slashAge > 0.09 && b.slashAge < 0.24 : b.slashAge > 0.03 && b.slashAge < 0.19);
         if (b.rope) [lx, lz] = ropeArm(b, v.root.position, 1.35 - low * 0.65);
-        if (b.state === 'stagger') { rx = -0.5; lx = -0.3; }
-        v.head.rotation.x = b.pitch * 0.7 - lean;
+        if (b.reeling) { rx = -0.5; lx = -0.3; cut = null; swings = false; }
+        else if (b.state === 'stagger') { // they can still run, but that is all
+          [rx, rz, wx, wz] = LIMP; rz = -rz; cut = null; swings = false; fast = 10; lean = -0.14;
+          if (!b.rope) { lx = 0.08; lz = 0.12; }
+        }
+        v.head.rotation.x = b.state === 'stagger' && !b.reeling ? -0.3 : b.pitch * 0.7 - lean;
       } else if (b.type === 'rival') {
         const second = b.step === 1;
         [rx, rz, lx, lz] = {
@@ -456,10 +471,15 @@
         const pitch = Math.asin(TV.clamp(b.aim.y, -1, 1));
         rx = Math.PI / 2 + pitch; rz = -0.12; lx = Math.PI / 2 + pitch - 0.1; lz = 0.5;
       }
+      if (v.thrown > 0) { // blades met: the arm flies back, and the steel is still ringing
+        v.thrown -= dt;
+        if (v.sword) whiten(v.sword, Math.max(0, v.thrown * 6 - 0.8), 0.5, 1);
+        if (b.state !== 'stagger' && b.state !== 'guard' && v.thrown > 0.06) { cut = THROWN; [rx, rz, wx, wz] = cut; rz = -rz; lx = 0.35; lz = 0.9; fast = 38; lean = 0.24; swings = false; }
+      }
       const ease = Math.min(1, dt * fast);
       TV.Figures.move(v, b, { rx, rz, lx, lz, wx, wz, cut, lean, arch, low, sp, ease, dt, clock });
       if (v.pose) v.pose();
-      v.root.rotation.x = lerp(v.root.rotation.x, b.state === 'stagger' ? 0.25 : lean, ease);
+      v.root.rotation.x = lerp(v.root.rotation.x, b.reeling ? 0.25 : lean, ease);
       follows(v, swings, dt);
       if (v.rope) {
         v.rope.visible = !!b.rope;
@@ -693,7 +713,7 @@
   // the eye, tip across, tip down, then which way the forearm runs: right, up, back]. 0 is the left or top edge of the screen
   // and 1 the right or bottom one. The glowing edge is on top, unless a tenth number says how far to the right it faces.
   const SIZE = 0.75, REACH = 1.09 * SIZE;
-  const HELD = [0.67, 0.75, 0.46, 0.15, 0.7, 0.5, -0.5, 0.6];
+  const HELD = [0.67, 0.75, 0.46, 0.15, 0.7, 0.5, -0.5, 0.6], SLACK = [0.74, 0.92, 0.46, 0.27, 1.02, 0.5, -0.5, 0.6];
   const MOVES = {
     held: [[0, ...HELD], [1, ...HELD]], // flat across the bottom of the screen, where every move starts and ends
     cut0: [ // left to right, dragged by the hand with the tip trailing
@@ -729,6 +749,17 @@
       [0, 0.52, 1.45, 0.46, 0.2, 2.3, 0.35, -0.7, 0.55], [0.08, 0.54, 1.1, 0.46, 0.25, 1.8, 0.35, -0.7, 0.55], [0.15, 0.58, 0.93, 0.46, 0.22, 1.4, 0.4, -0.65, 0.57], [0.2, 0.63, 0.82, 0.46, 0.17, 1.08, 0.45, -0.58, 0.6],
       [0.25, 0.665, 0.755, 0.46, 0.135, 0.8, 0.49, -0.52, 0.6], [0.3, ...HELD], [0.34, ...HELD],
     ],
+    // Another blade threw it back the way it came
+    thrown0: [
+      [0, 0.42, 0.62, 0.45, -0.05, 0.3, 0.7, -0.3, 0.6], [0.025, 0.34, 0.54, 0.42, -0.02, 0, 0.66, -0.36, 0.6], [0.06, 0.28, 0.5, 0.4, 0.06, -0.3, 0.62, -0.42, 0.6], [0.11, 0.29, 0.52, 0.4, 0.1, -0.34, 0.6, -0.44, 0.6],
+      [0.17, 0.36, 0.58, 0.42, 0.06, -0.05, 0.58, -0.46, 0.6], [0.25, 0.53, 0.69, 0.45, 0.08, 0.42, 0.53, -0.49, 0.6], [0.33, ...HELD], [0.38, ...HELD],
+    ],
+    thrown1: [
+      [0, 0.52, 0.63, 0.45, 1.02, 0.32, 0.02, -0.86, 0.5], [0.025, 0.62, 0.55, 0.42, 1.06, 0.02, 0.1, -0.84, 0.5], [0.06, 0.71, 0.51, 0.4, 1.02, -0.3, 0.2, -0.8, 0.52], [0.11, 0.72, 0.53, 0.4, 0.9, -0.42, 0.26, -0.76, 0.54],
+      [0.17, 0.71, 0.6, 0.42, 0.66, -0.3, 0.34, -0.68, 0.56], [0.25, 0.69, 0.7, 0.45, 0.32, 0.25, 0.44, -0.57, 0.58], [0.33, ...HELD], [0.38, ...HELD],
+    ],
+    slack: [[0, ...SLACK], [1, ...SLACK]], // destabilized: it hangs from your hand
+    regain: [[0, ...SLACK], [0.08, 0.7, 0.86, 0.46, 0.2, 0.9, 0.5, -0.5, 0.6], [0.2, 0.66, 0.73, 0.46, 0.14, 0.64, 0.5, -0.5, 0.6], [0.3, ...HELD], [0.36, ...HELD]],
     twirl: [ // turned one: a quick spin through the bottom, straight back to the start
       [0, 0.25, 0.48, 0.42, 0.77, 0.67, 0.58, -0.5, 0.55], [0.035, 0.38, 0.44, 0.42, 0.74, 1.0, 0.35, -0.75, 0.5], [0.065, 0.48, 0.45, 0.42, 0.56, 1.3, 0.25, -0.8, 0.45], [0.095, 0.56, 0.5, 0.43, 0.38, 1.25, 0.3, -0.75, 0.5],
       [0.125, 0.62, 0.58, 0.44, 0.24, 1.05, 0.4, -0.65, 0.55], [0.155, 0.67, 0.68, 0.45, 0.14, 0.86, 0.46, -0.56, 0.58], [0.19, ...HELD], [0.23, ...HELD],
@@ -768,6 +799,11 @@
   let guard = 0, dropAt = 9, fired = false, lastParry = 9;
   function swordMove(p) {
     const held = p.weapon === 1, back = (t) => (!held || t < 0 ? null : t < until('back') ? ['back', t] : ['held', 0]);
+    const thrown = held && p.slash < 2 && p.clashAge < p.slashAge && p.clashAge < p.parryAge;
+    if (thrown && p.clashAge < until(`thrown${p.slash}`)) return [`thrown${p.slash}`, p.clashAge];
+    if (held && p.stunT > 0) return ['slack', 0];
+    if (held && -p.stunT < Math.min(until('regain'), p.slashAge, p.parryAge)) return ['regain', -p.stunT];
+    if (thrown) return ['held', 0]; // that slash is over
     if (p.parryAge <= p.slashAge) {
       const { won, end } = guardOf(p), t = p.parryAge - Math.min(end, dropAt);
       if (t < 0) return [`parry${guard}`, p.parryAge];
@@ -809,7 +845,9 @@
     guardKick = Math.max(0, guardKick - dt * 6);
     lift = lerp(lift, TV.clamp(-p.vel.y * 0.003, -0.04, 0.05), Math.min(1, dt * 10));
     const swap = Math.max(0, p.switchT) / C.weapons.switch;
-    const dip = swap * swap * 0.55 + TV.clamp(p.stunT * 2, 0, 1) * 0.16; // lowered while switching or stunned
+    const dip = swap * swap * 0.55; // lowered while switching
+    slack = lerp(slack, p.stunT > 0.2 ? 1 : 0, 1 - Math.exp(-dt * 10));
+    const weak = Math.sin(clock * 27) * 0.0035 * slack; // it trembles
 
     // A gun makes way for the parry, and comes back sooner if you fire it
     if (p.parryAge < lastParry) { dropAt = 9; guard = !guard && Math.random() < 0.25 ? 1 : 0; }
@@ -823,19 +861,19 @@
       pistol.visible = !long; rifle.visible = long;
       muzzle = long ? rifle.muzzle : pistol.muzzle;
       if (long) {
-        gunRig.position.set(0.2 + bx, -0.2 + by + lift - rl * 0.1 - dip - guardW * 0.4, -0.5 + kick * 0.05);
-        gunRig.rotation.set(kick * 0.09 - rl * 0.9 - guardW * 0.5, 0.1, rl * 0.5);
+        gunRig.position.set(0.2 + bx + weak, -0.2 + by + lift - rl * 0.1 - dip - guardW * 0.4 - slack * 0.07, -0.5 + kick * 0.05);
+        gunRig.rotation.set(kick * 0.09 - rl * 0.9 - guardW * 0.5 - slack * 0.4, 0.1, rl * 0.5);
         foreHand.visible = hookW < 0.15;
       } else {
-        gunRig.position.set(0.16 + bx, -0.15 + by + lift - rl * 0.05 - dip - guardW * 0.4, -0.36 + kick * 0.04);
-        gunRig.rotation.set(kick * 0.38 + rl * 0.5 - guardW * 0.5, 0.2 - rl * 0.3, 0.14 + rl * 0.9);
+        gunRig.position.set(0.16 + bx + weak, -0.15 + by + lift - rl * 0.05 - dip - guardW * 0.4 - slack * 0.05, -0.36 + kick * 0.04);
+        gunRig.rotation.set(kick * 0.38 + rl * 0.5 - guardW * 0.5 - slack * 0.6, 0.2 - rl * 0.3, 0.14 + rl * 0.9);
         slide.position.z = -0.06 + Math.min(1, kick * 1.6) * 0.035;
       }
       muzzle.visible = kick > 0.72;
       muzzle.rotation.z = clock * 40;
     }
 
-    poseSword(p, dt, -bx, by + lift - (p.weapon === 1 ? dip : 0));
+    poseSword(p, dt, -bx + weak, by + lift - (p.weapon === 1 ? dip : 0));
 
     // Left hand: up and pointing at the anchor while the grapple is attached
     hookW = lerp(hookW, p.grapple && !p.dead ? 1 : 0, Math.min(1, dt * (p.grapple ? 16 : 7)));
@@ -869,7 +907,7 @@
         if (k === 1) blend = null;
       }
       shown = pose;
-      const [x, y, z, qx, qy, qz, qw, ax, ay, az] = pose, shudder = Math.sin(clock * 70) * guardKick;
+      const [x, y, z, qx, qy, qz, qw, ax, ay, az] = pose, shudder = Math.sin(clock * 70) * Math.max(guardKick, p.fatigueT > 0 ? 0.22 : 0);
       if (!tmpV) { tmpV = new T.Vector3(); tmpW = new T.Vector3(); }
       bladeRig.position.set(x + shudder * 0.006, y, z + guardKick * 0.03);
       bladeRig.quaternion.set(qx, qy, qz, qw).normalize();
@@ -888,7 +926,7 @@
     let n = 0;
     for (let i = TRAIL - 1; on && i >= 0; i--) {
       const t = p.slashAge - i * 0.006;
-      if (t < first || t > Math.min(until(name), p.slash === 2 ? 0.2 : 1)) continue;
+      if (t < first || t > Math.min(until(name), p.slash === 2 ? 0.2 : 1, p.clashAge < p.slashAge ? p.slashAge - p.clashAge : 1)) continue; // up to where it was thrown back
       const [x, y, z, a, b, c, d] = poseAt(name, t), s = 1 / (a * a + b * b + c * c + d * d), f = (1 - i / TRAIL) ** 1.5;
       const ux = 2 * (a * b - c * d) * s, uy = 1 - 2 * (a * a + c * c) * s, uz = 2 * (b * c + a * d) * s; // along the blade
       pos.setXYZ(n * 2, x + ux * REACH * 0.8, y + uy * REACH * 0.8, z + uz * REACH * 0.8); pos.setXYZ(n * 2 + 1, x + ux * REACH, y + uy * REACH, z + uz * REACH);
@@ -912,6 +950,13 @@
     }
   }
 
+  // Sparks off steel: long and thin, along the way they fly
+  function shower(e, count, speed, long, life = 0.5) {
+    const from = parts.length;
+    burst(e.x, e.y, e.z, GOLD, count, speed, life, 0.009, 16);
+    for (const q of parts.slice(Math.min(from, parts.length - count))) { q.long = long * (0.4 + Math.random()); if (Math.random() < 0.3) q.color = HOT; }
+  }
+
   // A ring of light that races out from where a blade turned something. size: how far across it gets, in metres
   const rings = [];
   let shockTex = null;
@@ -929,10 +974,16 @@
     s.position.set(e.x, e.y, e.z); s.scale.setScalar(0.01);
     scene.add(s); rings.push({ s, size, strength, t: 0 });
   }
+  // The flash where two blades meet: at its largest at once, then gone
+  function glare(e, size, strength) {
+    const s = starSprite(true);
+    s.position.set(e.x, e.y, e.z); s.scale.setScalar(size); s.material.color.setScalar(strength); s.material.rotation = Math.random();
+    scene.add(s); rings.push({ s, size, strength, t: 0, star: true });
+  }
   function syncRings(dt) {
     for (let i = rings.length - 1; i >= 0; i--) {
-      const r = rings[i], k = (r.t += dt) / 0.2;
-      if (k < 1) { r.s.scale.setScalar(r.size * (1 - (1 - k) ** 2)); r.s.material.color.setScalar(r.strength * (1 - k) ** 1.2); continue; }
+      const r = rings[i], k = (r.t += dt) / (r.star ? 0.13 : 0.2);
+      if (k < 1) { r.s.scale.setScalar(r.size * (r.star ? 1 - k * 0.6 : 1 - (1 - k) ** 2)); r.s.material.color.setScalar(r.strength * (1 - k) ** 1.2); continue; }
       scene.remove(r.s); r.s.material.dispose(); rings.splice(i, 1);
     }
   }
@@ -962,7 +1013,7 @@
     taper = new T.BoxGeometry(1, 1, 1);
     for (let i = 0, q = taper.attributes.position; i < q.count; i++) if (q.getZ(i) > 0) q.setXY(i, q.getX(i) * 0.014, q.getY(i) * 0.014);
     star = starTex(); glint = starSprite(true); sight = lightBeam();
-    glint.position.set(0, -300, 0); sight.position.set(0, -300, 0); // drawn once down there, so the first one doesn't stutter
+    glint.position.set(0, -300, 0); sight.position.set(0, -300, 0); glint.frustumCulled = false; // drawn once down there, so the first one doesn't stutter
     scene.add(glint, sight);
   }
   function syncVigil(match, dt, live) {
@@ -1006,9 +1057,9 @@
       if (q.age >= q.life) { parts.splice(i, 1); continue; }
       q.vy -= q.fall * dt;
       q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+      const left = q.size * (1 - q.age / q.life);
       o.position.set(q.x, q.y, q.z);
-      o.rotation.set(q.age * 9, q.age * 7, 0);
-      o.scale.setScalar(q.size * (1 - q.age / q.life));
+      if (q.long) { o.lookAt(q.x + q.vx, q.y + q.vy, q.z + q.vz); o.scale.set(left, left, q.long * (1 - q.age / q.life) * Math.min(1, q.age * 30 + 0.1)); } else { o.rotation.set(q.age * 9, q.age * 7, 0); o.scale.setScalar(left); }
       o.updateMatrix();
       sparks.setMatrixAt(n, o.matrix);
       sparks.setColorAt(n++, col.setRGB(...q.color));
@@ -1045,6 +1096,12 @@
       m.count = n;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+    for (const m of warm ? [sparks, bolts, glows] : []) { // one of each, far below, for the same reason
+      if (m.count) continue;
+      o.position.set(0, -300, 0); o.updateMatrix();
+      m.setMatrixAt(0, o.matrix); m.setColorAt(0, col.setRGB(1, 1, 1)); m.count = 1;
+      m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
     }
     rope.visible = !!p.grapple;
   }
@@ -1086,17 +1143,27 @@
 
   // ---------- Public ----------
   const GRADE = {
-    uniforms: { tDiffuse: { value: null }, time: { value: 0 }, hurt: { value: 0 }, cut: { value: 0 } },
+    uniforms: { tDiffuse: { value: null }, time: { value: 0 }, hurt: { value: 0 }, cut: { value: 0 }, daze: { value: 0 }, wide: { value: 1 }, met: { value: null } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float time, hurt, cut; varying vec2 vUv;
+    // daze: destabilized. All colour goes, except red. met: where on the screen blades met, how much of the flash is left, and a
+    // number that makes every flash its own
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float time, hurt, cut, daze, wide; uniform vec4 met; varying vec2 vUv;
       void main(){
-        vec2 d = vUv - .5; float r2 = dot(d, d);
-        vec3 c = vec3(texture2D(tDiffuse, vUv - d * r2 * .025).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + d * r2 * .025).b);
-        float l = dot(c, vec3(.2126,.7152,.0722));
+        vec2 d = vUv - .5; float r2 = dot(d, d), split = .025 + daze * .05;
+        vec3 c = vec3(texture2D(tDiffuse, vUv - d * r2 * split).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + d * r2 * split).b);
+        float l = dot(c, vec3(.2126,.7152,.0722)), red = smoothstep(.45, .8, (c.r - max(c.g, c.b)) / max(c.r, .001));
         c = mix(vec3(l), c, .8);
+        c = mix(c, mix(vec3(l) * vec3(.94, .98, 1.06), c, red), daze);
         c *= mix(.42, 1., smoothstep(.78, .22, length(d * vec2(1., .82))));
         c = mix(c, c * vec3(1.6,.5,.5), hurt * smoothstep(.15,.65,length(d)));
         c = mix(c, vec3(smoothstep(.01, .3, l)) * vec3(1., .94, .95) * .8, cut); // the instant of a kill: stark black and white
+        if (met.z > 0.) { // a dark instant with the light where they met, then rays from there, then a warm haze
+          vec2 q = (vUv - met.xy) * vec2(wide, 1.); float far = length(q), a = atan(q.y, q.x), s = met.w, now = smoothstep(.76, .9, met.z);
+          float ray = max(0., sin(a * 11. + s) * .6 + sin(a * 23. - s * 2.3) * .5 + sin(a * 41. + s * 4.1) * .35 - .25);
+          c = mix(c, vec3(l) * .16, now);
+          c += vec3(1., .96, .9) * (exp(-far * 26.) * 3. * now + ray * smoothstep(.02, .2, far) * exp(-far * 1.9) * .55 * met.z * met.z);
+          c += vec3(1., .7, .36) * exp(-far * 4.5) * .3 * met.z;
+        }
         float g = fract(sin(dot(vUv * vec2(1271.,947.) + fract(time) * 91., vec2(12.9898,78.233))) * 43758.5453);
         c += (g - .5) * .03 * (.35 + l);
         gl_FragColor = vec4(max(c, 0.), 1.);
@@ -1146,6 +1213,7 @@
     composer.addPass(handPass);
     bloom = new X.UnrealBloomPass(new T.Vector2(256, 256), 0.6, 0.45, 0.92);
     composer.addPass(bloom);
+    GRADE.uniforms.met.value = new T.Vector4();
     grade = new X.ShaderPass(GRADE);
     composer.addPass(grade);
     composer.addPass(new X.OutputPass());
@@ -1207,8 +1275,8 @@
   }
 
   function reset() {
-    parts.length = 0; shown = blend = null;
-    shake = kick = roll = landDip = hurtTint = cut = punch = hookW = lift = 0; fovNow = TV.settings.fov;
+    parts.length = 0; shown = blend = met = null;
+    slack = daze = shake = kick = roll = landDip = hurtTint = cut = punch = hookW = lift = 0; fovNow = TV.settings.fov;
     TV.Corpses.clear();
     showMap();
     for (const [id, v] of [...views]) dropView(id, v);
@@ -1245,6 +1313,7 @@
       const side = p.vel.x * right.x + p.vel.z * right.z;
       let want = p.dead ? 0.5 : -TV.clamp(side * 0.0022, -0.05, 0.05) + (p.sliding ? 0.045 : 0);
       if (p.wallRun) want = -(p.wallRun.nx * right.x + p.wallRun.nz * right.z) * 0.14; // lean away from the wall
+      if (p.stunT > 0) want += Math.sin(clock * 2.6) * 0.035 * p.stunT / C.instability.broken; // unsteady on your feet
       roll = lerp(roll, quiet ? 0 : want, Math.min(1, dt * 9));
       shake = Math.max(0, shake - dt * 3.2);
       const sh = quiet ? 0 : shake * shake * 0.035;
@@ -1281,6 +1350,17 @@
     grade.uniforms.time.value = clock;
     grade.uniforms.hurt.value = hurtTint;
     grade.uniforms.cut.value = quiet ? 0 : cut;
+    daze = lerp(daze, live && p.stunT > 0 && !p.dead ? 0.94 : 0, 1 - Math.exp(-dt * (p.stunT > 0 ? 30 : 7)));
+    grade.uniforms.daze.value = daze; grade.uniforms.wide.value = cam.aspect;
+    const spot = grade.uniforms.met.value;
+    spot.z = 0;
+    if (met && (met.t += dt) > 0.36) met = null;
+    if (met) {
+      cam.updateMatrixWorld();
+      const at = new T.Vector3(met.x, met.y, met.z).applyMatrix4(cam.matrixWorldInverse), ahead = at.z < -0.05;
+      at.applyMatrix4(cam.projectionMatrix);
+      if (ahead) spot.set((at.x + 1) / 2, (at.y + 1) / 2, (1 - met.t / 0.36) * (quiet ? 0.5 : 1), met.seed);
+    }
     composer.render(dt);
     keepShaders();
   }
@@ -1299,7 +1379,7 @@
     return { x: (v.x + 1) / 2, y: (1 - v.y) / 2, on: !behind && Math.abs(v.x) < 1 && Math.abs(v.y) < 1, angle: Math.atan2(-dy, dx) };
   }
 
-  const ASHEN = [0.05, 0.05, 0.06], EMBER = [2.6, 0.12, 0.16], WHITE = [1.4, 1.4, 1.5];
+  const ASHEN = [0.05, 0.05, 0.06], EMBER = [2.6, 0.12, 0.16], WHITE = [1.4, 1.4, 1.5], GOLD = [1.9, 1.15, 0.4], HOT = [1.7, 1.6, 1.4];
   const jolt = (n) => { shake = Math.min(1.2, Math.max(shake, n)); };
   TV.on('shot', (e) => { if (e.player) { kick = 1; fired = true; jolt(0.25); } });
   TV.on('parry', (e) => {
@@ -1340,13 +1420,25 @@
     TV.Figures.look(v, 'hurt');
     scene.remove(v.root);
     if (v.weapons) for (const w of v.weapons) if (!w.visible) w.removeFromParent();
+    if (v.dye) redden(v, false);
     TV.Corpses.add(v.root, e, e.bot.vel);
     for (const m of v.owned) m.dispose();
   }
 
   TV.on('graze', (e) => burst(e.x, e.y, e.z, EMBER, 5, 6, 0.3, 0.05));
   TV.on('deflect', (e) => { shock(e, 3, 0.9); burst(e.x, e.y, e.z, WHITE, 14, 10, 0.3, 0.05); });
-  TV.on('clash', (e) => { jolt(0.8); guardKick = 1; burst(e.x, e.y, e.z, WHITE, 26, 12, 0.35, 0.05); burst(e.x, e.y, e.z, EMBER, 10, 8, 0.4, 0.05); });
+  TV.on('clash', (e) => {
+    for (const b of e.both || [e.bot]) { const v = views.get(b.id); if (v) v.thrown = 0.3; }
+    glare(e, e.far ? 2.4 : 0.6, (e.far ? 2.2 : 1.2) * (calm.matches ? 0.4 : 1)); shower(e, e.far ? 40 : 26, 14, 0.55); burst(e.x, e.y, e.z, HOT, 10, 6, 0.3, 0.018);
+    if (e.far) return;
+    jolt(1); punch = 0.8; guardKick = 1;
+    shock(e, 4.5, 0.5, true);
+    met = { x: e.x, y: e.y, z: e.z, t: 0, seed: Math.random() * 40 };
+  });
+  TV.on('destabilized', () => { jolt(1.2); cut = 1; punch = 1.5; });
+  TV.on('steadied', () => { punch = 0.6; });
+  TV.on('refused', () => { guardKick = Math.max(guardKick, 0.7); });
+  TV.on('broken', (e) => { const p = e.bot.pos; burst(p.x, p.y + 1.2, p.z, WHITE, 26, 11, 0.45, 0.05); burst(p.x, p.y + 1.2, p.z, EMBER, 30, 8, 0.6, 0.06); });
   TV.on('rage', (e) => { jolt(1); burst(e.x, e.y + 1, e.z, EMBER, 70, 15, 0.9, 0.09, 2); });
   TV.on('staggered', (e) => { const p = e.bot.pos; burst(p.x, p.y + 1.4, p.z, WHITE, 30, 10, 0.5, 0.06); });
   TV.on('round', () => { TV.Corpses.clear(); hurtTint = 0; });

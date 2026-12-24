@@ -333,7 +333,7 @@
     const ramp = (i, on, secs, snap) => { s.at[i] = snap ? +!!on : clamp(s.at[i] + (on ? dt : -dt) / secs, 0, 1); return smooth(s.at[i]); };
     s.w = ramp(0, down, down ? 0.15 : 0.18); s.slide = ramp(1, b.sliding, 0.17, fresh); s.air = ramp(2, !b.grounded, 0.17, fresh);
     s.go = ease(s.go, clamp(sp / 4.5, 0, 1), 10, dt);
-    s.free = ease(s.free, b.rope || b.reloading || b.parryAge < b.guardEnd || b.state === 'stagger' ? 0 : 1, 14, dt);
+    s.free = ease(s.free, b.rope || b.reloading || b.parryAge < b.guardEnd || b.reeling ? 0 : 1, 14, dt);
 
     // On their feet: the stride they are taking, as a direction and a length in their own space. Turning back on themselves
     // brings their feet together first, and then out the other way.
@@ -357,7 +357,7 @@
     s.wall = ramp(6, b.wall, b.wall ? 0.13 : 0.16, still); s.climb = ease(s.climb, clamp(b.vel.y / Math.max(sp, 4), -0.4, 0.4), 12, dt);
     s.dip = ease(s.dip, 0, 9, dt); s.fall = ease(s.fall, smooth((-b.vel.y - 1) / 7), 10, dt);
     s.fly = ramp(3, !b.grounded, b.grounded ? 0.12 : 0.14, still); s.dash = ramp(4, b.grounded && sp > 18, 0.09, still);
-    const want = b.state === 'lunge' || b.state === 'stagger' ? 0 : b.grounded ? Math.max(smooth(s.speed / 1.3), smooth(s.dip * 20)) : 1;
+    const want = b.state === 'lunge' || b.reeling ? 0 : b.grounded ? Math.max(smooth(s.speed / 1.3), smooth(s.dip * 20)) : 1;
     s.at[5] += clamp(want - s.at[5], -dt / 0.16, dt / 0.13); s.run = smooth(s.at[5]);
     // Leaning into it as they speed up, and back as they stop
     s.sx = ease(s.sx, vx, 6, dt); s.sz = ease(s.sz, vz, 6, dt);

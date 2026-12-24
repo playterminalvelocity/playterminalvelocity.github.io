@@ -3,7 +3,7 @@
 //   sniper  - holds a tower, paints you with a laser, fires one fast shot
 //   duelist - rushes and leaps, blocks frontal gunfire, lunges with a blade
 (() => {
-  const C = TV.C, W = TV.World;
+  const C = TV.C, W = TV.World, K = C.clash;
   let nextId = 1;
 
   class Bot {
@@ -23,28 +23,50 @@
       this.strafe = Math.random() < 0.5 ? -1 : 1; this.strafeT = 1;
       this.sees = false; this.seeT = 0; this.blind = 0;
       this.shots = 0; this.leapCd = 0; this.hurtT = 0; this.struck = false;
+      this.instability = 0; // from clashes and parries, like yours. Full: wide open
       this.aim = { x: 0, y: 0, z: -1 };
     }
 
     eye() { return { x: this.pos.x, y: this.pos.y + 1.55, z: this.pos.z }; }
     get attacking() { return this.state === 'windup' || this.state === 'burst'; }
 
+    // How squarely it faces something that comes along dir: 1 is head on
+    facing(dir) { return dir.x * Math.sin(this.yaw) + dir.z * Math.cos(this.yaw); }
+
     // Duelists stop bullets from the front while their guard is up.
-    blocks(dir) {
-      if (this.type !== 'duelist' || this.state !== 'move') return false;
-      return -(dir.x * -Math.sin(this.yaw) + dir.z * -Math.cos(this.yaw)) > this.k.guard;
-    }
+    blocks(dir) { return this.type === 'duelist' && this.state === 'move' && this.facing(dir) > this.k.guard; }
 
     // Only the rival does this: turns away anything from the front.
     guards() { return false; }
 
+    // Is its own slash in the way of yours?
+    meets(dir) { return this.state === 'lunge' && !this.struck && this.facing(dir) > C.parry.facing; }
+
+    // Blades met: thrown along (x, z), and shaken. edge: how much more force there was behind yours
+    clashed(x, z, edge) {
+      this.struck = true;
+      this.vel = { x: x * K.push, y: K.up, z: z * K.push };
+      if (this.shake(this.k.clash * TV.clamp(edge, 0.6, 1.5))) this.stagger(this.k.stagger); else this.set('recover', 0.6);
+    }
+
+    // True if that was more than it could take
+    shake(by) { this.instability += by; return this.instability >= 1; }
+
+    stagger(t) {
+      this.instability = 0;
+      this.set('stagger', t);
+      TV.emit('staggered', { bot: this });
+    }
+
     // Open to a finisher
     get open() { return this.state === 'stagger' && this.t > 0.05; }
+    get reeling() { return this.state === 'stagger'; }
 
     set(state, t) { this.state = state; this.t = t; }
 
     tick(dt, game) {
       this.prev = { ...this.pos };
+      this.instability = Math.max(0, this.instability - (this.k.steady || C.instability.drain) * dt);
       this.t -= dt; this.cooldown -= dt; this.leapCd -= dt; this.hurtT -= dt; this.strafeT -= dt;
       const p = game.player, to = { x: p.pos.x - this.pos.x, y: p.pos.y - this.pos.y, z: p.pos.z - this.pos.z };
       const flat = Math.hypot(to.x, to.z) || 0.001, dir = { x: to.x / flat, z: to.z / flat };
@@ -184,9 +206,10 @@
             const perfect = p.parried();
             game.onParry(perfect, { x: p.pos.x - dir.x * 0.8, y: p.pos.y + 1.3, z: p.pos.z - dir.z * 0.8 });
             this.vel.x = -dir.x * 9; this.vel.z = -dir.z * 9; this.vel.y = 4;
-            this.set('stagger', k.stagger * (perfect ? 1.5 : 1));
+            this.stagger(k.stagger * (perfect ? 1.5 : 1));
             return;
           }
+          if (p.meets(hit)) { game.clash(this); return; }
           game.hurtPlayer(k.damage, this.pos, { by: this.type, way: 'blade' });
         }
         if (this.t <= 0 || (this.grounded && !this.floorAt(this.pos.x + this.vel.x * 0.06, this.pos.z + this.vel.z * 0.06))) {

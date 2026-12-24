@@ -47,6 +47,7 @@
     }
 
     parry(perfect) { this.add(perfect ? 'perfect' : 'parry', perfect ? 'PERFECT PARRY' : 'PARRY', perfect ? 24 : 10); }
+    clash() { this.add('clash', 'CLASH', 8); }
     hit(points) { this.v = Math.min(FULL, this.v + points); this.settle(); }
     hurt() { this.v = Math.max(0, this.v - S.hurt - this.rank * 8); this.settle(); }
 

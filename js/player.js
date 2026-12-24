@@ -1,7 +1,9 @@
 // Player movement and weapons. Driven only by an input object and a timestep.
 (() => {
-  const C = TV.C, W = TV.World, M = C.move, WR = C.wallRun, S = C.sword, P = C.parry, F = C.finisher;
+  const C = TV.C, W = TV.World, M = C.move, WR = C.wallRun, S = C.sword, P = C.parry, F = C.finisher, K = C.clash, I = C.instability;
   const GUN = 0, BLADE = 1;
+  // What speed is worth: 1 when slow, up to speedDamage.max
+  const force = (speed) => { const s = C.speedDamage; return 1 + TV.clamp((speed - s.from) / (s.to - s.from), 0, 1) * (s.max - 1); };
 
   class Player {
     constructor(loadout = {}, spawn = W.spawns[0]) {
@@ -24,19 +26,21 @@
       this.weapon = GUN; this.switchT = 0;
       this.ammo = this.gun.mag; this.fireCd = 0; this.reloadT = 0;
       this.slash = 0; this.slashStep = 0; this.slashAge = 9; this.slashCd = 0; this.slashBuf = 0; this.comboT = 0; this.struck = true;
+      this.swungAge = 9; // since the last slash began. slashAge forgets when you switch weapons
       this.parryAge = 9; this.parryT = 0; this.parryCd = 0; this.guardEnd = 0;
       this.finish = null; this.safeT = 0; // finisher in progress, and the protection it gives
-      this.stunT = 0;                     // online: your slash was parried
+      this.instability = 0;               // 0 to 1, see config.js
+      this.wasted = 0; this.caught = true; // parries in a row that caught nothing, and whether the latest one did
+      this.fatigueT = 0;                  // can't parry
+      this.stunT = -9;                    // destabilized: can't attack or parry
+      this.clashAge = 9;                  // since something threw your blade back
     }
 
     get gun() { return C.guns[this.gunKind]; }
 
     get speed() { return Math.hypot(this.vel.x, this.vel.y, this.vel.z); }
     get flatSpeed() { return Math.hypot(this.vel.x, this.vel.z); }
-    get mult() {
-      const s = C.speedDamage;
-      return 1 + TV.clamp((this.speed - s.from) / (s.to - s.from), 0, 1) * (s.max - 1);
-    }
+    get mult() { return force(this.speed); }
     // While the parry window is open you can't attack. The pose itself lingers a little longer.
     get guarding() { return this.parryT > 0; }
     look() {
@@ -65,7 +69,8 @@
       const v = this.vel;
 
       this.coyote -= dt; this.jumpBuf -= dt; this.wall.t -= dt; this.slideCd -= dt; this.grappleCd -= dt; this.wallRunCd -= dt;
-      this.swungT += dt; this.safeT -= dt; this.stunT -= dt;
+      this.swungT += dt; this.safeT -= dt;
+      this.updateBalance(input, dt);
       if (this.grounded) this.coyote = M.coyote;
       if (input.jumpP) this.jumpBuf = M.jumpBuffer;
       if (this.dashCharges < C.dash.charges) {
@@ -151,7 +156,7 @@
     }
 
     updateDash(input, wish, wl) {
-      if (!input.dashP || this.dashCharges < 1 || this.dashT > 0 || this.finish || this.stunT > 0) return;
+      if (!input.dashP || this.dashCharges < 1 || this.dashT > 0 || this.finish || this.stunT > I.broken - I.reel) return;
       this.dashDir = wl > 0 ? { ...wish } : { x: -Math.sin(this.yaw), z: -Math.cos(this.yaw) };
       this.dashFrom = this.flatSpeed;
       this.dashT = C.dash.time;
@@ -288,6 +293,73 @@
       if (boost) this.vel.y += C.grapple.releaseUp;
     }
 
+    // ---------- Instability ----------
+
+    updateBalance(input, dt) {
+      const tired = this.fatigueT > 0, stunned = this.stunT > 0;
+      this.fatigueT -= dt; this.stunT -= dt; this.clashAge += dt;
+      this.instability = Math.max(0, this.instability - I.drain * dt);
+      if (!this.instability) this.wasted = 0;
+      if (stunned && this.stunT <= 0) TV.emit('steadied');
+      else if (tired && this.fatigueT <= 0) TV.emit('rested');
+      if (this.stunT > 0 && input.fireP || (this.stunT > 0 || this.fatigueT > 0) && input.parryP) TV.emit('refused');
+    }
+
+    // What the next parry costs if it catches nothing, and whether there is no room for that
+    get missCost() { return I.miss * (1 + I.rise * this.wasted); }
+    get tiring() { return this.instability + this.missCost > 1; }
+
+    // The guard came down without catching anything
+    waste() {
+      const cost = this.missCost;
+      this.wasted++;
+      if (this.instability + cost <= 1) { this.instability += cost; TV.emit('wasted', { v: this.instability }); return; }
+      this.instability = 1; this.fatigueT = I.fatigue;
+      TV.emit('fatigued');
+    }
+
+    // Takes some of it off
+    steady(by) { this.instability = Math.max(0, this.instability - by); }
+
+    // An elimination, or the worst is over: steady again, and free to attack and parry
+    recover() {
+      const had = this.stunT > 0 || this.fatigueT > 0 ? 1 : this.instability;
+      this.calm();
+      if (had > 0.02) TV.emit('recovered', { had });
+    }
+    calm() { this.instability = this.wasted = 0; this.fatigueT = Math.min(this.fatigueT, 0); this.stunT = Math.min(this.stunT, 0); }
+
+    // Blades met. theirs: what their speed is worth, (x, z): the way from them to you. The slower one is shaken more, and with no
+    // room left, or no strength to hold on, you are destabilized
+    clash(theirs, x, z) {
+      const shaken = TV.clamp(I.clash[1] * theirs / this.mult, I.clash[0], I.clash[2]);
+      this.knock(x, z, K.push, K.up);
+      if (this.clashAge < K.same) return; // the same slash met a second blade
+      this.struck = true; this.comboT = 0; this.slashBuf = 0; this.slashCd = Math.max(0, this.slashCd) + K.rest;
+      this.clashAge = 0;
+      if (this.fatigueT > 0 || this.instability >= I.brink) this.destabilize('clash');
+      else this.instability = Math.min(1, this.instability + shaken);
+    }
+
+    // why: 'clash', or 'parried' when somebody turned your slash
+    destabilize(why) {
+      this.calm();
+      this.stunT = I.broken; if (why === 'parried') this.clashAge = 0;
+      this.parryT = 0; this.caught = true; this.guardEnd = Math.min(this.guardEnd, this.parryAge);
+      this.finish = null; this.safeT = 0; this.slashBuf = 0; this.struck = true;
+      TV.emit('destabilized', { why });
+    }
+
+    // Thrown along (x, z), whatever you were doing. Speed across that line stays
+    knock(x, z, by, up) {
+      const v = this.vel, now = v.x * x + v.z * z;
+      if (now < by) { v.x += x * (by - now); v.z += z * (by - now); }
+      v.y = Math.max(v.y, up);
+      this.grounded = false; this.coyote = 0;
+      this.dashT = 0; this.endWallRun();
+      if (this.grapple && this.grapple.bot) this.endGrapple(false);
+    }
+
     // ---------- Weapons ----------
 
     updateLoadout(input, dt) {
@@ -343,7 +415,7 @@
       this.finish = { bot: b, t: 0, vx: dx * go / F.travel, vy: dy / F.travel, vz: dz * go / F.travel };
       this.endGrapple(false); this.endWallRun(); this.dashT = 0;
       this.slash = 2; this.slashStep = 0; this.comboT = 0;
-      this.slashAge = 0; this.struck = false; this.slashBuf = 0;
+      this.slashAge = this.swungAge = 0; this.struck = false; this.slashBuf = 0;
       this.slashCd = F.length;
       this.safeT = F.safe;
       TV.emit('finish', { bot: b });
@@ -363,7 +435,7 @@
     }
 
     updateBlade(input, dt, game) {
-      this.slashAge += dt; this.slashCd -= dt; this.slashBuf -= dt; this.comboT -= dt;
+      this.slashAge += dt; this.swungAge += dt; this.slashCd -= dt; this.slashBuf -= dt; this.comboT -= dt;
       if (this.weapon !== BLADE) return;
       if (input.fireP) this.slashBuf = 0.15;
       if ((this.slashBuf > 0 || input.fire) && this.slashCd <= 0 && this.ready) {
@@ -372,7 +444,7 @@
         if (this.comboT <= 0) this.slashStep = 0; // combo dropped: start again from the first slash
         this.slash = this.slashStep;
         this.slashStep = 1 - this.slashStep;
-        this.slashAge = 0; this.struck = false; this.slashBuf = 0;
+        this.slashAge = this.swungAge = 0; this.struck = false; this.slashBuf = 0;
         this.slashCd = S.slash;
         this.comboT = S.slash + S.comboGap;
         if (this.grounded && this.flatSpeed < M.runSpeed) {
@@ -393,18 +465,22 @@
       for (const b of game.bots) {
         const dx = b.pos.x - e.x, dy = b.pos.y + 1.1 - e.y, dz = b.pos.z - e.z, l = Math.hypot(dx, dy, dz);
         if (l > S.range || (dx * d.x + dy * d.y + dz * d.z) / (l || 1) < S.cone) continue;
-        if (b.guards(d)) { // the rival turned it: you both spring apart
-          this.vel.x -= d.x * 11; this.vel.z -= d.z * 11; this.slashCd += 0.18; this.comboT = 0;
-          TV.emit('clash', { x: b.pos.x - d.x * 0.7, y: b.pos.y + 1.3, z: b.pos.z - d.z * 0.7, bot: b });
-          continue;
-        }
+        if (b.guards(d) || b.meets(d)) { game.clash(b); if (this.stunT > 0) return; continue; }
         game.hurtBot(b, S.damage[this.slash] * this.mult, { melee: true, dir: d, step: this.slash, x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z });
       }
     }
 
+    // Is your own slash in the way of a blade that comes along dir? late: how long ago that was
+    meets(dir, late = 0) {
+      return this.weapon === BLADE && this.slash < 2 && this.slashAge < K.live + late && !this.guarding && this.stunT <= 0 && this.faces(dir);
+    }
+
     updateParry(input, dt) {
+      const open = this.guarding;
       this.parryAge += dt; this.parryT -= dt; this.parryCd -= dt;
-      if (!input.parryP || this.parryCd > 0 || this.finish || this.stunT > 0) return;
+      if (open && !this.guarding && !this.caught) this.waste();
+      if (!input.parryP || this.parryCd > 0 || this.finish || this.stunT > 0 || this.fatigueT > 0) return;
+      this.caught = false;
       this.parryAge = 0;
       this.parryT = P.window;
       this.parryCd = P.cooldown;
@@ -412,15 +488,14 @@
       TV.emit('guard');
     }
 
-    // True if the guard is up and facing something travelling along dir.
-    canParry(dir) {
-      if (this.parryT <= 0) return false;
-      const l = this.look();
-      return -(l.x * dir.x + l.y * dir.y + l.z * dir.z) > P.facing;
-    }
+    // True if you look towards something travelling along dir
+    faces(dir) { const l = this.look(); return -(l.x * dir.x + l.y * dir.y + l.z * dir.z) > P.facing; }
+    // And if the guard is up as well
+    canParry(dir) { return this.guarding && this.faces(dir); }
 
     parried() {
       const perfect = this.parryAge <= P.perfect;
+      if (!this.caught) { this.caught = true; this.wasted = 0; this.steady(I.parry); } // once for each press, however many bullets it turns
       this.parryT = Math.max(this.parryT, P.window); // one good parry carries through a burst
       this.parryCd = Math.min(this.parryCd, 0.08);
       this.guardEnd = Math.max(this.guardEnd, this.parryAge + P.window + P.hold);
@@ -431,4 +506,5 @@
   }
 
   TV.Player = Player;
+  Player.force = force;
 })();

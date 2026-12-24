@@ -35,6 +35,20 @@ TV.C = {
     speedMult: 1.7, minSpeed: 75, damageMult: 2, perfectMult: 3.5,
     ammo: 0.3, aimAssist: 0.9, // cosine of the cone that snaps a reflected bullet to its shooter
   },
+  // Two slashes that meet cut nobody. live: how far into your slash the blade can still meet theirs. push, up: how hard both are
+  // thrown apart. rest: added to the wait before the next slash. same: online, reports this close together are about one clash
+  clash: { live: 0.24, push: 9, up: 3, rest: 0.15, same: 0.3 },
+  // Instability, from 0 to 1. Clashes fill it, and so does a parry that catches nothing. It drains by itself, faster if you land
+  // hits and parries, and an elimination clears it.
+  instability: {
+    drain: 0.024,             // a second, always
+    miss: 0.2, rise: 0.4,     // a wasted parry, and how much dearer each one after it gets, until the bar has been empty
+    clash: [0.1, 0.18, 0.27], // the least, what both take when they are equally fast, and the most. The slower one takes more
+    hit: 0.15, parry: 0.25,   // what cutting someone and a good parry take off
+    fatigue: 3,               // a wasted parry there is no room for: this long before you can parry again
+    brink: 0.95,              // a clash with the bar this full, or while fatigued, destabilizes you. So does having your slash parried
+    broken: 5, reel: 0.4,     // destabilized: this long without attacking or parrying. You can still move, but not dash in the first moment
+  },
   player: { hp: 100, killHeal: 15, waveHeal: 30, fallDamage: 25, killY: -28 },
   // The Vigil, who shoot anyone outside a map's edge. warn: how long before one of them aims. aim: from then until the shot lands.
   // flight: how long before that it is fired. Parry it, and the next one lands `again` later, times `haste` for each one parried,
@@ -45,7 +59,7 @@ TV.C = {
   bots: {
     gunner:  { hp: 60, speed: 4.5, near: 11, far: 22, windup: 0.5, shots: 3, gap: 0.16, cooldown: [1.5, 2.6], bullet: 34, damage: 11, lead: 0.7 },
     sniper:  { hp: 45, speed: 0, windup: 1.25, lock: 0.25, cooldown: [2.6, 3.8], bullet: 95, damage: 38, lead: 0.5 },
-    duelist: { hp: 90, speed: 8.2, reach: 3.4, windup: 0.4, lunge: 0.2, lungeSpeed: 19, recover: 0.8, damage: 28, stagger: 1.7, guard: 0.35 },
+    duelist: { hp: 90, speed: 8.2, reach: 3.4, windup: 0.4, lunge: 0.2, lungeSpeed: 19, recover: 0.8, damage: 28, stagger: 1.7, guard: 0.35, clash: 0.7 },
     // The boss. Turns up every fifth wave with more health each time.
     rival: {
       hp: 420, hpPer: 140, speed: 8.6, near: 7, far: 12, reach: 4.6, cooldown: [0.7, 1.3],
@@ -53,6 +67,7 @@ TV.C = {
       shotWind: 0.42, shots: 4, gap: 0.13, bullet: 58, shotDamage: 9, lead: 0.7,
       zipSpeed: 30, zipWind: 0.32, dash: 26, guardTime: 0.65, guardCd: 2.8, dodgeCd: 1.7, guard: 0.2,
       finisher: 140, fallDamage: 40,
+      parried: 0.55, clash: 0.3, steady: 0.05, // instability: from a parry (a perfect one fills it) and a clash, and how fast it drains
     },
   },
   bossEvery: 5,
@@ -75,7 +90,7 @@ TV.C = {
   ],
 
   // Freeze frames, in seconds
-  stop: { parry: 0.04, perfect: 0.11, cut: 0.1, finisher: 0.18, slow: 0.45 },
+  stop: { parry: 0.04, perfect: 0.11, clash: 0.07, broken: 0.14, cut: 0.1, finisher: 0.18, slow: 0.45 },
 
   // Style: one rank per 100 points. Drains over time, faster at high ranks and when you stand around.
   style: {
@@ -89,7 +104,7 @@ TV.C = {
   // Everyone in a match needs the same value.
   online: {
     mapScale: 1.75,
-    hp: 100, bullet: 95, countdown: 2.5, endTime: 2.4, overTime: 12, soon: 5, tradeTime: 0.5, stagger: 0.9, finisher: 70, safe: 1.5, killHeal: 35,
+    hp: 100, bullet: 95, countdown: 2.5, endTime: 2.4, overTime: 12, soon: 5, tradeTime: 0.5, finisher: 70, safe: 1.5, killHeal: 35,
     sendRate: 1 / 40, delay: 0.06, relayDelay: 0.03, timeout: 9,
     // size: players on each side, 0 for free-for-all. time: longest round (or whole free-for-all), in seconds.
     modes: {

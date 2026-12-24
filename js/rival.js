@@ -1,30 +1,34 @@
 // KESTREL, the boss. Has the player's own tools: dash, grapple, pistol, two-hit combo and parry.
 //   - Blade raised with a white flash: guarding. Shots come back at you and slashes bounce off.
-//   - Parry both halves of the combo, or either one perfectly, to stagger them. Then finish.
+//   - Its own instability is the bar under its health. Parries fill about half of it, a perfect one all of it, and
+//     clashes some. Full: staggered. Then finish.
 (() => {
-  const C = TV.C, W = TV.World;
+  const C = TV.C, W = TV.World, K = C.clash;
 
   class Rival extends TV.Bot {
     constructor(at, level = 1) {
       super('rival', at);
       this.maxHp = this.hp = this.k.hp + (level - 1) * this.k.hpPer;
-      this.phase = 1; this.posture = 0; this.step = 0; this.next = 'slash'; this.windFor = this.k.windup;
+      this.phase = 1; this.step = 0; this.next = 'slash'; this.windFor = this.k.windup;
       this.guardCd = 1.5; this.dodgeCd = 1; this.rope = null; this.zip = null; this.slashAge = 9;
       this.dodge = { x: 0, z: 0 };
       this.seen = new WeakSet();
     }
 
-    guards(dir) {
-      if (this.state !== 'guard') return false;
-      return -(dir.x * -Math.sin(this.yaw) + dir.z * -Math.cos(this.yaw)) > this.k.guard;
+    guards(dir) { return this.state === 'guard' && this.facing(dir) > this.k.guard; }
+
+    // Behind its guard it holds its ground. Otherwise it is thrown back, and carries on with the combo
+    clashed(x, z, edge) {
+      this.struck = true;
+      if (this.state !== 'guard') { this.vel.x = x * K.push; this.vel.z = z * K.push; }
+      if (this.shake(this.k.clash * TV.clamp(edge, 0.6, 1.5))) { this.vel.y = 4; this.stagger(this.k.stagger); }
     }
 
     prepare(next, t) { this.next = next; this.windFor = t; this.wind(t); }
 
     stagger(t) {
-      this.rope = null; this.zip = null; this.posture = 0;
-      this.set('stagger', t);
-      TV.emit('staggered', { bot: this });
+      this.rope = null; this.zip = null;
+      super.stagger(t);
     }
 
     // Survived a finisher: thrown clear, back on their feet shortly
@@ -59,7 +63,7 @@
     rival(dt, game, dir, flat, to) {
       const k = this.k, p = game.player, quick = this.phase === 2 ? 0.8 : 1;
       if (this.phase === 1 && this.hp < this.maxHp / 2 && this.state !== 'stagger') {
-        this.phase = 2; this.rope = null; this.zip = null; this.posture = 0;
+        this.phase = 2; this.rope = null; this.zip = null; this.instability = 0;
         this.set('roar', 0.9);
         TV.emit('rage', { ...this.pos });
       }
@@ -212,20 +216,22 @@
     lungeTick(game, p, dir, flat, to) {
       const k = this.k;
       if (!this.struck && this.sees && flat < 2.5 && Math.abs(to.y) < 2.3) {
+        const hit = { x: dir.x, y: 0, z: dir.z };
         this.struck = true;
-        if (p.canParry({ x: dir.x, y: 0, z: dir.z })) {
+        if (p.canParry(hit)) {
           const perfect = p.parried();
           game.onParry(perfect, { x: p.pos.x - dir.x * 0.8, y: p.pos.y + 1.3, z: p.pos.z - dir.z * 0.8 });
-          this.posture += perfect ? 2 : 1;
           this.vel.x = -dir.x * 8; this.vel.z = -dir.z * 8;
-          if (this.posture >= 2) { this.vel.y = 4; this.stagger(k.stagger * (perfect ? 1.25 : 1)); return; }
-        } else game.hurtPlayer(k.damage, this.pos, { by: this.type, way: 'blade' });
+          if (this.shake(perfect ? 1 : k.parried)) { this.vel.y = 4; this.stagger(k.stagger * (perfect ? 1.25 : 1)); }
+        } else if (p.meets(hit)) game.clash(this);
+        else game.hurtPlayer(k.damage, this.pos, { by: this.type, way: 'blade' });
+        if (this.state !== 'lunge') return;
       }
       const edge = this.grounded && !this.floorAt(this.pos.x + this.vel.x * 0.06, this.pos.z + this.vel.z * 0.06);
       if (this.t > 0 && !edge) return;
       this.vel.x *= 0.2; this.vel.z *= 0.2;
       if (this.step === 0) { this.step = 1; this.prepare('slash', k.second); }
-      else { this.posture = 0; this.set('recover', k.recover); }
+      else this.set('recover', k.recover);
     }
   }
 

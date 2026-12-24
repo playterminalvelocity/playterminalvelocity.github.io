@@ -140,6 +140,7 @@
       TV.emit('hit', { ...info, damage, kill, bot: b });
       if (!kill) {
         this.style.hit(info.finisher ? 40 : 2);
+        if (info.melee) this.player.steady(C.instability.hit);
         if (info.finisher && b.finished) b.finished(info.dir);
         return;
       }
@@ -150,7 +151,20 @@
       const boss = b.type === 'rival';
       this.score += Math.round((boss ? 1500 : 100) * this.player.mult * this.style.mult);
       this.player.hp = Math.min(C.player.hp, this.player.hp + (boss ? C.player.hp : C.player.killHeal));
+      this.player.recover();
       if (boss) TV.emit('bossDown', { practice: this.mode === 'practice' });
+    }
+
+    // Your slash and theirs met: nobody is cut, and you are thrown apart
+    clash(b) {
+      const p = this.player, dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z, l = Math.hypot(dx, dz), v = b.vel;
+      const x = l > 0.3 ? dx / l : -Math.sin(p.yaw), z = l > 0.3 ? dz / l : -Math.cos(p.yaw); // towards them
+      const ours = p.mult, theirs = TV.Player.force(Math.hypot(v.x, v.y, v.z)), far = TV.clamp(l / 2, 1.1, 1.8);
+      const guarded = b.state === 'guard';
+      if (!guarded) this.style.clash();
+      TV.emit('clash', { x: p.pos.x + x * far, y: (p.pos.y + p.eye + b.eye().y) / 2 - 0.2, z: p.pos.z + z * far, bot: b, guarded });
+      b.clashed(x, z, ours / theirs);
+      p.clash(theirs, -x, -z);
     }
 
     // source: who did it and with what, for the kill feed

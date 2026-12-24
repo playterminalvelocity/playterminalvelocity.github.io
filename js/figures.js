@@ -314,7 +314,7 @@
     else if (b.state === 'guard') { r = 0.55; l = 0.6; }
     if (b.rope || b.state === 'zip') l = 0.45;
     else if (b.state === 'burst') l = 0.05;
-    const free = !aim && !b.rope && !['windup', 'burst', 'zip', 'guard', 'lunge', 'stagger'].includes(b.state), loose = free || aim && b.type === 'remote' && !b.rope; // pump both arms when running, or the one without a gun
+    const free = !aim && !b.rope && !b.reeling && !['windup', 'burst', 'zip', 'guard', 'lunge'].includes(b.state), loose = free || aim && b.type === 'remote' && !b.rope; // pump both arms when running, or the one without a gun
     arm(j, 'R', p.rx - (free && !cut ? ahead * 0.3 : 0), -p.rz, r, ease, p.wx, p.wz);
     if (loose) arm(j, 'L', mix(p.lx, 0.3, pump) - ahead * 0.8, p.lz * 0.8 + across * 0.4, mix(l, 0.62, pump), ease);
     else arm(j, 'L', p.lx, p.lz * 0.8, l, ease);
@@ -322,7 +322,7 @@
     let hl = 0.05, hr = 0.05, kl = -0.1, kr = -0.1; // standing. Everything else on foot comes from stance.js
     if (b.state === 'windup' || b.state === 'guard') { hl = 0.4; kl = -0.65; hr = -0.25; kr = -0.45; } // braced
     else if (b.state === 'lunge') { hl = 1.05; kl = -0.7; hr = -0.75; kr = -0.2; }
-    else if (b.state === 'stagger') { hl = 0.15; kl = -0.5; hr = 0.4; kr = -0.6; }
+    else if (b.reeling) { hl = 0.15; kl = -0.5; hr = 0.4; kr = -0.6; }
     j.legL.rotation.x = mix(j.legL.rotation.x, hl, soft); j.legR.rotation.x = mix(j.legR.rotation.x, hr, soft);
     j.kneeL.rotation.x = mix(j.kneeL.rotation.x, kl, soft); j.kneeR.rotation.x = mix(j.kneeR.rotation.x, kr, soft);
     // The hips come down until one foot is flat on the floor, and the other goes up on its toes. A lunge leaves the ground.

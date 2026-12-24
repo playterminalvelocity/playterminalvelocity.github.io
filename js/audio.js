@@ -1,7 +1,8 @@
 // All sound is synthesised, so there are no audio files to load.
 (() => {
-  let ctx, out, master, noiseBuf, windGain, windFilter;
+  let ctx, out, master, noiseBuf, windGain, windFilter, veil; // veil: dulls everything while you are destabilized
 
+  const CLEAR = 20000, DULL = 620;
   function start() {
     if (ctx) { ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -10,7 +11,8 @@
     const comp = ctx.createDynamicsCompressor();
     out = ctx.createGain();
     master = comp;
-    out.connect(comp).connect(ctx.destination);
+    veil = ctx.createBiquadFilter(); veil.type = 'lowpass'; veil.Q.value = 0.3; veil.frequency.value = CLEAR;
+    out.connect(comp).connect(veil).connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -50,8 +52,14 @@
     s.start(t, Math.random()); s.stop(t + dur);
   }
 
-  function wind(speed) {
+  // Struck metal: partials that are not in tune with each other. The higher they are, the sooner they die away
+  function ring(base, gain, long, bend = 0.985) {
+    for (const [k, loud, last] of [[1, 1, 1], [2.76, 0.7, 0.62], [5.4, 0.42, 0.36], [8.93, 0.24, 0.2]]) for (const off of [1, 1.007]) tone('sine', base * k * off, base * k * off * bend, long * last, gain * loud * 0.5);
+  }
+
+  function air(speed, dazed) {
     if (!ctx) return;
+    veil.frequency.setTargetAtTime(dazed ? DULL : Math.min(CLEAR, ctx.sampleRate * 0.45), ctx.currentTime, dazed ? 0.14 : 0.3); // not before the blow itself is heard
     out.gain.value = TV.settings.vol;
     const k = TV.clamp((speed - 8) / 28, 0, 1), t = ctx.currentTime;
     windGain.gain.setTargetAtTime(k * 0.35, t, 0.08);
@@ -122,7 +130,23 @@
   TV.on('finish', () => { noise('bandpass', 300, 3600, 0.16, 0.6, 1.2); tone('sawtooth', 110, 440, 0.14, 0.12); });
   TV.on('staggered', () => { tone('triangle', 1400, 320, 0.4, 0.35); noise('highpass', 3500, 7000, 0.15, 0.4); });
   TV.on('deflect', () => { tone('triangle', 1700, 1500, 0.22, 0.25); noise('highpass', 4000, 6500, 0.06, 0.3); });
-  TV.on('clash', () => { tone('triangle', 1250, 900, 0.3, 0.35); tone('square', 620, 580, 0.12, 0.1); noise('highpass', 3000, 6000, 0.1, 0.45); });
+  // near: 1 when it is yours, less the further away it is
+  TV.on('clash', (e) => {
+    const k = e.near === undefined ? 1 : e.near, f = TV.rand(560, 740);
+    ring(f, 0.5 * k, 0.9); noise('highpass', 2400, 9000, 0.07, 0.75 * k); noise('bandpass', 5200, 2600, 0.28, 0.22 * k, 3);
+    if (k === 1) { tone('sine', 170, 42, 0.2, 0.7); noise('lowpass', 1500, 120, 0.12, 0.5); }
+  });
+  TV.on('wasted', (e) => { tone('triangle', 170 + e.v * 190, 120 + e.v * 130, 0.16, 0.22); noise('bandpass', 700 + e.v * 900, 420, 0.1, 0.22, 2); });
+  TV.on('fatigued', () => { noise('highpass', 5200, 1100, 0.24, 0.5); ring(410, 0.3, 0.5, 0.8); tone('sawtooth', 300, 62, 0.42, 0.22); });
+  TV.on('refused', () => { tone('square', 128, 96, 0.08, 0.24); noise('bandpass', 800, 500, 0.06, 0.55, 2); });
+  TV.on('rested', () => { tone('sine', 520, 780, 0.1, 0.16); later(80, () => tone('sine', 780, 790, 0.18, 0.14)); });
+  TV.on('destabilized', () => {
+    tone('sine', 120, 24, 1.1, 0.9); noise('lowpass', 2200, 50, 0.8, 0.7); noise('highpass', 6500, 2200, 0.35, 0.5); ring(330, 0.34, 1.5, 0.86);
+    for (const ms of [30, 95, 180, 240]) later(ms, () => tone('sine', TV.rand(2600, 5200), 2200, 0.09, 0.1)); // glass
+  });
+  TV.on('broken', (e) => { const k = e.near === undefined ? 1 : e.near; tone('sine', 150, 34, 0.5, 0.5 * k); noise('highpass', 5200, 2400, 0.25, 0.4 * k); ring(420, 0.22 * k, 0.8, 0.88); });
+  TV.on('steadied', () => { noise('bandpass', 380, 5200, 0.4, 0.3, 1); tone('sine', 300, 620, 0.34, 0.22); later(180, () => tone('triangle', 930, 940, 0.3, 0.12)); });
+  TV.on('recovered', (e) => { const k = 0.35 + e.had * 0.65; noise('bandpass', 900, 6200, 0.22, 0.22 * k, 1); [0, 70, 150].forEach((ms, i) => later(ms, () => tone('triangle', 440 * [1, 1.5, 2][i], 441 * [1, 1.5, 2][i], 0.22, 0.16 * k))); });
   TV.on('rivalGuard', () => tone('sine', 1900, 2300, 0.16, 0.16));
   TV.on('rivalDash', () => noise('bandpass', 2200, 600, 0.2, 0.3));
   TV.on('rage', () => { tone('sawtooth', 70, 210, 0.8, 0.4); noise('bandpass', 300, 2400, 0.8, 0.4); });
@@ -133,5 +157,5 @@
   TV.on('fight', () => { tone('square', 587, 587, 0.3, 0.14); noise('highpass', 3000, 6000, 0.1, 0.2); });
   TV.on('wave', () => { tone('triangle', 330, 330, 0.25, 0.25); setTimeout(() => tone('triangle', 495, 495, 0.4, 0.25), 160); });
 
-  TV.Audio = { start, wind, graph: () => (ctx ? { ctx, out: master, noise: noiseBuf } : null) };
+  TV.Audio = { start, air, graph: () => (ctx ? { ctx, out: master, noise: noiseBuf } : null) };
 })();

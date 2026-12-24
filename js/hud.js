@@ -8,10 +8,14 @@
   let canvas, g, w, h;
   let hit, hurts, callout, title, parryT, missT, feed, rankT, bossFill, clock = 0, song = { t: 0 }, kills = [];
   let sides, beat, burn; // for the Vigil: the red at both sides, the pulse of the ring, and the white when a shot gets you
+  let turnY = 0; // where TURN BACK is
+  let bal; // the instability bar. v: what it shows, tail: what was just taken off, glow, kick and nudge: how it reacts, free: just cleared
+  const STILL = { v: 0, tail: 0, seen: 0, glow: 0, kick: 0, nudge: 0, free: 0, why: '' };
 
   function reset() {
     hit = { t: 0 }; hurts = []; callout = { t: 0 }; title = { t: 0 }; parryT = 0; missT = 0; feed = []; rankT = 0; bossFill = 0; kills = [];
     sides = beat = burn = 0;
+    bal = { ...STILL };
   }
   reset();
 
@@ -99,8 +103,9 @@
   }
 
   function crosshair(p, match) {
-    const x = w / 2, y = h / 2;
-    if (p.weapon === 0) {
+    const x = w / 2, y = h / 2, stunned = p.stunT > 0, tired = p.fatigueT > 0;
+    if (stunned) shattered(p, x, y);
+    else if (p.weapon === 0) {
       const gap = 6 + Math.max(0, p.fireCd) * 40;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) line(x + dx * gap, y + dy * gap, x + dx * (gap + 7), y + dy * (gap + 7));
     } else { // blade: a short arc showing reach
@@ -116,7 +121,7 @@
         line(x + s * r, y - 7, x + s * (r - 5), y - 7, c);
         line(x + s * r, y + 7, x + s * (r - 5), y + 7, c);
       }
-    } else if (missT > 0) text('OUT OF RANGE', x, y + 78, 12, DIM, 'center');
+    } else if (missT > 0) text('OUT OF RANGE', x, y + 78 + under(p), 12, DIM, 'center');
 
     // Parry window ring. Thick while the timing would still be perfect.
     if (p.parryT > 0) {
@@ -125,13 +130,20 @@
     }
     if (parryT > 0) arc(x, y, 34 + (0.3 - parryT) * 160, 0, 6.283, `rgba(255,255,255,${parryT / 0.3})`, 2);
 
-    // Under the crosshair: parry ready, then dash charges
-    const ready = p.parryCd <= 0, by = y + 50;
+    // Under the crosshair: parry ready, then dash charges. Red: one more that catches nothing would tire you out. Hollow: you can't
+    const ready = p.parryCd <= 0, by = y + 50, able = !stunned && !tired;
     g.save();
     g.translate(x - 42, by + 2); g.rotate(Math.PI / 4);
     g.fillStyle = EDGE; g.fillRect(-5, -5, 10, 10);
-    g.fillStyle = ready ? INK : 'rgba(236,236,240,.25)'; g.fillRect(-4, -4, 8, 8);
+    g.fillStyle = !able || p.tiring ? RED : INK; g.globalAlpha = ready || !able ? 1 : 0.3; g.fillRect(-4, -4, 8, 8);
+    g.globalAlpha = 1;
+    if (!able) { g.fillStyle = '#0a0a0d'; g.fillRect(-2.5, -2.5, 5, 5); }
     g.restore();
+    if (tired) {
+      const n = calm.matches ? 0 : Math.sin(clock * 90) * bal.nudge * 4;
+      bar(x - 60 + n, by + 16, 120, 6, 1 - p.fatigueT / C.instability.fatigue, bal.nudge > 0.3 ? INK : RED);
+      text('PARRY FATIGUE', x + n, by + 35, 14, bal.nudge > 0.3 ? RED : INK, 'center', 700);
+    }
     for (let i = 0; i < C.dash.charges; i++) {
       const fill = i < p.dashCharges ? 1 : i === p.dashCharges ? p.dashRe / C.dash.recharge : 0;
       bar(x - 28 + i * 30, by, 26, 4, fill, fill === 1 ? INK : DIM);
@@ -140,6 +152,105 @@
     if (hit.t > 0) {
       const r = 9 + (hit.kill ? 5 : 0), c = hit.kill ? RED : INK;
       for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) line(x + sx * r, y + sy * r, x + sx * (r + 9), y + sy * (r + 9), c, hit.kill ? 3 : 2);
+    }
+  }
+
+  // ---------- Instability ----------
+  const under = (p) => (p.stunT > 0 || p.fatigueT > 0 ? 34 : 0); // how much lower other words go, to make room for what this adds under the crosshair
+  const hue3 = (k) => `rgb(${[[236, 255], [236, 51], [240, 71]].map(([a, b]) => Math.round(a + (b - a) * k)).join()})`; // from white to red
+  const soft = (v, a, b) => { const k = TV.clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  // A bar that grows from its middle, both ways
+  function middleBar(cx, y, half, ht, v, color, back = true) {
+    if (back) { g.fillStyle = EDGE; g.fillRect(cx - half - 1, y - 1, half * 2 + 2, ht + 2); g.fillStyle = 'rgba(236,236,240,.14)'; g.fillRect(cx - half, y, half * 2, ht); }
+    g.fillStyle = color; g.fillRect(cx - half * v, y, half * 2 * v, ht);
+  }
+
+  // Yours, along the top. Once you are destabilized it is the time left instead
+  function balance(p, match, m, dt) {
+    if (bal.who !== p) bal = { ...STILL, who: p }; // back in the fight
+    const I = C.instability, stunned = p.stunT > 0, v = stunned ? p.stunT / I.broken : p.instability, hot = stunned || p.fatigueT > 0 || v >= I.brink;
+    bal.v += (v - bal.v) * (1 - Math.exp(-dt * 13));
+    bal.tail = Math.max(bal.v, bal.tail - dt * 0.5);
+    bal.glow = Math.max(0, bal.glow - dt * 3.5); bal.kick = Math.max(0, bal.kick - dt * 4); bal.nudge = Math.max(0, bal.nudge - dt * 4); bal.free = Math.max(0, bal.free - dt * 1.5);
+    bal.seen = TV.clamp(bal.seen + (v > 0.004 || hot || bal.free > 0 ? dt * 9 : -dt * 3), 0, 1);
+    const y = m + (match.boss ? 132 : 78);
+    if (!bal.seen || (match.vigil.warned && y + 46 > turnY)) return; // out there, the shot matters more
+    const half = Math.min(260, w * 0.21), quiet = calm.matches, cx = w / 2 + (quiet ? 0 : Math.sin(clock * 83) * (bal.kick * 6 + bal.nudge * 4 + (hot && !stunned ? 0.8 : 0)));
+    const red = stunned ? 1 : soft(bal.v, 0.35, 0.95), tone = hue3(Math.max(0, red - bal.glow * 0.9)), fat = bal.glow * 3, ht = 7 + fat, top = y - fat / 2;
+    g.globalAlpha = bal.seen;
+    middleBar(cx, top, half, ht, 0, INK);
+    if (bal.tail > bal.v + 0.004) middleBar(cx, top, half, ht, bal.tail, 'rgba(255,255,255,.5)', false);
+    middleBar(cx, top, half, ht, bal.v, tone, false);
+    for (const s of [-1, 1]) {
+      line(cx + s * half, y - 5, cx + s * half, y + 12, hot ? RED : DIM, 2);
+      if (bal.v > 0.01) line(cx + s * half * bal.v, y - 4, cx + s * half * bal.v, y + 11, bal.glow > 0.05 ? '#fff' : tone, 2);
+    }
+    if (bal.free > 0) { // an elimination: it flies apart
+      const k = 1 - bal.free, a = bal.free * bal.seen;
+      g.globalAlpha = a; g.fillStyle = '#fff';
+      for (const s of [-1, 1]) g.fillRect(cx + s * half * k - 20 * bal.free, y - 1, 40 * bal.free, 9);
+      text('STEADY', cx, y + 23, 16, INK, 'center', 700);
+    } else {
+      const pulse = hot && !quiet ? 0.8 + 0.2 * Math.sin(clock * 11) : 1;
+      g.globalAlpha = bal.seen * pulse;
+      if (!stunned || y + 40 < h / 2 - 170 || p.stunT < I.broken - 1.9) text(stunned ? 'DESTABILIZED' : 'INSTABILITY', cx, y + 23, 14, hot ? RED : INK, 'center', hot ? 700 : 600); // in a small window the big one is in its place
+    }
+    g.globalAlpha = 1;
+  }
+
+  // Destabilized: the crosshair is in pieces, which drift back together as the time runs out
+  function shattered(p, x, y) {
+    const left = p.stunT / C.instability.broken, k = left ** 1.4, n = 7, r = 44, first = TV.clamp((left - 0.93) / 0.07, 0, 1), still = calm.matches;
+    const tone = hue3(soft(left, 0, 0.25));
+    for (let i = 0; i < n; i++) {
+      const seed = Math.sin(i * 41.3 + 2) * 0.5 + 0.5, a = (i + 0.5) / n * 6.283 + (still ? 0 : (seed - 0.5) * k * 0.7 + Math.sin(clock * 0.9 + i) * 0.05 * k), out = k * (10 + seed * 34), half = Math.PI / n;
+      g.save();
+      g.translate(x + Math.cos(a) * (r + out), y + Math.sin(a) * (r + out)); g.rotate(a + (seed - 0.5) * 2.6 * k);
+      arc(-r, 0, r, -half, half, tone, 3);
+      g.restore();
+    }
+    text(p.stunT.toFixed(1), x, y + 80, 22, tone, 'center', 700);
+    // What happened, for long enough to read it. After that the view is yours: you have to get away
+    const s = still ? 0 : first * 9, up = y - 132, say = soft(p.stunT, C.instability.broken - 1.9, C.instability.broken - 1.5);
+    if (!say) return;
+    if (s) { g.globalAlpha = 0.7; text('DESTABILIZED', x - s, up + s * 0.3, 34, '#fff', 'center', 700); }
+    g.globalAlpha = say;
+    text('DESTABILIZED', x + s, up, 34, RED, 'center', 700);
+    text(bal.why === 'parried' ? 'They parried your slash' : 'No room left for that clash', x, up + 31, 16, INK, 'center', 600);
+    text('Can\'t attack or parry', x, up + 52, 16, INK, 'center', 600);
+    g.globalAlpha = 1;
+  }
+
+  // And the edges of the view crack. Each crack is a path from a point on the edge towards the middle, in shares of the smaller side
+  const CRACKS = (() => {
+    let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647, wander = (d, side, n, step, turn) => { const l = [[d, side]]; for (let i = 0; i < n; i++) { d += step * (0.4 + r()); side += (r() - 0.5 + turn) * step * 1.1; l.push([d, side]); } return l; };
+    return Array.from({ length: 13 }, (_, i) => {
+      const main = wander(0, 0, 6, 0.045, (r() - 0.5) * 0.7), at = main[2 + Math.floor(r() * 2)];
+      return { at: (i + r() * 0.7) / 13, lines: [main, wander(at[0], at[1], 3, 0.035, r() < 0.5 ? 1.1 : -1.1)] };
+    });
+  })();
+  function cracks(p) {
+    if (p.stunT <= 0) return;
+    const left = p.stunT / C.instability.broken, small = Math.min(w, h), reach = Math.min(1, (1 - left) * 40) * (0.25 + 0.75 * left ** 0.7);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const c of CRACKS) {
+      let q = c.at * 2 * (w + h), x, y; // once round the edge
+      if (q < w) { x = q; y = 0; } else if ((q -= w) < h) { x = w; y = q; } else if ((q -= h) < w) { x = w - q; y = h; } else { x = 0; y = h - (q - w); }
+      const l = Math.hypot(w / 2 - x, h / 2 - y), ux = (w / 2 - x) / l, uy = (h / 2 - y) / l;
+      for (const path of c.lines) for (const [tone, off, wide] of [['rgba(0,0,0,.55)', 1.5, 2], [`rgba(232,238,248,${0.3 + 0.45 * left})`, 0, 1.2]]) {
+        g.strokeStyle = tone; g.lineWidth = wide; g.beginPath();
+        path.forEach(([d, side], i) => { const e = Math.min(d, reach * 0.34), px = x + (ux * e - uy * side) * small + off, py = y + (uy * e + ux * side) * small + off; if (i) g.lineTo(px, py); else g.moveTo(px, py); });
+        g.stroke();
+      }
+    }
+  }
+
+  // Duelists you have shaken: once this is full they are wide open
+  function shaken(match) {
+    for (const b of match.bots) {
+      if (!(b.instability > 0.02) || b.type === 'rival') continue;
+      const s = TV.Render.project(b.pos.x, b.pos.y + b.h + 0.35, b.pos.z);
+      if (s.on) middleBar(s.x * w, s.y * h, 24, 4, Math.min(1, b.instability), hue3(soft(b.instability, 0.2, 0.9)));
     }
   }
 
@@ -200,7 +311,7 @@
       g.fillStyle = mark; shape([[0, -9], [13, 0], [0, 9]]);
       g.restore();
     }
-    const y = Math.min(Math.max(h * 0.17, 168), cy - out - 78);
+    const y = turnY = Math.min(Math.max(h * 0.17, 168), cy - out - 78);
     text('TURN BACK', cx, y, 34, RED, 'center', 700);
     text(say, cx, y + 30, 16, INK, 'center', 600);
   }
@@ -302,7 +413,9 @@
     bar(x, y, wd, 8, bossFill, '#7a3a42');
     g.fillStyle = RED; g.fillRect(x, y, wd * TV.clamp(b.hp / b.maxHp, 0, 1), 8);
     g.fillStyle = EDGE; g.fillRect(x + wd / 2 - 1, y - 2, 2, 12);
-    if (b.posture > 0 && b.state !== 'stagger') text('ONE MORE PARRY', w / 2, y + 24, 12, INK, 'center', 600);
+    if (b.state === 'stagger') return;
+    if (b.instability > 0.02) middleBar(w / 2, y + 13, wd / 2, 4, Math.min(1, b.instability), hue3(soft(b.instability, 0.2, 0.9)));
+    if (b.instability + b.k.parried >= 1) text('ONE MORE PARRY', w / 2, y + 29, 12, INK, 'center', 600);
   }
 
   const clockText = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -531,7 +644,7 @@
     for (const k of kills) k.age += dt;
     kills = kills.filter((k) => k.age < C.killFeed);
 
-    speedLines(p);
+    speedLines(p); if (!p.dead && match.phase !== 'over') cracks(p);
     if (match.mode !== 'practice' && p.hp <= 30 && !p.dead) {
       const v = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.38, w / 2, h / 2, Math.hypot(w, h) / 2);
       v.addColorStop(0, 'rgba(160,10,25,0)'); v.addColorStop(1, `rgba(160,10,25,${0.22 + Math.sin(clock * 5) * 0.06})`);
@@ -555,10 +668,12 @@
     if (match.online && match.phase === 'over') { onlineHead(match, Math.max(20, Math.min(44, w * 0.03))); scoreboard(match, runs); return; }
     if (match.online) tags(match);
     vigil(match, dt);
+    shaken(match);
     threats(match);
     openings(p, match);
     if (!runs) { crosshair(p, match); speedTape(p); }
     gauges(p, match);
+    balance(p, match, Math.max(20, Math.min(44, w * 0.03)), dt);
     if (song.t > 0) {
       song.t -= dt;
       const m = Math.max(20, Math.min(44, w * 0.03));
@@ -567,10 +682,10 @@
       g.globalAlpha = 1;
     }
     if (runs) { scoreboard(match, runs); return; }
-    banners();
+    banners(under(p));
   }
 
-  function banners() {
+  function banners(low = 0) {
     if (title.t > 0) {
       g.globalAlpha = Math.min(1, title.t * 2);
       text(title.text, w / 2, h * 0.27, title.size || 52, title.red ? RED : INK, 'center', 700);
@@ -580,7 +695,7 @@
     if (callout.t > 0) {
       g.globalAlpha = Math.min(1, callout.t * 4);
       const big = callout.tone === 'perfect';
-      text(callout.text, w / 2, h / 2 + 104, big ? 28 : 18, callout.tone === 'warn' || big ? RED : INK, 'center', 700);
+      text(callout.text, w / 2, h / 2 + 104 + low, big ? 28 : 18, callout.tone === 'warn' || big ? RED : INK, 'center', 700);
       g.globalAlpha = 1;
     }
   }
@@ -604,8 +719,13 @@
   TV.on('wave', (e) => { if (!e.boss) banner(`WAVE ${e.n}`); });
   TV.on('boss', () => { bossFill = 0; banner('KESTREL', 'Has everything you have. Parry the combo, then finish.', 3.4, true, 72); });
   TV.on('rage', () => say('ENRAGED', 'warn', 1.2));
-  TV.on('staggered', () => say('STAGGERED', 'perfect', 1));
-  TV.on('clash', (e) => say(e.stunned ? 'PARRIED' : 'GUARDED', e.stunned ? 'warn' : 'plain', 0.7));
+  TV.on('staggered', (e) => { if (e.bot.type === 'rival' || parryT < 0.29) say('STAGGERED', 'perfect', 1); }); // with a duelist, your parry is the news
+  TV.on('clash', (e) => { if (e.far) return; bal.glow = 1; bal.kick = 0.8; say(e.guarded ? 'GUARDED' : 'CLASH', 'plain', 0.6); });
+  TV.on('wasted', () => { bal.glow = 1; });
+  TV.on('fatigued', () => { bal.glow = 2; bal.kick = 1; });
+  TV.on('refused', () => { bal.nudge = 1; });
+  TV.on('destabilized', (e) => { bal.glow = 2; bal.kick = 1; bal.why = e.why; callout.t = 0; });
+  TV.on('recovered', () => { bal.free = 1; });
   TV.on('bossDown', (e) => { if (!e.practice) banner('KESTREL DOWN', '', 2.6, true, 64); });
   TV.on('slain', (e) => { kills = [...kills, { ...e, age: 0 }].slice(-KEEP); });
   TV.on('style', (e) => { feed.unshift({ ...e, t: 2.4 }); feed.length = Math.min(feed.length, 4); });

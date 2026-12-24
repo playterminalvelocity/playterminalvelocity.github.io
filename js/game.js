@@ -376,7 +376,8 @@
   // Freeze frames. Online play can't stop the clock, so there it is only the camera that reacts.
   const freeze = (t) => { hitstop = Math.max(hitstop, t); };
   TV.on('parry', (e) => freeze(e.perfect ? C.stop.perfect : C.stop.parry));
-  TV.on('clash', () => freeze(C.stop.parry));
+  TV.on('clash', (e) => { if (!e.far) freeze(C.stop.clash); });
+  TV.on('destabilized', () => freeze(C.stop.broken));
   TV.on('hit', (e) => {
     if (e.finisher) { freeze(C.stop.finisher); slow = C.stop.slow; } else if (e.kill && e.melee) freeze(C.stop.cut);
   });
@@ -460,7 +461,7 @@
     const live = state !== 'menu';
     attempt('picture', () => TV.Render.frame(match, acc / C.STEP, state === 'paused' && !match.online ? 0 : dt, live, running ? scale : 1));
     attempt('hud', () => TV.Hud.frame(match, dt, live && state !== 'over', state === 'playing' && held.has('Tab') ? runs : null));
-    attempt('sound', () => { TV.Audio.wind(state === 'playing' ? match.player.speed : 0); TV.Music.set(heat(live), state !== 'playing', state === 'menu'); });
+    attempt('sound', () => { TV.Audio.air(state === 'playing' ? match.player.speed : 0, live && match.player.stunT > 0 && !match.player.dead); TV.Music.set(heat(live), state !== 'playing', state === 'menu'); });
   }
 
   // How heavy the music should be, 0 to 4

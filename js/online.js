@@ -2,10 +2,11 @@
 //   Hits:    the attacker reports them, so what you hit on your screen counts...
 //   Parries: ...unless the defender had their guard up. The report arrives just as the bullet
 //            does on the defender's screen, so parry timing never depends on the connection.
+//   Clashes: two slashes that meet. Whoever sees it first says so, and both are thrown back.
 // The host is the referee: who is in, on which team, when rounds start and who won.
 // Everything received is range-checked.
 (() => {
-  const C = TV.C, D = C.online, W = TV.World, VERSION = `4-${D.mapScale}`;
+  const C = TV.C, D = C.online, W = TV.World, VERSION = `5-${D.mapScale}`;
   const num = (v, lo, hi, or = 0) => (Number.isFinite(v) ? TV.clamp(v, lo, hi) : or);
   const whole = (v, lo, hi) => Math.floor(num(v, lo, hi, lo));
   const vec = (a, lim) => {
@@ -36,13 +37,22 @@
       this.state = 'move'; this.t = 0; this.hurtT = 0; this.k = { finisher: D.finisher };
       this.weapon = 0; this.slash = 0; this.slashAge = 9; this.parryAge = 9; this.guardEnd = 0; this.rope = null;
       this.wall = null; // the way the wall they are running along faces
+      this.brokenT = 9; // how long they have been destabilized
       this.buf = []; this.off = null; this.last = -1; this.aim = { x: 0, y: 0, z: -1 };
     }
     get attacking() { return false; }
     get open() { return this.state === 'stagger' && !this.dead; }
+    get reeling() { return this.state === 'stagger' && this.brokenT < 0.45; } // only at first. Then they can run
     eye() { return { x: this.pos.x, y: this.pos.y + this.h * 0.86, z: this.pos.z }; }
     blocks() { return false; }
     guards() { return false; }
+    // Is their slash in the way of ours? If their guard is up they will answer for themselves
+    meets(dir) {
+      if (this.weapon !== 1 || this.slash > 1 || this.slashAge > C.clash.live || this.parryAge < C.parry.window || this.state === 'stagger') return false;
+      const c = Math.cos(this.pitch);
+      return (dir.x * Math.sin(this.yaw) + dir.z * Math.cos(this.yaw)) * c - dir.y * Math.sin(this.pitch) > C.parry.facing;
+    }
+    clashed() { /* their own browser throws them back */ }
 
     // d: see sendState
     hear(d, now) {
@@ -59,6 +69,7 @@
       if (back) { this.pos = { ...this.buf[0].p }; this.prev = { ...this.pos }; }
       const f = whole(d[11], 0, 255);
       this.grounded = !!(f & 1); this.sliding = !!(f & 2); this.h = f & 4 ? C.move.crouchH : C.move.standH;
+      if (f & 8 && this.state !== 'stagger') this.brokenT = 0;
       this.state = f & 8 ? 'stagger' : 'move'; this.reloading = !!(f & 16);
       this.wall = f & 32 ? FACING[f >> 6] : null;
       this.weapon = d[12] === 1 ? 1 : 0;
@@ -70,7 +81,7 @@
 
     tick(dt, game) {
       this.prev = { ...this.pos };
-      this.slashAge += dt; this.parryAge += dt; this.hurtT -= dt; this.t = this.state === 'stagger' ? 1 : 0;
+      this.slashAge += dt; this.parryAge += dt; this.brokenT += dt; this.hurtT -= dt; this.t = this.state === 'stagger' ? 1 : 0;
       const b = this.buf;
       if (!b.length) return;
       const at = game.time - this.off - game.delay;
@@ -107,6 +118,7 @@
       this.sendT = 0; this.sent = 0; this.heard = new Map(); this.pingT = 0; this.ping = null;
       this.bulletSpeed = D.bullet;
       this.turned = new Set(); // bullets we have parried
+      this.crossed = new Map(); // when two players last clashed
       if (welcome) {
         this.meId = whole(welcome.you, 1, 7);
         this.phase = ['wait', 'soon', 'count', 'live', 'end', 'over'].includes(welcome.phase) ? welcome.phase : 'wait';
@@ -144,7 +156,8 @@
     get teams() { return this.rules.size > 0; }
     get delay() { return D.delay + (this.people.size > 2 ? D.relayDelay : 0); }
     get here() { return [...this.people.values()].filter((p) => p.in); }
-    enemy(p) { return !!p && (this.teams ? p.team !== this.me.team : p.id !== this.meId); }
+    against(a, b) { return this.teams ? a.team !== b.team : a.id !== b.id; }
+    enemy(p) { return !!p && this.against(p, this.me); }
     side(team) { return this.here.filter((p) => p.team === team); }
     get enemies() { return [...this.people.values()].filter((p) => p.bot && p.in && this.enemy(p)); }
     get allies() { return [...this.people.values()].filter((p) => p.bot && p.in && !this.enemy(p)); }
@@ -306,7 +319,7 @@
 
     finishMatch(winner, points) {
       this.phase = 'over'; this.t = D.overTime; this.winner = winner; this.points = points;
-      this.player.finish = null; this.player.grapple = null;
+      this.player.finish = null; this.player.grapple = null; this.player.calm();
       TV.emit('matchOver', { won: winner === this.me.team });
     }
 
@@ -443,6 +456,37 @@
       }, b.who);
     }
 
+    // Our slash met theirs. Everyone hears of it: they are thrown back too, and the others see the sparks
+    clash(b) {
+      this.player.safeT = 0;
+      this.room.event({ k: 'clash', on: b.who, lf: b.life });
+      this.cross(this.meId, b.who);
+      super.clash(b);
+    }
+
+    // Did these two clash just now? Both of them tell everyone about the same clash. late: how much longer to allow for that
+    met(a, b, late = 0.05) { return this.time - (this.crossed.get(Math.min(a, b) * 8 + Math.max(a, b)) ?? -9) < C.clash.same + late; }
+    cross(a, b) { this.crossed.set(Math.min(a, b) * 8 + Math.max(a, b), this.time); }
+
+    // Roughly how old the news from someone is, in seconds
+    lag(who) { return Math.min(0.12, ((this.ping || 0) + (who.ping || 0)) / 2000); }
+
+    // How loud something over there is: 1 right here, half of that 9 m away
+    near(at) { const q = this.player.pos; return 1 / (1 + Math.hypot(at.x - q.x, at.y - q.y, at.z - q.z) / 9); }
+
+    // The way from someone to us
+    wayFrom(b) {
+      const e = this.player.eyePos(), q = b.eye(), x = e.x - q.x, y = e.y - q.y, z = e.z - q.z, l = Math.hypot(x, y, z) || 1;
+      return { x: x / l, y: y / l, z: z / l };
+    }
+
+    // We turned somebody's slash, and that destabilizes them. dir: the way it came
+    parryBlade(dir, who) {
+      const p = this.player;
+      this.onParry(p.parried(), { x: p.pos.x - dir.x * 0.8, y: p.pos.y + 1.3, z: p.pos.z - dir.z * 0.8 });
+      this.room.event({ k: 'parried' }, who.id);
+    }
+
     onParry(perfect, at, bullet) {
       this.parries++;
       if (perfect) this.perfects++;
@@ -462,6 +506,7 @@
       p.hp = Math.max(0, p.hp - damage);
       if (p.hp > 0) {
         if (by) this.room.event({ k: 'ow', dm: damage, ...how }, by.id);
+        if (how.fin) p.recover(); // one execution for each mistake
         return;
       }
       p.dead = true; p.grapple = null; p.finish = null; this.downT = 0; this.killer = by || (how.by === 'vigil' ? TV.Match.VIGIL : null);
@@ -499,7 +544,12 @@
         case 'team': if (this.host) this.moveTeam(who); return;
         case 'ping': if (this.host) this.room.send({ k: 'pong', t: num(m.t, 0, 1e7) }, from); return;
         // From anyone
-        case 's': who.bot.hear(m.d, this.time); return;
+        case 's': {
+          const b = who.bot, fine = !b.dead && b.state !== 'stagger';
+          b.hear(m.d, this.time);
+          if (fine && b.state === 'stagger') TV.emit('broken', { bot: b, near: this.near(b.pos) });
+          return;
+        }
         case 'st': if (Array.isArray(m.st)) who.st = [0, 1, 2, 3].map((i) => whole(m.st[i], 0, 9999)); who.ping = m.pg >= 0 ? whole(m.pg, 0, 9999) : null; return;
         case 'shot': if (who.in) TV.emit('shot', { ...this.incoming(m, who).pos }); return;
         case 'reflect': { // they parried someone's bullet: it is theirs now
@@ -513,12 +563,27 @@
           return;
         }
         case 'hit': if (foe) this.takeHit(m, p, who); return;
-        case 'clash': { // they parried our slash
-          if (!foe || p.dead) return;
-          const d = p.look();
-          p.stunT = D.stagger; p.finish = null; p.safeT = 0;
-          p.vel.x = -d.x * 9; p.vel.z = -d.z * 9;
-          TV.emit('clash', { x: p.pos.x + d.x, y: p.pos.y + 1.3, z: p.pos.z + d.z, stunned: true });
+        case 'clash': { // their slash met someone's
+          const on = this.people.get(m.on);
+          if (!who.in || !on || !on.in || !this.against(who, on)) return;
+          if (on !== this.me) {
+            if (this.met(from, on.id)) return;
+            const a = who.bot.pos, b = on.bot.pos, at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 1.3, z: (a.z + b.z) / 2 };
+            this.cross(from, on.id);
+            TV.emit('clash', { ...at, far: true, near: this.near(at) * 0.8, both: [who.bot, on.bot] });
+            return;
+          }
+          if (p.dead || m.lf !== this.life || p.swungAge > 1.5 || this.phase === 'over') return;
+          const dir = this.wayFrom(foe);
+          if (p.canParry(dir)) this.parryBlade(dir, who); // our guard was up by the time it came
+          else if (!this.met(this.meId, from, this.lag(who) * 2)) { this.cross(this.meId, from); super.clash(foe); }
+          return;
+        }
+        case 'parried': { // they turned our slash
+          if (!foe || p.dead || p.stunT > 0 || p.swungAge > 1.5 || this.phase === 'over') return;
+          const d = this.wayFrom(foe), flat = Math.hypot(d.x, d.z) || 1;
+          p.knock(d.x / flat, d.z / flat, C.clash.push, C.clash.up);
+          p.destabilize('parried');
           return;
         }
         case 'ow': if (foe) { foe.hurtT = 0.12; this.landed(m, foe, false); } return;
@@ -559,6 +624,7 @@
     landed(m, foe, kill) {
       if (kill) this.kills++;
       if (m.fin) this.finishers++;
+      if (kill && !this.player.dead) this.player.recover(); else if (m.m) this.player.steady(C.instability.hit);
       TV.emit('hit', {
         kill, bot: foe, damage: num(m.dm, 0, 200), head: !!m.h, melee: !!m.m, finisher: !!m.fin, reflected: !!m.rf, stolen: !!m.vg, step: whole(m.st, 0, 2),
         dir: this.player.look(), x: foe.pos.x, y: foe.pos.y + 1.2, z: foe.pos.z,
@@ -569,12 +635,9 @@
       if (p.dead || m.lf !== this.life || !this.fighting) return;
       const foe = who.bot, id = `${who.id}:${whole(m.id, 0, 1e9)}`, dir = unit(m.d);
       if (m.m) {
-        if (!m.fin && p.canParry(dir)) {
-          const perfect = p.parried();
-          this.onParry(perfect, { x: p.pos.x - dir.x * 0.8, y: p.pos.y + 1.3, z: p.pos.z - dir.z * 0.8 });
-          this.room.event({ k: 'clash' }, who.id);
-          return;
-        }
+        if (!m.fin && p.canParry(dir)) { this.parryBlade(dir, who); return; }
+        if (!m.fin && this.met(this.meId, who.id)) return; // on its way when our blades met
+        if (!m.fin && p.meets(dir, this.lag(who))) { this.clash(foe); return; }
       } else {
         if (this.turned.has(id)) return; // already parried that one
         let b = this.bullets.list.find((q) => q.net === id && q.owner === 'bot' && !q.dead);
