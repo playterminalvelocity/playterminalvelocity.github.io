@@ -152,3 +152,10 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 The rules files don't touch the page or the graphics, and run on a fixed 120 Hz step. That keeps the door open for running the same rules on a server, which ranked play would need.
 
 `tools/serve.ps1` is an optional local server for development. `tools/make-songs.ps1` renders the original tracks again if you change `tools/songs.cs`.
+
+## If the game stutters or stops
+
+- Tick **Lighter graphics** in the settings. It draws fewer pixels and a coarser shadow. The game turns it on by itself if the graphics card gives up during play, and the picture normally comes back within a second or two.
+- **Copy problem report** shows up in the menus once something has gone wrong. It copies what failed, the browser and the graphics card. It stays on that computer unless the player pastes it somewhere.
+
+One part failing doesn't stop the others: `TV.fault` in `js/world.js` notes it and the game carries on. Shaders are all built in the menu (`warmUp` in `js/render.js`) and never thrown away, so nothing has to be built during a fight. If you add a new kind of material, add a kit that uses it to `RARE` there.

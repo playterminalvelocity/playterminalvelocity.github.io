@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=202612232052">
+  <link rel="stylesheet" href="css/style.css?v=202612240047">
 </head>
 <body>
   <canvas id="view" tabindex="-1"></canvas>
@@ -46,6 +46,8 @@
       <label>Volume <output data-out="vol"></output><input type="range" min="0" max="1" step="0.05" data-set="vol"></label>
       <label>Music <output data-out="music"></output><input type="range" min="0" max="1" step="0.05" data-set="music"></label>
       <label class="check"><input type="checkbox" data-set="fullscreen"> Play fullscreen <span class="quiet">Stops Ctrl+W from closing the tab in Chrome and Edge</span></label>
+      <label class="check"><input type="checkbox" data-set="light"> Lighter graphics <span class="quiet">Try this if the game stutters or stops</span></label>
+      <button data-act="report" hidden>Copy problem report</button>
     </div>
   </main>
 
@@ -110,6 +112,7 @@
       <button class="primary" data-act="resume">Resume</button>
       <button id="restart" data-act="restart">Restart</button>
       <button data-act="quit">Main menu</button>
+      <button id="reload" data-act="reload" hidden>Reload</button>
     </div>
     <div class="settings">
       <label>Mouse sensitivity <output data-out="sens"></output><input type="range" min="0.1" max="3" step="0.05" data-set="sens"></label>
@@ -117,6 +120,8 @@
       <label>Volume <output data-out="vol"></output><input type="range" min="0" max="1" step="0.05" data-set="vol"></label>
       <label>Music <output data-out="music"></output><input type="range" min="0" max="1" step="0.05" data-set="music"></label>
       <label class="check"><input type="checkbox" data-set="fullscreen"> Play fullscreen</label>
+      <label class="check"><input type="checkbox" data-set="light"> Lighter graphics <span class="quiet">Try this if the game stutters or stops</span></label>
+      <button data-act="report" hidden>Copy problem report</button>
     </div>
   </section>
 
@@ -160,34 +165,34 @@
     window.THREE = THREE;
     window.THREEX = { GLTFLoader, cloneSkinned, RoundedBoxGeometry, EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass };
   </script>
-  <script defer src="js/config.js?v=202612232052"></script>
-  <script defer src="js/world.js?v=202612232052"></script>
-  <script defer src="js/maps.js?v=202612232052"></script>
-  <script defer src="js/nav.js?v=202612232052"></script>
-  <script defer src="js/looks.js?v=202612232052"></script>
-  <script defer src="js/style.js?v=202612232052"></script>
-  <script defer src="js/player.js?v=202612232052"></script>
-  <script defer src="js/bullets.js?v=202612232052"></script>
-  <script defer src="js/vigil.js?v=202612232052"></script>
-  <script defer src="js/bots.js?v=202612232052"></script>
-  <script defer src="js/rival.js?v=202612232052"></script>
-  <script defer src="js/match.js?v=202612232052"></script>
-  <script defer src="js/net.js?v=202612232052"></script>
-  <script defer src="js/online.js?v=202612232052"></script>
-  <script defer src="js/audio.js?v=202612232052"></script>
-  <script defer src="js/music.js?v=202612232052"></script>
-  <script defer src="js/figures.js?v=202612232052"></script>
-  <script defer src="js/clothes.js?v=202612232052"></script>
-  <script defer src="js/heads.js?v=202612232052"></script>
-  <script defer src="js/crew.js?v=202612232052"></script>
-  <script defer src="js/stance.js?v=202612232052"></script>
-  <script defer src="js/weapons.js?v=202612232052"></script>
-  <script defer src="js/vrm.js?v=202612232052"></script>
-  <script defer src="js/avatars.js?v=202612232052"></script>
-  <script defer src="js/corpses.js?v=202612232052"></script>
-  <script defer src="js/render.js?v=202612232052"></script>
-  <script defer src="js/hud.js?v=202612232052"></script>
-  <script defer src="js/wardrobe.js?v=202612232052"></script>
-  <script defer src="js/game.js?v=202612232052"></script>
+  <script defer src="js/config.js?v=202612240047"></script>
+  <script defer src="js/world.js?v=202612240047"></script>
+  <script defer src="js/maps.js?v=202612240047"></script>
+  <script defer src="js/nav.js?v=202612240047"></script>
+  <script defer src="js/looks.js?v=202612240047"></script>
+  <script defer src="js/style.js?v=202612240047"></script>
+  <script defer src="js/player.js?v=202612240047"></script>
+  <script defer src="js/bullets.js?v=202612240047"></script>
+  <script defer src="js/vigil.js?v=202612240047"></script>
+  <script defer src="js/bots.js?v=202612240047"></script>
+  <script defer src="js/rival.js?v=202612240047"></script>
+  <script defer src="js/match.js?v=202612240047"></script>
+  <script defer src="js/net.js?v=202612240047"></script>
+  <script defer src="js/online.js?v=202612240047"></script>
+  <script defer src="js/audio.js?v=202612240047"></script>
+  <script defer src="js/music.js?v=202612240047"></script>
+  <script defer src="js/figures.js?v=202612240047"></script>
+  <script defer src="js/clothes.js?v=202612240047"></script>
+  <script defer src="js/heads.js?v=202612240047"></script>
+  <script defer src="js/crew.js?v=202612240047"></script>
+  <script defer src="js/stance.js?v=202612240047"></script>
+  <script defer src="js/weapons.js?v=202612240047"></script>
+  <script defer src="js/vrm.js?v=202612240047"></script>
+  <script defer src="js/avatars.js?v=202612240047"></script>
+  <script defer src="js/corpses.js?v=202612240047"></script>
+  <script defer src="js/render.js?v=202612240047"></script>
+  <script defer src="js/hud.js?v=202612240047"></script>
+  <script defer src="js/wardrobe.js?v=202612240047"></script>
+  <script defer src="js/game.js?v=202612240047"></script>
 </body>
 </html>
