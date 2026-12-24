@@ -11,7 +11,7 @@ A fast browser FPS. The faster you move, the harder you hit.
 | Shift | Dash (two charges) |
 | Ctrl (hold) | Slide, or crouch when you are slow or still. C works too. |
 | Left click | Attack: the gun fires, the blade slashes in a two-hit combo |
-| Left click on a staggered enemy, blade out | Finisher: rush in and execute |
+| Left click on a staggered or destabilized enemy, blade out | Finisher: rush in and execute |
 | Right click (hold) | Grapple, fired from the left hand |
 | F | Parry. Sends bullets back and refills ammo. Parrying a blade staggers its owner. Missing makes you unstable, see below. |
 | Scroll, Q, 1, 2 | Switch between gun and blade |
@@ -41,7 +41,7 @@ The bar at the top of the screen shows how close you are to losing your balance.
 
 **Destabilized:** when someone parries your slash, or swords clash while your bar is full or you are fatigued, you can't attack or parry for 5 seconds. You can still run, slide, dash and grapple, so get away: others see you in red and can finish you off. Surviving a finisher ends it early.
 
-Duelists and Kestrel have a bar too. Clashes and parries fill it, and a full one staggers them.
+Duelists and Kestrel have a bar too. Clashes fill it, and so does every slash of Kestrel's that you parry. Once it is full they are destabilized as well. Parry a duelist and you only stagger it: it reels, open to a finisher, but keeps its own colours. Red always means destabilized.
 
 To change any of this, edit `clash` and `instability` in `js/config.js`.
 
@@ -162,7 +162,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/figures.js` | How the sculpted characters are put together, and how everyone moves |
 | `js/clothes.js`, `js/heads.js` | The two bodies and most clothes; faces, hair, headwear and masks |
 | `js/crew.js` | Four more kits, with their accessories and gear |
-| `js/stance.js` | How others look on the move: running any way or along a wall, jumping, dashing, crouching and sliding |
+| `js/stance.js` | How others look on the move: running any way or along a wall, jumping, dashing, crouching, sliding and staggering |
 | `js/weapons.js` | The pistol, rifles and blade |
 | `js/avatars.js`, `js/corpses.js` | Every character with what they carry, and the older blocky set; what is left of anyone defeated |
 | `js/vrm.js` | Loads characters made in VRoid Studio (switched off) |
