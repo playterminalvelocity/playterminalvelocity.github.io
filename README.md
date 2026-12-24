@@ -19,11 +19,23 @@ A fast browser FPS. The faster you move, the harder you hit.
 | Tab (hold) | Scoreboard: kills and your five best runs, or everyone in an online match |
 | Esc | Pause |
 
-In practice mode, B changes which enemy you practise against, including the boss.
+In practice mode, B changes which enemy you practise against, including the boss. Leave the arena to practise against the Vigil.
 
 **Waves:** Kestrel, the boss, arrives every fifth wave. Beat Kestrel once and the whole kit is yours in the wardrobe. Your style rank (Drift, Surge, Sever, Mach, Terminal) multiplies your score. Repeating the same trick earns less.
 
 **Ctrl+W:** browsers close the tab on Ctrl+W, which is easy to hit while sliding. With "Play fullscreen" on (the default), Chrome and Edge hand those keys to the game instead. In Firefox the browser asks before closing. Outside fullscreen, Ctrl+Tab also switches browser tabs, so let go of the slide before opening the scoreboard.
+
+## Out of bounds
+
+Every map has an edge, with ground past it. Nothing stops you from going there, but the Vigil, marksmen nobody ever sees, shoot anyone who does.
+
+1. The sides of the screen turn red and an alarm sounds. You have three seconds to turn back.
+2. In the last second they take aim. A red line shows where the shot will come from, and a ring closes around your crosshair.
+3. The shot lands as the ring closes, and it kills.
+
+You can parry it: face the shot and press F at the last moment. It becomes your bullet and flies wherever you are looking. A perfect parry makes it strong enough to take out another player in one hit. The next shot follows 1.6 seconds later, and each one after that comes sooner, until they are half a second apart.
+
+In practice mode a shot only sends you back to the middle, so that is the place to learn the timing. To change the timings, edit `vigil` in `js/config.js`. Where a map ends is its `edge`, in `js/maps.js`, or in `js/world.js` for The Runway and The Shaft.
 
 ## Playing online
 
@@ -74,7 +86,7 @@ Before sharing or hosting the game, check that you have permission to use each s
 
 ## Characters
 
-Press **Wardrobe** in the menu, or click your character, to build your own. Start from a female or male body and a skin tone, then use the arrows beside the figure to change each piece: headwear, hair, face, mask, neck, jacket, top, arms, bottoms and shoes. Most pieces come in other colours, and lit parts match your blade. Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it. It saves as you go, and everyone online sees what you wear.
+Press **Wardrobe** in the menu, or click your character, to build your own. Start from a female or male body and a skin tone, then use the arrows beside the figure to change each piece: headwear, hair, face, accessory, mask, neck, jacket, top, arms, gear, bottoms and shoes. Accessories are glasses and earrings. Gear is what hangs from your belt or goes over your shoulders. Most pieces come in other colours, and lit parts match your blade. Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it. It saves as you go, and everyone online sees what you wear.
 
 A kit puts on a whole outfit at once. Mix pieces from any of them:
 
@@ -84,11 +96,15 @@ A kit puts on a whole outfit at once. Mix pieces from any of them:
 | Slipstream | Techwear: visor, respirator, cargos, split-toe shoes |
 | Vesper | Gothic formal: tailcoat, veil, spiked crown |
 | Roadburn | Biker leathers: goggles, shoulder spikes, a grinning bandana |
+| Ossuary | Armour grown out of bones: thorned helm, skull, and the head of a wooden horse on the belt |
+| Sable | Black on black and gold: a coat with a splintered collar, one dark lens, and a second coat over the shoulders |
+| Eulogy | Dressed for a funeral: suit and tie, bandaged brow, green earrings, and a book strapped shut |
+| Whiteout | Lost in the snow: patchwork cap with ear muffs, thick glasses, taped-up snow suit, and a snowball launcher |
 | Blank | Plain basics to build on |
 | Stray, Marrow, Hush | The clothes of the enemies you fight |
 | Kestrel | Beat Kestrel, the wave 5 boss, to unlock it. You can try it on before then. |
 
-To add a piece, name it in `ITEMS` in `js/looks.js`, then shape it under the same name in `js/clothes.js`, or in `js/heads.js` for hair, faces, headwear and masks.
+To add a piece, name it in `ITEMS` in `js/looks.js`, then shape it under the same name in `js/clothes.js`, or in `js/heads.js` for hair, faces, headwear and masks. `js/crew.js` has Ossuary, Sable, Eulogy and Whiteout from head to toe, which makes it a good example of a whole kit.
 
 ### Older character sets
 
@@ -116,6 +132,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/nav.js` | Enemy pathfinding |
 | `js/player.js` | Movement, wall running, guns, blade combo, finisher, parry |
 | `js/bullets.js` | Projectiles and parrying |
+| `js/vigil.js` | The marksmen who shoot anyone out of bounds |
 | `js/bots.js`, `js/rival.js` | The three enemy types, and the boss |
 | `js/style.js` | Style meter |
 | `js/match.js` | Waves, practice and scoring |
@@ -123,7 +140,8 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/game.js` | Input, menus, main loop |
 | `js/wardrobe.js` | The wardrobe screen |
 | `js/figures.js` | How the sculpted characters are put together, and how everyone moves |
-| `js/clothes.js`, `js/heads.js` | The two bodies and all clothes; faces, hair, headwear and masks |
+| `js/clothes.js`, `js/heads.js` | The two bodies and most clothes; faces, hair, headwear and masks |
+| `js/crew.js` | Four more kits, with their accessories and gear |
 | `js/stance.js` | How others look on the move: running any way or along a wall, jumping, dashing, crouching and sliding |
 | `js/weapons.js` | The pistol, rifles and blade |
 | `js/avatars.js`, `js/corpses.js` | Every character with what they carry, and the older blocky set; what is left of anyone defeated |
