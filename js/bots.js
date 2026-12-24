@@ -23,7 +23,7 @@
       this.strafe = Math.random() < 0.5 ? -1 : 1; this.strafeT = 1;
       this.sees = false; this.seeT = 0; this.blind = 0;
       this.shots = 0; this.leapCd = 0; this.hurtT = 0; this.struck = false;
-      this.instability = 0; // from clashes and parries, like yours. Full: wide open
+      this.instability = 0; this.full = false; // from clashes and parries, like yours. Full: wide open
       this.aim = { x: 0, y: 0, z: -1 };
     }
 
@@ -46,21 +46,24 @@
     clashed(x, z, edge) {
       this.struck = true;
       this.vel = { x: x * K.push, y: K.up, z: z * K.push };
-      if (this.shake(this.k.clash * TV.clamp(edge, 0.6, 1.5))) this.stagger(this.k.stagger); else this.set('recover', 0.6);
+      if (this.shake(this.k.clash * TV.clamp(edge, 0.6, 1.5))) this.stagger(this.k.stagger, true); else this.set('recover', 0.6);
     }
 
     // True if that was more than it could take
     shake(by) { this.instability += by; return this.instability >= 1; }
 
-    stagger(t) {
-      this.instability = 0;
+    // full: their own bar overflowed, so they are destabilized. A parried slash only throws them off balance
+    stagger(t, full = false) {
+      this.instability = 0; this.full = full;
       this.set('stagger', t);
-      TV.emit('staggered', { bot: this });
+      TV.emit('staggered', { bot: this, full });
+      if (full) TV.emit('broken', { bot: this });
     }
 
     // Open to a finisher
     get open() { return this.state === 'stagger' && this.t > 0.05; }
     get reeling() { return this.state === 'stagger'; }
+    get destabilized() { return this.state === 'stagger' && this.full; } // these turn red
 
     set(state, t) { this.state = state; this.t = t; }
 

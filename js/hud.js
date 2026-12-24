@@ -719,7 +719,7 @@
   TV.on('wave', (e) => { if (!e.boss) banner(`WAVE ${e.n}`); });
   TV.on('boss', () => { bossFill = 0; banner('KESTREL', 'Has everything you have. Parry the combo, then finish.', 3.4, true, 72); });
   TV.on('rage', () => say('ENRAGED', 'warn', 1.2));
-  TV.on('staggered', (e) => { if (e.bot.type === 'rival' || parryT < 0.29) say('STAGGERED', 'perfect', 1); }); // with a duelist, your parry is the news
+  TV.on('staggered', (e) => { if (e.full) say(`${NAMES[e.bot.type]} DESTABILIZED`, 'perfect', 1); }); // otherwise your parry is the news
   TV.on('clash', (e) => { if (e.far) return; bal.glow = 1; bal.kick = 0.8; say(e.guarded ? 'GUARDED' : 'CLASH', 'plain', 0.6); });
   TV.on('wasted', () => { bal.glow = 1; });
   TV.on('fatigued', () => { bal.glow = 2; bal.kick = 1; });

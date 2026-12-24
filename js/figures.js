@@ -229,7 +229,7 @@
   }
   // The joints and loose pieces of any figure that uses these names
   function parts(root) {
-    const v = { joints: Object.fromEntries(JOINTS.map((n) => [n, root.getObjectByName(n)])), sway: SWAY.map((n) => root.getObjectByName(n)).filter(Boolean) };
+    const v = { joints: Object.fromEntries(JOINTS.map((n) => [n, root.getObjectByName(n)])), sway: SWAY.map((n) => root.getObjectByName(n)).filter(Boolean), fist: root.getObjectByName('fistL'), palm: root.getObjectByName('palmL') };
     const cloth = v.sway.flatMap((g) => (DRAPED.includes(g.name) ? g.children.map((mesh) => drape(g, mesh, v.joints)) : g.name === 'cape' ? g.children.map((mesh) => flow(g, mesh)) : []));
     if (cloth.length) root.userData.pose = v.pose = () => { for (const fall of cloth) fall(); };
     return v;
@@ -322,7 +322,6 @@
     let hl = 0.05, hr = 0.05, kl = -0.1, kr = -0.1; // standing. Everything else on foot comes from stance.js
     if (b.state === 'windup' || b.state === 'guard') { hl = 0.4; kl = -0.65; hr = -0.25; kr = -0.45; } // braced
     else if (b.state === 'lunge') { hl = 1.05; kl = -0.7; hr = -0.75; kr = -0.2; }
-    else if (b.reeling) { hl = 0.15; kl = -0.5; hr = 0.4; kr = -0.6; }
     j.legL.rotation.x = mix(j.legL.rotation.x, hl, soft); j.legR.rotation.x = mix(j.legR.rotation.x, hr, soft);
     j.kneeL.rotation.x = mix(j.kneeL.rotation.x, kl, soft); j.kneeR.rotation.x = mix(j.kneeR.rotation.x, kr, soft);
     // The hips come down until one foot is flat on the floor, and the other goes up on its toes. A lunge leaves the ground.
@@ -342,9 +341,12 @@
     j.chest.rotation.x = Math.sin(clock * 2.1 + own) * 0.012 + v.arch;
     if (b.type !== 'remote') j.head.rotation.x = mix(j.head.rotation.x, -((p.lean || 0) + v.arch) * 0.6, soft);
     j.head.rotation.y = -j.chest.rotation.y * 0.8;
+    const armed = (n) => j[`hand${n}`].children.some((q) => q.name === 'weapon');
+    go.grips.R = v.weapons ? v.weapons[0].visible : false; if (go.grips.L === undefined) go.grips.L = armed('L'); // a gun in that hand
     TV.Stance.pose(v, b);
-    v.sore = b.hurtT > 0 || b.state === 'stagger' ? 0.3 : Math.max(0, (v.sore || 0) - dt);
-    const mood = v.sore ? 'hurt' : aim && b.attacking || cut || ['windup', 'burst', 'lunge', 'roar', 'zip'].includes(b.state) ? 'angry' : null;
+    if (v.palm) { v.palm.visible = go.flung > 0.3 && !go.grips.L && !b.rope; v.fist.visible = !v.palm.visible; }
+    v.sore = b.hurtT > 0 ? 0.3 : Math.max(0, (v.sore || 0) - dt);
+    const mood = v.sore ? 'hurt' : b.state === 'stagger' || go.flung > 0.3 ? 'strain' : aim && b.attacking || cut || ['windup', 'burst', 'lunge', 'roar', 'zip'].includes(b.state) ? 'angry' : null;
     const s = Math.sin(b.yaw), c = Math.cos(b.yaw);
     drift(v, -b.vel.x * s - b.vel.z * c, b.vel.z * s - b.vel.x * c, b.vel.y, clock, dt, mood, own);
   }
@@ -362,7 +364,7 @@
     look(v, mood || (beat < 0.11 || beat > 0.28 && beat < 0.36 && (id || 0) % 2 ? 'shut' : 'calm'));
     const yaw = v.root.rotation.y, turn = dt > 0 && v.yaw !== undefined ? clamp(Math.atan2(Math.sin(yaw - v.yaw), Math.cos(yaw - v.yaw)) / dt, -9, 9) : 0;
     v.yaw = yaw;
-    const low = v.low ? v.low.w : 0, sp = Math.hypot(ahead, side), soft = Math.min(1, dt * 9);
+    const low = v.low ? v.low.w : 0, reel = v.low ? v.low.flung : 0, sp = Math.hypot(ahead, side), soft = Math.min(1, dt * 9);
     const own = (q) => { const h = q ? 2 * Math.atan2(q.y, q.w) : 0, c = Math.cos(h), s = Math.sin(h); return [ahead * c + side * s, side * c - ahead * s]; }; // the same speeds, as seen from the hips or chest
     const hips = own(v.low && v.low.pelvis), chest = own(v.low && v.low.chest);
     for (const g of v.sway) {
@@ -372,10 +374,17 @@
       let x = -clamp((back ? f * -0.024 : f * k * front) + Math.abs(vy) * 0.02, -0.25, 0.8), z = clamp(l * k * front, -0.4, 0.4), sx = 1, sz = 1;
       if (g.name === 'coat' && v.low && v.low.wall) { const p = TV.Stance.plumb(v); x += p.x * v.low.wall; z += p.z * v.low.wall; } // not into the wall they are leaning out from
       if (heavy && v.low) { const p = TV.Stance.plumb(v); x += p.x; z += p.z; }
+      let hung = 0; // whatever hangs behind someone who leans back hangs straight down, but a coat lies over the leg they have thrown back
+      if (reel && !skirt && !heavy && g.position.z >= 0) {
+        const coat = g.name === 'coat', p = TV.Stance.plumb(v, coat ? v.low.pelvis : v.low.chest);
+        hung = (p.x - (coat ? 0.46 : 0)) * reel; z += (p.z + (coat ? 0.2 : 0)) * reel;
+        if (g.name !== 'cape') x += hung;
+        if (coat) { sx = 1 + 0.16 * reel; sz = 1 + 0.12 * reel; }
+      }
       if (low && !skirt) { const h = TV.Stance.hang(v, g, ahead, side); x = mix(x, h.x, low); z = mix(z, h.z, low); sx = mix(sx, h.sx, low); sz = mix(sz, h.sz, low); }
       if (heavy) { const a = aim.set(0, 1, 0).applyQuaternion(v.joints[`leg${u.side > 0 ? 'R' : 'L'}`].quaternion); x = Math.max(x, Math.atan2(a.z, a.y) - 0.1); z = Math.max(0, z * u.side) * u.side; } // the leg behind it pushes it along
       if (g.name === 'cape') { // the rest of it is up to flow()
-        x = Math.min(x, 0.03); u.bend = mix(u.bend || 0, -x * 0.95 * (1 - low), soft); x *= mix(0.55, 1, low);
+        x = Math.min(x, 0.03); u.bend = mix(u.bend || 0, -x * 0.95 * (1 - low) - hung * 0.3, soft); x = x * mix(0.55, 1, low) + hung * 0.75;
         u.gust = mix(u.gust || 0, (0.05 + Math.min(sp, 16) * 0.016 + Math.min(0.12, Math.abs(vy) * 0.01)) * (1 - low * 0.8), soft); u.beat = (u.beat || id || 0) + dt * (2 + Math.min(sp, 16) * 0.8);
       }
       g.rotation.x = mix(g.rotation.x, x - wave, soft); u.z = mix(u.z || 0, z, soft);

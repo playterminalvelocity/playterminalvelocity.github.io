@@ -1,7 +1,7 @@
 // KESTREL, the boss. Has the player's own tools: dash, grapple, pistol, two-hit combo and parry.
 //   - Blade raised with a white flash: guarding. Shots come back at you and slashes bounce off.
 //   - Its own instability is the bar under its health. Parries fill about half of it, a perfect one all of it, and
-//     clashes some. Full: staggered. Then finish.
+//     clashes some. Full: destabilized. Then finish.
 (() => {
   const C = TV.C, W = TV.World, K = C.clash;
 
@@ -21,14 +21,14 @@
     clashed(x, z, edge) {
       this.struck = true;
       if (this.state !== 'guard') { this.vel.x = x * K.push; this.vel.z = z * K.push; }
-      if (this.shake(this.k.clash * TV.clamp(edge, 0.6, 1.5))) { this.vel.y = 4; this.stagger(this.k.stagger); }
+      if (this.shake(this.k.clash * TV.clamp(edge, 0.6, 1.5))) { this.vel.y = 4; this.stagger(this.k.stagger, true); }
     }
 
     prepare(next, t) { this.next = next; this.windFor = t; this.wind(t); }
 
-    stagger(t) {
+    stagger(t, full) {
       this.rope = null; this.zip = null;
-      super.stagger(t);
+      super.stagger(t, full);
     }
 
     // Survived a finisher: thrown clear, back on their feet shortly
@@ -222,7 +222,7 @@
           const perfect = p.parried();
           game.onParry(perfect, { x: p.pos.x - dir.x * 0.8, y: p.pos.y + 1.3, z: p.pos.z - dir.z * 0.8 });
           this.vel.x = -dir.x * 8; this.vel.z = -dir.z * 8;
-          if (this.shake(perfect ? 1 : k.parried)) { this.vel.y = 4; this.stagger(k.stagger * (perfect ? 1.25 : 1)); }
+          if (this.shake(perfect ? 1 : k.parried)) { this.vel.y = 4; this.stagger(k.stagger * (perfect ? 1.25 : 1), true); }
         } else if (p.meets(hit)) game.clash(this);
         else game.hurtPlayer(k.damage, this.pos, { by: this.type, way: 'blade' });
         if (this.state !== 'lunge') return;

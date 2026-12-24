@@ -156,6 +156,20 @@
     tube(b, [at(0.012, 0.016, 0.034), at(-0.012, 0.028, 0.026), at(-0.026, 0.034, 0.004), at(-0.026, 0.034, -0.02)], (t) => (t > 0.9 ? 0.006 : 0.0118 - t * 0.002) * k, { seg: 6, color, uv: [0, 0], m, normal: V(0, 1, 0) });
   }
 
+  // The left one open with its fingers spread, as when someone is thrown off balance. They point down the arm (-Y), the thumb
+  // is in front (-Z) and the back of it outwards
+  function spread(b, color, k = 1, palm = color) {
+    const at = (q, y, z) => V(-q * k, y * k, z * k), finger = (pts, r) => { const last = pts.length - 1; tube(b, pts, (t) => { const i = Math.round(t * last); return r * k * (i === last ? 0.1 : i === last - 1 ? 0.72 : 1.06 - t * 0.22); }, { seg: 7, color, uv: [0, 0], normal: V(1, 0, 0) }); };
+    loft(b, [[0.014, 0.017, 0.019, 0], [-0.012, 0.0175, 0.025, 0.001], [-0.045, 0.0165, 0.035, 0], [-0.075, 0.0135, 0.036, -0.001], [-0.09, 0.009, 0.031, -0.001], [-0.097, 0.001, 0.018, -0.001]].map(([y, w, d, z]) => [y * k, w * k, d * k, 0, z * k]), { color: palm, seg: 14, sub: 2, box: 2.3, uv: [0, 0] });
+    for (let i = 0; i < 4; i++) {
+      const out = [-0.3, -0.09, 0.12, 0.36][i], long = [0.076, 0.086, 0.079, 0.061][i], pts = [];
+      let q = 0.001, y = -0.076 - [0.004, 0.008, 0.005, -0.002][i], z = -0.0275 + i * 0.0182, curl = [0.02, 0.08, 0.1, 0.06][i];
+      for (const step of [0, 0.3, 0.27, 0.25, 0.15, 0.03]) { q -= Math.sin(curl) * long * step; y -= Math.cos(curl) * Math.cos(out) * long * step; z += Math.cos(curl) * Math.sin(out) * long * step; curl += 0.17; pts.push(at(q, y, z)); }
+      finger(pts, [0.0098, 0.0104, 0.01, 0.0088][i]);
+    }
+    finger([at(-0.003, -0.008, -0.01), at(-0.007, -0.026, -0.037), at(-0.009, -0.041, -0.059), at(-0.012, -0.054, -0.076), at(-0.0145, -0.062, -0.088), at(-0.015, -0.064, -0.091)], 0.0124);
+  }
+
   // ---------- Bits and pieces ----------
   // Cloth hanging from the waist or neck, on its own joint so it can stream behind
   const hang = (f, name, y, z = 0, parent = 'rig') => { f.joint(name, parent, 0, y, z); return f.on(name); };
@@ -776,7 +790,9 @@
     PIECES.skull(f);
     for (const [q, s] of SIDES) {
       loft(f.on(`elbow${q}`), [[-0.2, 0.026 * B.arm, 0.024 * B.arm], [-0.25, 0.024 * B.arm, 0.022 * B.arm], [-0.28, 0.02 * B.arm, 0.02 * B.arm]], { ...bare, color: x.glove === null ? x.skin : x.glove, seg: 10 });
-      fist(f.on(`hand${q}`, x.glove === null ? 'body' : 'gloss'), new T.Matrix4().makeRotationX(-PI / 2).scale(V(s, 1, 1)), x.glove === null ? x.skin : x.glove, B.hand, x.palm === null ? undefined : x.palm);
+      const hand = [x.glove === null ? x.skin : x.glove, B.hand, x.palm === null ? undefined : x.palm], mat = x.glove === null ? 'body' : 'gloss', own = (n) => { f.joint(n, `hand${q}`, 0, 0, 0); return f.on(n, mat); };
+      fist(q === 'L' ? own('fistL') : f.on('handR', mat), new T.Matrix4().makeRotationX(-PI / 2).scale(V(s, 1, 1)), ...hand);
+      if (q === 'L') { spread(own('palmL'), ...hand); f.joints.palmL.visible = false; } // shown instead of the fist, see move() in figures.js
     }
     f.root.userData.arms = { skin: x.skin, sleeve: x.palm === null ? x.sleeve : x.palm, bare: x.bare && x.palm === null, glove: x.glove }; // for your own hands, see setLook in render.js
     return f.done();

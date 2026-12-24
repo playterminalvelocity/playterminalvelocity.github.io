@@ -162,6 +162,18 @@
     }, smooth(go * 1.6));
   }
 
+  // Staggered: flung back from the waist, with the hips still over feet that have been knocked far apart, left one first.
+  // The arms are in ARMS below. s.kick is 1 as it hits them and soon dies away, and they rock a little while they fight for balance
+  function reeling(s, tall, size) {
+    const { kick, fly, rock } = s, slow = Math.sin(rock * 2.3), late = Math.sin(rock * 2.3 - 0.9);
+    return {
+      hips: { x: -0.055 + slow * 0.018, y: tall - (0.13 + s.dip * 0.5 + 0.02 * kick) * size + 0.05 * fly, z: -0.06 },
+      turn: 0.11, tilt: { x: 0.02 + slow * 0.015, z: 0.28 + 0.06 * kick }, face: 0.03, lean: { x: 0.085 + late * 0.05, z: 0.61 + 0.2 * kick + 0.035 * Math.sin(rock * 3.1) },
+      L: { x: -0.232 * size, z: -0.314 * size, up: 0.12 * fly, turn: 0.04, tx: 0, tz: 0.25 * fly, flat: 1, out: 0.29 },
+      R: { x: 0.267 * size, z: 0.29 * size, up: 0.03 * fly, turn: -0.22, tx: 0, tz: -0.5 * fly, flat: 1, out: 0.64 },
+    };
+  }
+
   // Off the floor: both knees pulled up, one foot reaching for the landing
   function tucked(way, go, lead) {
     const x = -Math.sin(way), z = -Math.cos(way), left = (1 + lead) / 2;
@@ -174,12 +186,22 @@
   }
 
   // ---------- Fitting a body to a pose ----------
-  let T, soft = 1, DOWN, UP, X, a, c, d, e, hips, ankle, dir, line, spare, pelvis, inverse, chest, chestWas, headWas, armL, armR, sole, shin, plant, roll;
+  let T, soft = 1, DOWN, UP, X, ARMS, a, c, d, e, hips, ankle, dir, line, spare, pelvis, inverse, chest, chestWas, headWas, armL, armR, sole, shin, plant, roll;
   function init() {
     T = window.THREE;
     [a, c, d, e, hips, ankle, dir] = Array.from({ length: 7 }, () => new T.Vector3());
     [line, spare, pelvis, inverse, chest, chestWas, headWas, armL, armR, sole, shin, plant, roll] = Array.from({ length: 13 }, () => new T.Quaternion());
     DOWN = new T.Vector3(0, -1, 0); UP = new T.Vector3(0, 1, 0); X = new T.Vector3(1, 0, 0);
+    // Someone staggered: which way each part of their arms points, as [right, up, back]. The sword trails, and the other hand is open, thumb down
+    ARMS = { R: armOf([0.57, -0.81, 0.14], [0.55, -0.83, -0.08], null, [0.5, -0.565, 0.655]), L: armOf([-0.84, -0.51, -0.18], [-0.75, -0.4, -0.53], [-0.91, -0.06, -0.4], [-0.19, -0.89, -0.41]) };
+  }
+  // An arm out of that: upper half, lower half, fingers (or nothing, for a fist) and whatever is at the thumb's end of it
+  function armOf(upper, lower, fingers, thumb) {
+    const v = (q) => new T.Vector3(...q).normalize(), u = v(upper), f = v(lower), turned = (x, y) => new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, x.clone().cross(y)));
+    const side = u.clone().cross(f).normalize(), arm = turned(side, u.clone().negate()), elbow = new T.Quaternion().setFromAxisAngle(X, u.angleTo(f)), back = v(thumb).negate();
+    const y = v(fingers || lower).negate(); // a fist turns as little as it can
+    if (fingers) back.addScaledVector(y, -back.dot(y)).normalize(); else y.addScaledVector(back, -y.dot(back)).normalize();
+    return { arm, elbow, hand: arm.clone().multiply(elbow).invert().multiply(turned(y.clone().cross(back), y)) };
   }
   const KEEP = ['rig', 'chest', 'head', 'armL', 'armR', 'elbowL', 'elbowR', 'handL', 'handR', 'legL', 'legR', 'kneeL', 'kneeR', 'footL', 'footR'];
 
@@ -279,6 +301,12 @@
       arm.quaternion.slerp(armL, 1 - free); elbow.quaternion.slerp(armR, 1 - free);
       hand.quaternion.slerp(spare.identity(), free);
     }
+    if (low.flung > 0.001) for (const [n, k] of [['R', 1], ['L', -1]]) {
+      if (n === 'L' && b.rope) continue; // holding on to it
+      const A = ARMS[n], w = low.flung, lift = k * (0.32 * low.kick + 0.065 * Math.sin(low.rock * 2.3 + k)); // flies up, and sinks back
+      j[`arm${n}`].quaternion.slerp(line.copy(inverse).multiply(spare.setFromAxisAngle(d.set(0, 0, 1), lift)).multiply(A.arm), w);
+      j[`elbow${n}`].quaternion.slerp(A.elbow, w); j[`hand${n}`].quaternion.slerp(low.grips[n] ? spare.identity() : A.hand, w); // a gun stays in line with the arm
+    }
     low.hips.copy(hips); low.pelvis.copy(pelvis); low.chest.copy(chest);
     a.copy(DOWN).applyQuaternion(chest).applyQuaternion(spare.copy(headWas).invert()); // the line of the back, as the head sees it
     low.nape = Math.min(0, Math.atan2(-a.z, -a.y));
@@ -303,9 +331,9 @@
     return { x, z: Math.asin(clamp(d.x, -1, 1)), sx, sz };
   }
 
-  // Angles that let something hang straight down when the hips lean
-  function plumb(v) {
-    d.copy(DOWN).applyQuaternion(spare.copy(v.low.pelvis).invert());
+  // Angles that let something hang straight down when the hips lean, or the chest
+  function plumb(v, from = v.low.pelvis) {
+    d.copy(DOWN).applyQuaternion(spare.copy(from).invert());
     return { x: Math.atan2(-d.z, -d.y), z: Math.atan2(d.x, -d.y) };
   }
 
@@ -314,8 +342,9 @@
   function track(v, b, dt) {
     if (!T) init();
     const s = v.low || (v.low = {
-      w: 0, slide: 0, air: 0, wall: 0, nx: 1, nz: 0, wx: -1, wz: 0, climb: 0, at: [0, 0, 0, 0, 0, 0, 0], go: 0, way: 0, lead: -1, side: -1, step: 0, free: 1, kept: null, nape: 0, knee: { L: 0, R: 0 }, hips: new T.Vector3(), pelvis: new T.Quaternion(), chest: new T.Quaternion(),
+      w: 0, slide: 0, air: 0, wall: 0, nx: 1, nz: 0, wx: -1, wz: 0, climb: 0, at: [0, 0, 0, 0, 0, 0, 0, 0], go: 0, way: 0, lead: -1, side: -1, step: 0, free: 1, kept: null, nape: 0, knee: { L: 0, R: 0 }, hips: new T.Vector3(), pelvis: new T.Quaternion(), chest: new T.Quaternion(),
       run: 0, plant: 1, fly: 0, dash: 0, fall: 0, dip: 0, vy: 0, hop: 1, brace: 0, speed: 0, tx: 0, tz: 0, far: 0, x: 0, z: -1, rev: 0, back: 0, turn: 0, sx: 0, sz: 0, px: 0, pz: 0,
+      reel: 0, flung: 0, kick: 0, rock: 0, grips: {},
     }), j = v.joints;
     if (s.kept) {
       for (const n of KEEP) j[n].rotation.copy(s.kept[n]);
@@ -333,7 +362,8 @@
     const ramp = (i, on, secs, snap) => { s.at[i] = snap ? +!!on : clamp(s.at[i] + (on ? dt : -dt) / secs, 0, 1); return smooth(s.at[i]); };
     s.w = ramp(0, down, down ? 0.15 : 0.18); s.slide = ramp(1, b.sliding, 0.17, fresh); s.air = ramp(2, !b.grounded, 0.17, fresh);
     s.go = ease(s.go, clamp(sp / 4.5, 0, 1), 10, dt);
-    s.free = ease(s.free, b.rope || b.reloading || b.parryAge < b.guardEnd || b.reeling ? 0 : 1, 14, dt);
+    const reel = b.reeling && !b.wall; // somebody on a wall keeps running along it
+    s.free = ease(s.free, b.rope || b.reloading || b.parryAge < b.guardEnd || reel ? 0 : 1, 14, dt);
 
     // On their feet: the stride they are taking, as a direction and a length in their own space. Turning back on themselves
     // brings their feet together first, and then out the other way.
@@ -357,7 +387,9 @@
     s.wall = ramp(6, b.wall, b.wall ? 0.13 : 0.16, still); s.climb = ease(s.climb, clamp(b.vel.y / Math.max(sp, 4), -0.4, 0.4), 12, dt);
     s.dip = ease(s.dip, 0, 9, dt); s.fall = ease(s.fall, smooth((-b.vel.y - 1) / 7), 10, dt);
     s.fly = ramp(3, !b.grounded, b.grounded ? 0.12 : 0.14, still); s.dash = ramp(4, b.grounded && sp > 18, 0.09, still);
-    const want = b.state === 'lunge' || b.reeling ? 0 : b.grounded ? Math.max(smooth(s.speed / 1.3), smooth(s.dip * 20)) : 1;
+    if (reel) { if (!s.at[7]) { s.kick = b.brokenT > 0.3 ? 0 : 1; s.rock = 0; } s.kick *= Math.exp(-dt / 0.17); }
+    s.rock += dt; s.reel = ramp(7, reel, reel ? 0.1 : 0.24);
+    const want = b.state === 'lunge' || reel ? 0 : b.grounded ? Math.max(smooth(s.speed / 1.3), smooth(s.dip * 20)) : 1;
     s.at[5] += clamp(want - s.at[5], -dt / 0.16, dt / 0.13); s.run = smooth(s.at[5]);
     // Leaning into it as they speed up, and back as they stop
     s.sx = ease(s.sx, vx, 6, dt); s.sz = ease(s.sz, vz, 6, dt);
@@ -373,7 +405,7 @@
 
   // After it: bend that into whatever they are doing
   function pose(v, b) {
-    const s = v.low, j = v.joints, all = s.w + (1 - s.w) * s.run;
+    const s = v.low, j = v.joints, feet = s.w + (1 - s.w) * s.run, all = 1 - (1 - feet) * (1 - (s.flung = s.reel * (1 - s.w)));
     if (all < 0.001) { s.pelvis.identity(); s.chest.identity(); return; }
     s.kept = { y: j.rig.position.y, at: j.head.position.clone() };
     for (const n of KEEP) s.kept[n] = j[n].rotation.clone();
@@ -382,10 +414,11 @@
     if (s.w >= 0.001) {
       if (P && s.air > 0.005) P = blend(P, tucked(s.way, s.go, s.lead), s.air);
       if (s.slide > 0.005) { const S = sliding(s.way, s.lead); P = P ? blend(P, S, s.slide) : S; }
-      if (up) P = { ...blend(up, P, s.w / all), hand: P.hand };
+      if (up) P = { ...blend(up, P, s.w / feet), hand: P.hand };
     }
-    if (s.wall > 0.005) { const W = walling(s, j.legL.position.y, legs(j)); P = s.wall > 0.995 ? W : { ...blend(P, W, s.wall), hand: P.hand ? blend(P.hand, W.hand, s.wall) : W.hand }; }
-    fit(v, b, P, all, s.free * Math.max(s.w, s.wall));
+    if (s.wall > 0.005) { const W = walling(s, j.legL.position.y, legs(j)); P = !P || s.wall > 0.995 ? W : { ...blend(P, W, s.wall), hand: P.hand ? blend(P.hand, W.hand, s.wall) : W.hand }; }
+    if (!P || s.flung > 0.001) { const R = reeling(s, j.legL.position.y, legs(j)); P = P ? { ...blend(R, P, 1 - s.flung / all), hand: P.hand } : R; }
+    fit(v, b, P, all, P.hand ? s.free * Math.max(s.w, s.wall) : 0); // on their feet the free hand has nowhere to be
   }
   function upright(s, tall, size) {
     let P = s.fly > 0.995 ? null : running(s, tall, size);

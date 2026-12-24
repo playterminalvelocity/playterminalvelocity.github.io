@@ -394,7 +394,8 @@
     return [1.3 + TV.clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.6, 1.2) * 0.2, TV.clamp(-Math.atan2(Math.sin(side), Math.cos(side)), -0.7, 0.5)];
   }
 
-  // Open to a finisher: whatever they wear goes blood red, and glows. Then back to its own colours
+  // Destabilized: whatever they wear goes blood red, and glows. Then back to its own colours. Someone whose slash was parried
+  // is open to a finisher as well, but keeps theirs
   function redden(v, on) {
     if (on) v.dye = v.flash.map((m) => m.color.clone());
     v.flash.forEach((m, i) => { m.color.copy(v.dye[i]); if (on) { m.color.r *= 0.6; m.color.g *= 0.04; m.color.b *= 0.06; } });
@@ -416,7 +417,7 @@
       const low = TV.Stance.track(v, b, dt); // how far down they are. Only players crouch and slide
 
       const winding = b.state === 'windup', k = winding ? 1 - b.t / (b.windFor || b.k.windup) : 0;
-      const hurt = b.hurtT > 0 ? 0.7 : 0, red = b.state === 'stagger' && !hurt ? 0.2 + (calm.matches ? 0 : 0.07 * Math.sin(clock * 9)) : 0;
+      const hurt = b.hurtT > 0 ? 0.7 : 0, red = b.destabilized && !hurt ? 0.2 + (calm.matches ? 0 : 0.07 * Math.sin(clock * 9)) : 0;
       if (!!red !== !!v.dye) redden(v, red);
       for (const m of v.flash) if (red) m.emissive.setRGB(red, 0, red * 0.04); else m.emissive.setScalar(hurt);
       v.eyes.visible = b.attacking && Math.sin(clock * 40) > -0.3 || b.state === 'lunge' || b.state === 'roar';
@@ -439,7 +440,7 @@
         else { rx = Math.PI / 2 + (b.rope ? Math.min(b.pitch, 0.15) : b.pitch); rz = 0; } // looking up a rope doesn't drag the gun up too
         swings = blade && !guard && (b.slash === 2 ? b.slashAge > 0.09 && b.slashAge < 0.24 : b.slashAge > 0.03 && b.slashAge < 0.19);
         if (b.rope) [lx, lz] = ropeArm(b, v.root.position, 1.35 - low * 0.65);
-        if (b.reeling) { rx = -0.5; lx = -0.3; cut = null; swings = false; }
+        if (b.reeling) { cut = null; swings = false; } // the pose is in stance.js
         else if (b.state === 'stagger') { // they can still run, but that is all
           [rx, rz, wx, wz] = LIMP; rz = -rz; cut = null; swings = false; fast = 10; lean = -0.14;
           if (!b.rope) { lx = 0.08; lz = 0.12; }
@@ -451,7 +452,7 @@
           move: [0.95, 0.55, 0.35, 0.25], roar: [0.5, -0.9, 0.5, -0.9], dodge: [0.4, -0.4, 0.3, 0.2], guard: [1.75, 0.95, 1.1, 0.7],
           windup: b.next === 'slash' ? (second ? [1.3, 1.1, 0.4, 0.2] : [1.6, -0.35, 0.4, 0.2]) : b.next === 'zip' ? [0.4, 0, 1.45, 0] : [0.5, 0.1, 1.57, 0],
           burst: [0.5, 0.1, Math.PI / 2 + Math.asin(TV.clamp(b.aim.y, -1, 1)), 0], lunge: second ? [1.5, -1.1, 0.2, 0.1] : [0.6, 0.5, 0.2, 0.1],
-          zip: [0.3, -0.3, 1.45, 0], recover: [0.35, 0, 0.25, 0.1], stagger: [-0.5, 0.2, -0.3, 0.3],
+          zip: [0.3, -0.3, 1.45, 0], recover: [0.35, 0, 0.25, 0.1],
         }[b.state] || [0.5, 0, 0.3, 0.2];
         whiten(v.sword, b.state === 'guard' ? 1 : 0, 0.5, b.state === 'lunge' || (winding && b.next === 'slash') ? 1 : DIM);
         if (b.state === 'guard') { cut = WARD; [rx, rz, wx, wz] = cut; rz = -rz; lx = 0.7; lz = 0.35; fast = 45; }
@@ -462,7 +463,7 @@
       } else if (b.type === 'duelist') {
         const pose = {
           move: [1.15, 0.75, 0.6, 0.3], windup: [1.6, -0.35, 0.4, 0.2], lunge: [0.7, -0.1, 0.2, 0.1],
-          recover: [0.35, 0, 0.25, 0.1], stagger: [-0.5, 0.2, -0.3, 0.3],
+          recover: [0.35, 0, 0.25, 0.1],
         }[b.state] || [0.4, 0, 0.3, 0.2];
         [rx, rz, lx, lz] = pose;
         if (winding) wx = 0.5; // blade up by the shoulder
@@ -479,7 +480,7 @@
       const ease = Math.min(1, dt * fast);
       TV.Figures.move(v, b, { rx, rz, lx, lz, wx, wz, cut, lean, arch, low, sp, ease, dt, clock });
       if (v.pose) v.pose();
-      v.root.rotation.x = lerp(v.root.rotation.x, b.reeling ? 0.25 : lean, ease);
+      v.root.rotation.x = lerp(v.root.rotation.x, lean, ease);
       follows(v, swings, dt);
       if (v.rope) {
         v.rope.visible = !!b.rope;

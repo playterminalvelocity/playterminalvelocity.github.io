@@ -34,6 +34,7 @@
     if (m) o = { ...o, h: o.h * 0.87, lash: o.lash * 0.88 };
     if (mood === 'angry') o = { ...o, h: o.h * 0.8, size: o.size * 0.9, droop: o.droop + 6, tilt: o.tilt - 5, frown: o.frown + 22 };
     if (tight) o = { ...o, h: o.h * 1.12, size: o.size * 0.78, frown: -14 };
+    if (mood === 'strain') o = { ...o, h: o.h * 0.96, size: o.size * 0.8, tilt: o.tilt - 2, frown: o.frown + 17 };
     const brow = (y, bend, dip = 0) => { g.strokeStyle = o.brow; g.lineWidth = m ? 13 : 8; g.beginPath(); g.moveTo(-38, y + bend + (m ? 8 : 0)); g.quadraticCurveTo(10, y - (m ? 9 : 20) + dip, 50, y - bend * 0.3 + (m ? 4 : -2)); g.stroke(); };
     const socket = () => { if (!o.socket) return; const h = g.createRadialGradient(0, 8, 10, 0, 8, 84); h.addColorStop(0, o.socket); h.addColorStop(1, o.socket.replace(/[\d.]+\)$/, '0)')); g.fillStyle = h; g.fillRect(-90, -80, 180, 180); };
     g.save(); g.translate(256 + s * GAP, EY); g.scale(s * (o.big || 1), o.big || 1); // draw the right eye, mirror it for the left
@@ -111,7 +112,14 @@
     const [mid, end, start = 0, half = 20] = o.mouth;
     g.strokeStyle = 'rgba(120,64,62,.55)'; g.lineWidth = 4; g.beginPath(); g.moveTo(254, 272); g.lineTo(259, 280); g.stroke(); // nose
     g.strokeStyle = o.lips || (o.bold ? 'rgba(28,10,12,.92)' : 'rgba(110,42,48,.85)'); g.lineWidth = o.bold ? 7 : 5;
-    if (mood === 'angry' || mood === 'hurt') { // bared teeth, or an open mouth
+    if (mood === 'strain') { // teeth clenched, one side of the mouth pulled further than the other
+      g.translate(256, 324); g.scale(1.24, 1.12); g.translate(-256, -324);
+      const m = new Path2D(); m.moveTo(226, 319); m.quadraticCurveTo(252, 308, 284, 314); m.quadraticCurveTo(288, 330, 270, 337); m.quadraticCurveTo(246, 342, 230, 333); m.quadraticCurveTo(222, 327, 226, 319);
+      g.save(); g.clip(m); g.fillStyle = '#2a0a10'; g.fillRect(216, 300, 80, 48); g.fillStyle = '#e9e4e0'; g.fillRect(216, 304, 80, 19); g.fillRect(216, 330, 80, 14);
+      g.strokeStyle = 'rgba(60,20,26,.55)'; g.lineWidth = 2; for (let x = 233; x < 288; x += 10) { g.beginPath(); g.moveTo(x, 304); g.lineTo(x, 323); g.moveTo(x + 4, 330); g.lineTo(x + 4, 344); g.stroke(); } g.restore();
+      g.strokeStyle = o.lips || 'rgba(110,42,48,.85)'; g.lineWidth = o.lips ? 7 : 4; g.stroke(m);
+      g.strokeStyle = 'rgba(90,44,46,.45)'; g.lineWidth = 4; g.beginPath(); g.moveTo(300, 300); g.quadraticCurveTo(309, 314, 303, 330); g.moveTo(212, 304); g.quadraticCurveTo(204, 316, 209, 330); g.stroke(); // creases beside it
+    } else if (mood === 'angry' || mood === 'hurt') { // bared teeth, or an open mouth
       const w = mood === 'angry' ? 30 : 15, h = mood === 'angry' ? 13 : 17, m = new Path2D();
       m.moveTo(256 - w, 322); m.quadraticCurveTo(256, 322 - h * (mood === 'angry' ? 0.7 : 1.1), 256 + w, 322); m.quadraticCurveTo(256 + w * 0.8, 322 + h, 256, 322 + h); m.quadraticCurveTo(256 - w * 0.8, 322 + h, 256 - w, 322);
       g.fillStyle = '#2a0a10'; g.fill(m);

@@ -37,12 +37,13 @@
       this.state = 'move'; this.t = 0; this.hurtT = 0; this.k = { finisher: D.finisher };
       this.weapon = 0; this.slash = 0; this.slashAge = 9; this.parryAge = 9; this.guardEnd = 0; this.rope = null;
       this.wall = null; // the way the wall they are running along faces
-      this.brokenT = 9; // how long they have been destabilized
+      this.brokenT = 9; this.slowest = 9; this.running = false; // destabilized: for how long, the slowest they have gone since, and whether they are on the move
       this.buf = []; this.off = null; this.last = -1; this.aim = { x: 0, y: 0, z: -1 };
     }
     get attacking() { return false; }
     get open() { return this.state === 'stagger' && !this.dead; }
-    get reeling() { return this.state === 'stagger' && this.brokenT < 0.45; } // only at first. Then they can run
+    get destabilized() { return this.state === 'stagger'; }
+    get reeling() { return this.state === 'stagger' && !this.running; }
     eye() { return { x: this.pos.x, y: this.pos.y + this.h * 0.86, z: this.pos.z }; }
     blocks() { return false; }
     guards() { return false; }
@@ -69,7 +70,7 @@
       if (back) { this.pos = { ...this.buf[0].p }; this.prev = { ...this.pos }; }
       const f = whole(d[11], 0, 255);
       this.grounded = !!(f & 1); this.sliding = !!(f & 2); this.h = f & 4 ? C.move.crouchH : C.move.standH;
-      if (f & 8 && this.state !== 'stagger') this.brokenT = 0;
+      if (f & 8 && this.state !== 'stagger') { this.brokenT = 0; this.slowest = 99; this.running = false; }
       this.state = f & 8 ? 'stagger' : 'move'; this.reloading = !!(f & 16);
       this.wall = f & 32 ? FACING[f >> 6] : null;
       this.weapon = d[12] === 1 ? 1 : 0;
@@ -91,6 +92,11 @@
       for (const q of ['x', 'y', 'z']) {
         this.pos[q] = a.p[q] + (c.p[q] - a.p[q]) * k;
         this.vel[q] = a.v[q] + (c.v[q] - a.v[q]) * k;
+      }
+      if (this.state === 'stagger') { // the blow throws them back first. After that they can run, and they reel whenever they don't
+        const sp = Math.hypot(this.vel.x, this.vel.z), off = !this.grounded || this.h < C.move.standH;
+        if (this.brokenT > 0.3) this.slowest = Math.min(this.slowest, sp);
+        this.running = this.running ? sp > 1 || off : this.brokenT > 0.5 && sp > this.slowest + 1.5 || this.brokenT > 1 && (sp > 2.5 || off);
       }
       const ahead = TV.clamp(at - c.t, 0, 0.12); // an update is late: carry on briefly
       this.pos.x += c.v.x * ahead; this.pos.z += c.v.z * ahead;
