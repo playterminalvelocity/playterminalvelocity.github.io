@@ -15,12 +15,12 @@
   // A surface with a shape carved into it. at(y, a, out): a point that far outside what it goes round, y0, y1: where it starts and
   // stops, which can change with the angle, out, shade: how far each place stands out, and how light it is. row: which height each
   // row is at, if not evenly from one to the other
-  const at4 = (v, y, a, t) => (typeof v === 'function' ? v(y, a, t) : v), of = (v, q) => (typeof v === 'function' ? v(q) : v);
+  const at4 = (v, y, a, t) => (typeof v === 'function' ? v(y, a, t) : v), of = (v, q, u) => (typeof v === 'function' ? v(q, u) : v); // u: how far along the row, from 0 to 1
   function carve(b, at, [y0, y1, rows], [a0, a1, cols], out, shade, color, o = {}) {
     const pts = [], mid = [], shades = [];
     for (let r = 0; r <= rows; r++) {
       const k = r / rows, t = k ** (o.bias || 1), c = V(0, 0, 0), from = of(a0, k), to = of(a1, k);
-      for (let i = 0; i <= cols; i++) { const a = mix(from, to, i / cols), y = o.row ? o.row(k, a) : mix(of(y0, a), of(y1, a), t), p = at(y, a, at4(out, y, a, t)); c.add(p); pts.push(p); shades.push(at4(shade, y, a, t)); }
+      for (let i = 0; i <= cols; i++) { const a = mix(from, to, i / cols), y = o.row ? o.row(k, a) : mix(of(y0, a, i / cols), of(y1, a, i / cols), t), p = at(y, a, at4(out, y, a, t)); c.add(p); pts.push(p); shades.push(at4(shade, y, a, t)); }
       mid.push(o.mid ? o.mid(c.y / (cols + 1)) : c.divideScalar(cols + 1));
     }
     patch(b, pts, mid, cols, rows, a1 - a0 > 6.28, shades, { color, uv: [0, 0], ...o });
@@ -57,11 +57,12 @@
   const inner = () => (K.x.coat && !K.x.closed ? K.x.under : K.x.bulk);
   // The front of a jacket, and its lapels, folded back along the edges. edge(y): how far those are from the middle
   const open = (edge, low) => ({ a0: (t) => edge(mix(0.41, low, t)), a1: (t) => TAU - edge(mix(0.41, low, t)) });
-  function lapels(b, color, line, edge, [top, notch, low], wide, grow = 0.02) {
+  function lapels(b, color, line, edge, [top, notch, low], wide, grow = 0.02, o = {}) { // o.trim: what the lines along them are drawn on
+    const e = o.trim || b;
     for (const s of LR) for (const [y0, y1, w] of [[top, notch + 0.012, (t) => wide * (0.52 + 0.2 * t)], [notch, low, (t) => wide * (1 - t) ** 0.72 * (1 + 0.12 * Math.sin(t * PI))]]) {
       const R = layer(0.006, grow, y0, y1), y = (t) => mix(y0, y1, t), a0 = (t) => s * edge(y(t)), a1 = (t) => a0(t) + s * w(t);
-      loft(b, R, { a0, a1, seg: 6, sub: 3, box: 2.1, color }); trim(b, R, { box: 2.1 }, a1, 0.0026, line);
-      const end = y0 === top ? 1 : 0, r = outlineAt(torso(0.006), y(end), grow + 0.002); seam(b, turn(a0(end), a1(end), 6, (a) => surface(r, { box: 2.1 }, 0, a).p), 0.0026, line, { centre: V(0, y(end), 0) });
+      loft(b, R, { a0, a1, seg: 6, sub: 3, box: 2.1, color, ...o }); trim(e, R, { box: 2.1 }, a1, 0.0026, line);
+      const end = y0 === top ? 1 : 0, r = outlineAt(torso(0.006), y(end), grow + 0.002); seam(e, turn(a0(end), a1(end), 6, (a) => surface(r, { box: 2.1 }, 0, a).p), 0.0026, line, { centre: V(0, y(end), 0) });
     }
   }
   // ---------- Ossuary: armour grown out of bones ----------
@@ -460,10 +461,10 @@
   });
 
   // A ring of sheepskin round something. w: how thick
-  function fluff(b, [y, rx, rz, x = 0, z = 0], w, R) {
-    const n = 40, m = 10, lump = Array.from({ length: n * m }, () => R()), pts = [], mid = [], shades = [];
+  function fluff(b, [y, rx, rz, x = 0, z = 0], w, R, o = {}) {
+    const n = o.n || 40, m = 10, lump = Array.from({ length: n * m }, () => R()), pts = [], mid = [], shades = [];
     for (let r = 0; r <= m; r++) { const v = r / m * TAU, c = Math.cos(v), h = Math.sin(v); mid.push(V(x, y, z)); for (let i = 0; i <= n; i++) { const a = i / n * TAU, l = lump[r % m * n + i % n], k = w * (0.82 + l * 0.42); pts.push(V(x + Math.sin(a) * (rx + c * k), y + h * k * 1.15, z - Math.cos(a) * (rz + c * k))); shades.push(0.7 + l * 0.42 + h * 0.12); } }
-    patch(b, pts, mid, n, m, true, shades, { color: SNOW, uv: [14, 1] });
+    patch(b, pts, mid, n, m, true, shades, { color: SNOW, uv: [14, 1], ...o });
   }
 
   // Six panels, a stiff peak, and muffs over the ears
@@ -565,4 +566,6 @@
     ribbon(c, [[-0.1 * w, 0.4, 0.075], [-0.108 * w, 0.412, 0.0], [-0.1 * w, 0.37, -0.08 - x.bulk * 0.8], [-0.06, 0.28, zf(0.28)], [0.01, 0.17, zf(0.17)], [0.085 * s, 0.07, zf(0.07) * 0.93], [0.145 * s + x.bulk * 0.6, -0.005, -0.045]], 0.0185, 0x1b1d24, 1);
     const p = V(0.01, 0.17, zf(0.17) - 0.004); slab(gl, 0.044, 0.05, 0.01, 0.004, rim, p.x, p.y, p.z, 0, 0, 0.62);
   } };
+
+  Object.assign(K, { smooth, dome, hill, around, body, inside, carve, drop, torn, seam, turn, claw, stud, place, chain, inner, open, lapels, fluff }); // for nocturne.js
 })();

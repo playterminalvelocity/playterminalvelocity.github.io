@@ -37,7 +37,8 @@
     const r = outlineAt(torso(0), y, grow), a = Math.asin(Math.min(1, (Math.abs(px) / r[1]) ** 1.05));
     return surface(r, { box: 2.1 }, 0, Math.sign(px) * (back ? PI - a : a)).p;
   };
-  const front = (y) => { const r = outlineAt(torso(0), y, x.bulk); return r[2] - r[4]; }; // how far their front sticks out, clothes included
+  const shell = (y) => (x.shell ? x.shell(y) : outlineAt(torso(0), y, x.bulk)); // the outline of all they have on. A coat that keeps a shape of its own brings x.shell
+  const front = (y) => { const r = shell(y); return r[2] - r[4]; }; // how far their front sticks out, clothes included
 
   // Colours are given as the piece comes. Dyed, each keeps its lightness next to the main one.
   const light = (h) => (h >> 16 & 255) * 0.3 + (h >> 8 & 255) * 0.59 + (h & 255) * 0.11 + 4;
@@ -81,6 +82,7 @@
   // The bottom edge of a top worn loose over the trousers
   function hem(f, color, g, low, flare = 0, o = {}) {
     const [, w, d] = outlineAt(torso(g), -0.06), e = (y, k) => [y, w + k, d + k];
+    x.loose = true;
     loft(f.on('chest', o.mat), [e(-0.03, 0.001), e(-0.08, 0.008 + flare * 0.4), e(low + 0.008, 0.013 + flare), e(low, 0.008 + flare)], { color, seg: 26, sub: 4, box: 2.1, wrinkle: { n: 10, amp: 0.02 }, ...o });
   }
 
@@ -770,7 +772,7 @@
     T = window.THREE; B = BUILDS[l.build];
     const f = new Fig(), piece = (s) => PIECES[s][l[s]] || {}, all = Object.keys(TV.Looks.SLOTS).map(piece), coat = piece('coat'), hat = piece('hat');
     x = { build: l.build, edge: l.edge, skin: TV.Looks.TONES[l.tone], look: l, coat: !!coat.cut, tails: !!coat.tails, high: !!coat.high, closed: !!coat.closed, wide: !!piece('legs').wide, tall: piece('feet').tall || 0, skirt: !!piece('legs').skirt, thick: piece('legs').thick || 0, hood: !!hat.hood, cap: !!hat.cap, shut: !!hat.shut, collar: Math.max(0, ...all.map((p) => p.collar || 0)),
-      bulk: 0, under: 0, buttoned: false, leg: null, knee: null, sleeve: null, puff: 0, bare: false, glove: null, palm: null, hair: 0 };
+      bulk: 0, under: 0, loose: false, buttoned: false, leg: null, knee: null, sleeve: null, puff: 0, bare: false, glove: null, palm: null, hair: 0 };
     f.joint('rig', null, 0, 0, 0); f.joint('chest', 'rig', 0, 1.0, 0); f.joint('head', 'chest', 0, 0.69, 0);
     for (const [n, s] of SIDES) {
       f.joint(`leg${n}`, 'rig', s * 0.088, 0.9, 0); f.joint(`knee${n}`, `leg${n}`, 0, -0.41, 0);
@@ -800,7 +802,7 @@
 
   // What heads.js and crew.js need: whoever is being dressed, and the tools above
   const cut = {
-    get T() { return T; }, get B() { return B; }, get x() { return x; }, get dyed() { return dye !== null; }, SIDES, V, ink, outlineAt, torso, layer, fit, chestAt, front, upper, fore, cuff, sleeves, trunk, collar, hem,
+    get T() { return T; }, get B() { return B; }, get x() { return x; }, get dyed() { return dye !== null; }, SIDES, V, ink, outlineAt, torso, layer, fit, chestAt, shell, front, upper, fore, cuff, sleeves, trunk, collar, hem,
     jacket, pants, bind, waist, belt, shoes, laces, strap, hang, room, feathers, ribbon, ring, spike, print, pattern,
   };
   TV.Clothes = { build, fist, PIECES, cut };

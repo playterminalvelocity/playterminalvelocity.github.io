@@ -66,6 +66,7 @@
     // Places on the body, wherever a crouch or slide has put it
     root.updateMatrixWorld(true);
     const spot = (n, x, y, z) => root.worldToLocal(root.getObjectByName(n).localToWorld(new T.Vector3(x, y, z)));
+    TV.Wings.shed(root, 9, vel.x * 0.6 + d.x * 5, 2, vel.z * 0.6 + d.z * 5, 1.5);
     const waist = spot('chest', 0, -0.05, 0), up = spot('chest', 0, 1, 0).sub(spot('chest', 0, 0, 0)).normalize();
 
     if (!info.melee) {
@@ -121,7 +122,7 @@
       if (c.limp) {
         const t = Math.min(1, c.age / 0.3), k = t * t * (3 - 2 * t);
         for (const [j, from, to] of c.limp) j.quaternion.slerpQuaternions(from, to, k);
-        if (c.root.userData.pose) c.root.userData.pose();
+        if (c.root.userData.pose) c.root.userData.pose(k);
         if (t === 1) c.limp = null;
       }
 

@@ -246,7 +246,7 @@
     armL.copy(chestWas).multiply(j.armL.quaternion); armR.copy(chestWas).multiply(j.armR.quaternion);
     const drop = j.rig.position.y;
 
-    hips.set(P.hips.x * w, mix(tall + drop, P.hips.y, w), P.hips.z * w);
+    hips.set(P.hips.x * w, mix(tall + drop, P.hips.y, w) - Math.min(0.13, Math.hypot(low.rx, low.rz) * 0.17) * w, P.hips.z * w); // deeper in the knees on a hill, for the foot further down
     lean(pelvis, P.tilt.x, P.tilt.z, P.turn); pelvis.slerp(spare.identity(), 1 - w);
     j.rig.quaternion.copy(pelvis);
     j.rig.position.copy(hips).sub(d.set(0, tall, 0).applyQuaternion(pelvis));
@@ -264,10 +264,10 @@
       for (let pass = 0; pass < 2; pass++) { // the second knows which way the shin ended up
         sole.copy(plant);
         if (pass) sole.slerp(shin, 1 - f.flat);
-        const rest = f.up + reaches(sole, s);
+        const hill = (f.x * low.rx + f.z * low.rz) * w, rest = f.up + hill + reaches(sole, s);
         sole.slerp(spare.setFromAxisAngle(X, soleWas), 1 - w);
         ankle.set(mix(leg.position.x, f.x, w), mix(wy, rest, w), mix(wz, f.z, w));
-        if (b.grounded) ankle.y = Math.max(ankle.y, reaches(sole, s));
+        if (b.grounded) ankle.y = Math.max(ankle.y, hill + reaches(sole, s));
         if (low.wall) { const r = reaches(sole, s, low.wx, 0, low.wz) * low.wall; ankle.x -= low.wx * r; ankle.z -= low.wz * r; } // the boot touches the wall, not the ankle
         ankle.x -= hx; ankle.y -= hy; ankle.z -= hz;
         out = bend(leg, knee, l2, ankle.applyQuaternion(inverse), 1, want, hy + low.wall, low.knee[n]); // no floor to keep off on a wall
@@ -283,7 +283,7 @@
     inverse.copy(chest).invert(); // from here on, into the chest's space
 
     // The head stays level, and the neck takes half the bend
-    j.head.quaternion.copy(inverse).multiply(headWas.slerp(spare.setFromAxisAngle(X, (b.pitch || 0) * 0.7), w));
+    j.head.quaternion.copy(inverse).multiply(headWas.slerp(spare.setFromAxisAngle(X, (b.pitch || 0) * 0.7 - low.nose), w));
     const up = j.head.position.y;
     j.head.position.lerp(d.set(0, 0.22, 0).applyQuaternion(spare.identity().slerp(j.head.quaternion, 0.5)).add(e.set(0, up - 0.22, 0)), w);
 
@@ -313,6 +313,20 @@
   }
 
   // ---------- Loose clothes ----------
+  // What cloth and feathers could sink into: the floor, and the wall they are on. Planes in their own space: which way each faces, and how far it is from between their feet
+  function solid(s) {
+    s.planes.length = 0;
+    if (s.fly < 0.5 && (s.w > 0.02 || s.flung > 0.02 || Math.abs(s.rx) + Math.abs(s.rz) > 0.2)) s.planes.push([-s.rx, 1, -s.rz, -0.015]);
+    if (s.wall > 0.3) s.planes.push([-s.wx, 0, -s.wz, GAP - 0.03]);
+  }
+  // The same planes, as something hanging on one of their joints sees them
+  function against(v, g) {
+    if (!v.low || !v.low.planes.length) return v.low ? v.low.planes : [];
+    spare.copy(g.quaternion); a.copy(g.position);
+    for (let o = g.parent; o && o !== v.root; o = o.parent) { spare.premultiply(o.quaternion); a.applyQuaternion(o.quaternion).add(o.position); }
+    spare.invert();
+    return v.low.planes.map(([x, y, z, off]) => { d.set(x, y, z).normalize(); const far = d.dot(a) + off; d.applyQuaternion(spare); return [d.x, d.y, d.z, far]; });
+  }
   const length = (g) => { // how far a piece hangs down
     if (!g.userData.len) { let y = 0.1; for (const m of g.children) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); y = Math.max(y, -m.geometry.boundingBox.min.y); } g.userData.len = y; }
     return g.userData.len;
@@ -320,7 +334,7 @@
   // Where a coat or scarf goes in a low pose: angles for its joint, and how flat it lies. It trails behind
   // the way they are moving (ahead and side are speeds forward and to the left) and along the floor, not through it.
   function hang(v, g, ahead, side) {
-    const s = v.low, coat = g.name === 'coat', hip = coat || g.name === 'gear', from = hip ? s.hips.y : a.copy(g.position).applyQuaternion(s.chest).add(s.hips).y + 0.09;
+    const s = v.low, coat = g.name === 'coat', hip = coat || g.name === 'gear', from = g.userData.on ? a.copy(g.position).setY(g.position.y - 0.9).applyQuaternion(s.pelvis).add(s.hips).y : hip ? s.hips.y : a.copy(g.position).applyQuaternion(s.chest).add(s.hips).y + 0.09;
     d.set(side, 0, Math.max(ahead, 0) + 2).normalize();
     const up = Math.max(Math.acos(clamp((from - 0.1) / length(g), 0, 1)), Math.min(1.2, Math.hypot(ahead, side) * 0.06));
     d.multiplyScalar(Math.sin(up)); d.y = -Math.cos(up);
@@ -344,7 +358,7 @@
     const s = v.low || (v.low = {
       w: 0, slide: 0, air: 0, wall: 0, nx: 1, nz: 0, wx: -1, wz: 0, climb: 0, at: [0, 0, 0, 0, 0, 0, 0, 0], go: 0, way: 0, lead: -1, side: -1, step: 0, free: 1, kept: null, nape: 0, knee: { L: 0, R: 0 }, hips: new T.Vector3(), pelvis: new T.Quaternion(), chest: new T.Quaternion(),
       run: 0, plant: 1, fly: 0, dash: 0, fall: 0, dip: 0, vy: 0, hop: 1, brace: 0, speed: 0, tx: 0, tz: 0, far: 0, x: 0, z: -1, rev: 0, back: 0, turn: 0, sx: 0, sz: 0, px: 0, pz: 0,
-      reel: 0, flung: 0, kick: 0, rock: 0, grips: {},
+      reel: 0, flung: 0, kick: 0, rock: 0, grips: {}, planes: [], rope: false, gx: 0, gz: 0, rx: 0, rz: 0, lie: 0, nose: 0,
     }), j = v.joints;
     if (s.kept) {
       for (const n of KEEP) j[n].rotation.copy(s.kept[n]);
@@ -362,7 +376,14 @@
     const ramp = (i, on, secs, snap) => { s.at[i] = snap ? +!!on : clamp(s.at[i] + (on ? dt : -dt) / secs, 0, 1); return smooth(s.at[i]); };
     s.w = ramp(0, down, down ? 0.15 : 0.18); s.slide = ramp(1, b.sliding, 0.17, fresh); s.air = ramp(2, !b.grounded, 0.17, fresh);
     s.go = ease(s.go, clamp(sp / 4.5, 0, 1), 10, dt);
+    // The hill they are on: how much it rises, in the world and in their own space. In a slide they lie along it (see syncBots in
+    // render.js), and on their feet each foot finds the ground where it is
+    const W = TV.World, hill = W.land && b.grounded && Math.abs(b.pos.y - W.groundAt(b.pos.x, b.pos.z)) < 0.3 ? W.slope(b.pos.x, b.pos.z) : FLAT;
+    s.gx = ease(s.gx, clamp(hill.x, -1.2, 1.2), 12, dt); s.gz = ease(s.gz, clamp(hill.z, -1.2, 1.2), 12, dt); s.lie = s.slide * s.w;
+    s.rx = (s.gx * cos - s.gz * sin) * (1 - s.lie); s.rz = (s.gx * sin + s.gz * cos) * (1 - s.lie);
+    s.nose = Math.atan(-(s.gx * sin + s.gz * cos)) * s.lie; // how far that tips them back. Head and gun make up for it
     const reel = b.reeling && !b.wall; // somebody on a wall keeps running along it
+    s.rope = !!b.rope;
     s.free = ease(s.free, b.rope || b.reloading || b.parryAge < b.guardEnd || reel ? 0 : 1, 14, dt);
 
     // On their feet: the stride they are taking, as a direction and a length in their own space. Turning back on themselves
@@ -401,11 +422,13 @@
     v.walk = s.step + PI / 2 + 0.4; // its sine is how far ahead the left leg is
     return s.w;
   }
+  const FLAT = { x: 0, z: 0 };
   const legs = (j) => (-j.kneeL.position.y - j.footL.position.y) / 0.81;
 
   // After it: bend that into whatever they are doing
   function pose(v, b) {
     const s = v.low, j = v.joints, feet = s.w + (1 - s.w) * s.run, all = 1 - (1 - feet) * (1 - (s.flung = s.reel * (1 - s.w)));
+    solid(s);
     if (all < 0.001) { s.pelvis.identity(); s.chest.identity(); return; }
     s.kept = { y: j.rig.position.y, at: j.head.position.clone() };
     for (const n of KEEP) s.kept[n] = j[n].rotation.clone();
@@ -427,5 +450,5 @@
     return P;
   }
 
-  TV.Stance = { track, pose, hang, plumb };
+  TV.Stance = { track, pose, hang, plumb, against };
 })();

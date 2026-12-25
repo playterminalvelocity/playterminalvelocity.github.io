@@ -100,9 +100,13 @@
         this.runAlongWall(input, dt);
       } else {
         if (this.grounded) {
-          const fr = this.sliding ? C.slide.friction : M.friction;
+          const fr = this.sliding ? C.slide.friction * (W.icy(this.pos) ? C.slide.ice : 1) : M.friction;
           const sp = this.flatSpeed;
           this.scaleFlat(Math.max(0, sp - Math.max(sp, 3) * fr * dt));
+          if (this.sliding && this.onLand) { // downhill a slide gathers speed, uphill it loses it
+            const g = W.slope(this.pos.x, this.pos.z), k = M.gravity * C.slide.downhill / (1 + g.x * g.x + g.z * g.z) * dt;
+            v.x -= g.x * k; v.z -= g.z * k;
+          }
           if (wl > 0) {
             if (this.sliding) {
               const keep = this.flatSpeed;
@@ -238,17 +242,17 @@
       }
     }
 
-    // What the grapple would hit right now: a surface or a bot.
+    // What the grapple would hit right now: a surface, a tree or a bot.
     grappleTarget(game) {
       const o = this.eyePos(), d = this.look();
-      const hit = W.raycast(o, d, C.grapple.range);
+      const hit = W.reach(o, d, C.grapple.range);
       let best = hit ? hit.t : C.grapple.range, bot = null;
       for (const b of game.bots) {
         const t = W.rayBox(o, d, W.entityBox(b), best, 0.35);
         if (t >= 0 && t < best) { best = t; bot = b; }
       }
-      if (!hit && !bot) return null;
-      return { x: o.x + d.x * best, y: o.y + d.y * best, z: o.z + d.z * best, bot };
+      if (bot) return { x: o.x + d.x * best, y: o.y + d.y * best, z: o.z + d.z * best, bot };
+      return hit && { x: hit.x, y: hit.y, z: hit.z, bot };
     }
 
     updateGrapple(input, dt, game) {

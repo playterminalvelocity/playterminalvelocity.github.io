@@ -461,7 +461,7 @@
     const live = state !== 'menu';
     attempt('picture', () => TV.Render.frame(match, acc / C.STEP, state === 'paused' && !match.online ? 0 : dt, live, running ? scale : 1));
     attempt('hud', () => TV.Hud.frame(match, dt, live && state !== 'over', state === 'playing' && held.has('Tab') ? runs : null));
-    attempt('sound', () => { TV.Audio.air(state === 'playing' ? match.player.speed : 0, live && match.player.stunT > 0 && !match.player.dead); TV.Music.set(heat(live), state !== 'playing', state === 'menu'); });
+    attempt('sound', () => { TV.Audio.air(state === 'playing' ? match.player.speed : 0, live && match.player.stunT > 0 && !match.player.dead, state === 'playing' && TV.World.mood.winter); TV.Music.set(heat(live), state !== 'playing', state === 'menu'); });
   }
 
   // How heavy the music should be, 0 to 4

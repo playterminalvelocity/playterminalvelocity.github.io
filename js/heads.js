@@ -163,6 +163,7 @@
   // ---------- Hair ----------
   // Loose hair hangs on three joints so it can swing: down the back and on each side
   const TIES = { hairB: [0, 0.12, 0.05], hairL: [-0.16, 0.12, -0.02], hairR: [0.16, 0.12, -0.02] };
+  const RIM = { hairB: [0, -0.03, 0.19], hairL: [-0.19, -0.03, 0], hairR: [0.19, -0.03, 0] }; // from the edge of a cap instead, so that none of it swings out through the top
   // Where it starts, as a height at each angle round the head
   const LINE = [[0, 0.11], [0.5, 0.117], [0.85, 0.098], [1.05, 0.03], [1.2, -0.035], [1.4, -0.035], [1.5, 0.02], [1.72, 0.01], [1.95, -0.08], [2.3, -0.14], [PI, -0.17]];
   const hairline = (a) => { const q = Math.abs(a); let i = 0; while (i < LINE.length - 2 && q > LINE[i + 1][0]) i++; const [p, r] = LINE.slice(i, i + 2); return mix(p[1], r[1], clamp((q - p[0]) / (r[0] - p[0]), 0, 1)); };
@@ -171,7 +172,8 @@
   // One lock, falling from the scalp and draping over the head. a: angle round it, e: height on it (1.57 is the crown)
   //   layer: how far out it lies, lift: how much it stands up, sweep: sideways, hold: how much it hangs in toward the neck,
   //   weight: how fast it falls, back: how far it stays off the back, over: falls down the chest and not through it,
-  //   blunt: cut straight across, rope: round and even, like a loc, knots: thicker and thinner along the way
+  //   blunt: cut straight across, rope: round and even, like a loc, knots: thicker and thinner along the way,
+  //   fine: how fine the strands in it are, ease: how often its bends are rounded off
   function lock(b, a, e, len, w, o) {
     const x = K.x, n = V(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)), down = V(0, -1, 0), lift = x.cap ? 0 : o.lift || 0;
     const p = n.clone().multiply(V(0.2, 0.214, 0.198)), dir = down.clone().addScaledVector(n, n.y).normalize();
@@ -192,9 +194,10 @@
       if (p.y < -0.06 && p.z > 0.03) p.z = Math.max(p.z, (o.back || 0.1) * clamp((-0.06 - p.y) / 0.22, 0, 1)); // over the collar, not through it
       if (o.over && p.y < -0.22) p.z = Math.min(p.z, -(K.front(p.y + 0.69) + 0.02) * clamp((-0.22 - p.y) / 0.14, 0, 1));
     }
+    for (let k = 0; k < (o.ease || 0); k++) for (let i = 2; i < steps; i++) pts[i].multiplyScalar(0.5).addScaledVector(pts[i - 1], 0.25).addScaledVector(pts[i + 1], 0.25);
     const base = o.tone === undefined ? 1 : o.tone, shine = Math.max(0.035, len / steps * 0.95);
     tube(b, pts, o.rope ? (t) => w * (t > 0.98 ? 0.45 : o.knots && Math.round(t * steps) % 2 ? 1 - o.knots : 1) : (t) => w * (t < 0.35 ? 0.62 + t * 1.1 : o.blunt ? (t > 0.99 ? 0.4 : 1) : 1.005 * (1 - ((t - 0.35) / 0.65) ** 1.9)) + 0.0006, {
-      seg: 5, flat: o.rope ? 1 : 0.42, color: o.color, uv: o.rope ? [1, 9] : [1, 1], m: o.m,
+      seg: 5, flat: o.rope ? 1 : 0.42, color: o.color, uv: o.rope ? [1, 9] : [o.fine || 1, 1], m: o.m,
       shade: o.rope ? (t) => base * (0.75 + (Math.round(t * steps) % 2) * 0.4) : (t) => { const y = pts[Math.round(t * steps)].y; return base * (0.62 + t * 0.5) * (1 + 0.55 * Math.min(1, 0.05 / shine) * Math.exp(-(((y - 0.1) / shine) ** 2))); }, // dark roots, a band of light
     });
     return pts;
@@ -202,12 +205,12 @@
 
   // Somebody's hair, while it is being made
   class Hair {
-    constructor(f, seed, color, ties) { Object.assign(this, { f, color, R: rng(seed), b: f.on('head', 'hair'), ties: { ...TIES, ...ties }, back: Math.max(0.13, K.x.collar) }); }
+    constructor(f, seed, color, ties) { Object.assign(this, { f, color, R: rng(seed), b: f.on('head', 'hair'), ties: { ...(K.x.cap ? RIM : TIES), ...ties }, back: Math.max(0.13, K.x.collar) }); }
     on(name) { if (!this.f.joints[name]) this.f.joint(name, 'head', ...this.ties[name]); return this.f.on(name, 'hair'); }
-    put(a, e, len, w, o = {}) { return lock(this.b, a, e, len, w, { color: this.color, tone: 0.82 + this.R() * 0.36, ...o }); }
+    put(a, e, len, w, o = {}) { return lock(this.b, a, e, len, w, { color: this.color, tone: 0.82 + this.R() * 0.36, fine: this.fine, ...o }); }
     loose(a, e, len, w, o = {}) { // the same, on whichever joint is nearest
       const name = Math.cos(a) > -0.1 ? (Math.sin(a) < 0 ? 'hairL' : 'hairR') : 'hairB', q = this.ties[name];
-      return lock(this.on(name), a, e, len, w, { color: this.color, tone: 0.82 + this.R() * 0.36, m: new K.T.Matrix4().makeTranslation(-q[0], -q[1], -q[2]), ...o });
+      return lock(this.on(name), a, e, len, w, { color: this.color, tone: 0.82 + this.R() * 0.36, fine: this.fine, m: new K.T.Matrix4().makeTranslation(-q[0], -q[1], -q[2]), ...o });
     }
     scalp(o = {}) { // the whole of it, from the crown (where rows are closer together) to the hairline
       const P = [], mid = [], shades = [], seg = 48, rows = 14;

@@ -19,6 +19,7 @@
 
   const EPS = 0.0005;
   const boxes = [], decor = [], signs = []; // solid boxes; scenery you can pass through; lettering
+  const props = [], holds = []; // things with a shape of their own, drawn in winter.js; treetops, which only a grapple can catch
 
   // cx/cz = centre, top = height of the walkable surface
   function box(cx, top, cz, w, h, d, kind) {
@@ -31,6 +32,56 @@
   const deco = (x, top, z, w, h, d, kind, o = {}) => decor.push({ x, y: top - h / 2, z, w, h, d, kind, ...o });
   // Glowing letters, `size` metres tall, facing ry (0 faces +z)
   const sign = (text, x, y, z, ry, size, tone) => signs.push({ text, x, y, z, ry, size, tone });
+  const prop = (kind, x, y, z, o = {}) => props.push({ kind, x, y, z, ...o });
+  // The branches of a tree whose trunk is r thick, from y0 up to y1. A hook thrown into them takes hold of the trunk
+  const hold = (x, z, y0, y1, wide, r) => holds.push({ x0: x - wide, x1: x + wide, y0, y1, z0: z - wide, z1: z + wide, x, z, r });
+
+  // ---------- Open ground ----------
+  // Most maps are only boxes. One can also have ground that rises and falls: heights on a grid, `step` metres apart, with two
+  // triangles to a square. It is drawn from the same grid, so what you see is what you stand on.
+  let land = null;
+  function survey({ height, half, step = 1, ice = -Infinity }) {
+    const n = Math.round(half * 2 / step), W = n + 1, h = new Float32Array(W * W);
+    for (let j = 0, k = 0; j <= n; j++) for (let i = 0; i <= n; i++) h[k++] = height(i * step - half, j * step - half);
+    let steep = 0.01, top = -Infinity;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = j * W + i, a = h[k], b = h[k + 1], c = h[k + W], d = h[k + W + 1];
+      steep = Math.max(steep, Math.hypot(b - a, c - a), Math.hypot(d - c, d - b)); top = Math.max(top, a);
+    }
+    return { n, step, half, h, ice, steep: steep / step, top: top + steep };
+  }
+  // How high it is at a point. There is none at all on other maps, or past the end of it
+  function groundAt(x, z) {
+    if (!land) return -Infinity;
+    const u = (x + land.half) / land.step, v = (z + land.half) / land.step, i = Math.floor(u), j = Math.floor(v), W = land.n + 1;
+    if (!(i >= 0 && j >= 0 && i < land.n && j < land.n)) return -Infinity;
+    const h = land.h, k = j * W + i, a = u - i, b = v - j;
+    return a + b < 1 ? h[k] + (h[k + 1] - h[k]) * a + (h[k + W] - h[k]) * b : h[k + W + 1] + (h[k + W] - h[k + W + 1]) * (1 - a) + (h[k + 1] - h[k + W + 1]) * (1 - b);
+  }
+  // How much it rises for every metre towards +x and +z
+  function slope(x, z) {
+    const g = (groundAt(x + 0.6, z) - groundAt(x - 0.6, z)) / 1.2, k = (groundAt(x, z + 0.6) - groundAt(x, z - 0.6)) / 1.2;
+    return { x: Number.isFinite(g) ? g : 0, z: Number.isFinite(k) ? k : 0 };
+  }
+  const icy = (p) => !!land && p.y < land.ice + 0.12; // on frozen water
+  // How far along a line the ground is, or -1. As it is nowhere steeper than `steep`, the height left says how far it is safe to jump ahead
+  function toGround(o, d, max) {
+    const gap = (t) => o.y + d.y * t - groundAt(o.x + d.x * t, o.z + d.z * t), flat = Math.hypot(d.x, d.z);
+    let left = gap(0);
+    if (left < 0) return 0;
+    if (flat < 1e-6) return d.y < 0 && left / -d.y <= max ? left / -d.y : -1;
+    for (let t = 0; t < max;) {
+      if (d.y >= 0 && o.y + d.y * t > land.top) return -1;
+      const was = t;
+      t = Math.min(max, t + Math.max(0.3, left / (flat * land.steep + Math.max(0, -d.y))));
+      left = gap(t);
+      if (left >= 0) continue;
+      let lo = was, hi = t;
+      for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (gap(m) < 0) hi = m; else lo = m; }
+      return lo;
+    }
+    return -1;
+  }
 
   // ---------- The Runway: waves and practice ----------
   function runway() {
@@ -120,11 +171,11 @@
   }
 
   function moveAxis(e, axis, amount) {
-    const p = e.pos;
+    const p = e.pos, was = p[axis];
     p[axis] += amount;
     for (let i = 0; i < 4; i++) {
       const b = overlap(p.x, p.y, p.z, e.hw, e.h);
-      if (!b) return;
+      if (!b) break;
       if (axis === 'y') {
         if (amount <= 0) { p.y = b.y1 + EPS; e.grounded = true; } else p.y = b.y0 - e.h - EPS;
         e.vel.y = 0;
@@ -140,17 +191,29 @@
       e.vel[axis] = 0;
       e.hitWall = { x: axis === 'x' ? -Math.sign(amount) : 0, z: axis === 'z' ? -Math.sign(amount) : 0 };
     }
+    if (!land) return;
+    const g = groundAt(p.x, p.z);
+    if (p.y >= g) return;
+    if (axis === 'y') {
+      p.y = g;
+      if (amount <= 0) { e.grounded = e.onLand = true; e.vel.y = 0; }
+    } else if (overlap(p.x, g, p.z, e.hw, e.h)) { p[axis] = was; e.vel[axis] = 0; } // no room to rise with it, under a fallen trunk say
+    else p.y = g;
   }
 
-  // Moves an entity {pos, vel, hw, h}; sets grounded and hitWall.
+  // Moves an entity {pos, vel, hw, h}; sets grounded and hitWall, and onLand if what it stands on is open ground
   function move(e, dt) {
-    e.grounded = false;
+    const p = e.pos, hug = land && e.grounded && e.onLand && e.vel.y <= 0; // follows the ground downhill, too
+    let k = 1; // on a slope the same stride gets you less far
+    if (hug) { const s = slope(p.x, p.z), v = Math.hypot(e.vel.x, e.vel.z); if (v > 0.01) k = 1 / Math.hypot(1, (s.x * e.vel.x + s.z * e.vel.z) / v); }
+    e.grounded = e.onLand = false;
     e.hitWall = null;
     const most = Math.max(Math.abs(e.vel.x), Math.abs(e.vel.y), Math.abs(e.vel.z)) * dt;
     const n = Math.max(1, Math.ceil(most / 0.25));
     for (let i = 0; i < n; i++) {
-      moveAxis(e, 'x', e.vel.x * dt / n);
-      moveAxis(e, 'z', e.vel.z * dt / n);
+      moveAxis(e, 'x', e.vel.x * k * dt / n);
+      moveAxis(e, 'z', e.vel.z * k * dt / n);
+      if (hug) { const g = groundAt(p.x, p.z); if (p.y > g && p.y - g < 0.5 && !overlap(p.x, g, p.z, e.hw, e.h)) p.y = g; }
       moveAxis(e, 'y', e.vel.y * dt / n);
     }
   }
@@ -181,8 +244,20 @@
       const t = rayBox(o, d, b, best ? best.t : max, 0, info);
       if (t >= 0 && (!best || t < best.t)) best = { t, axis: info.axis, sign: info.sign };
     }
+    if (land) { const t = toGround(o, d, best ? best.t : max); if (t >= 0) best = { t, axis: 'y', sign: 1, land: true }; }
     if (best) { best.x = o.x + d.x * best.t; best.y = o.y + d.y * best.t; best.z = o.z + d.z * best.t; }
     return best;
+  }
+
+  // What a grapple would catch: the first thing in the way, or the trunk behind the first branches in the way
+  function reach(o, d, max) {
+    const hit = raycast(o, d, max);
+    let best = hit ? hit.t : max, tree = null;
+    for (const h of holds) { const t = rayBox(o, d, h, best); if (t > 0 && t < best) { best = t; tree = h; } }
+    if (!tree) return hit;
+    const x = tree.x - o.x, z = tree.z - o.z, l = Math.hypot(x, z) || 1, f = Math.hypot(d.x, d.z);
+    const y = TV.clamp(o.y + (f > 1e-6 ? d.y / f * (l - tree.r) : 0), tree.y0, tree.y1); // as high on the trunk as you were looking
+    return { x: tree.x - x / l * tree.r, y, z: tree.z - z / l * tree.r, t: Math.hypot(x / l * (l - tree.r), y - o.y, z / l * (l - tree.r)) };
   }
 
   function canSee(a, b) {
@@ -193,8 +268,10 @@
   }
 
   // Past the edge of the map, where the Vigil shoots. edge: how far it reaches each way from the middle, and how high
+  // past: for an edge that isn't square, whether a spot is beyond it
   function outside(p) {
-    const e = TV.World.edge;
+    const e = TV.World.edge, past = maps[TV.World.map].past;
+    if (past && past(p.x, p.z)) return true;
     return Math.abs(p.x) > e[0] || Math.abs(p.z) > e[1] || p.y > e[2];
   }
 
@@ -222,9 +299,10 @@
   };
   function load(name) {
     if (TV.World.map === name) return;
-    boxes.length = decor.length = signs.length = 0;
+    boxes.length = decor.length = signs.length = props.length = holds.length = 0;
     const m = maps[name];
-    m.build({ box, deco, sign });
+    TV.World.land = land = m.land ? survey(m.land) : null;
+    m.build({ box, deco, sign, prop, hold, groundAt });
     Object.assign(TV.World, {
       map: name, spawns: m.spawns || m.teams[0], teams: m.teams, ffa: m.ffa, lamps: m.lamps, marks: m.marks || [], lights: m.lights || [], mood: m.mood || {}, size: m.size || 1,
       edge: [0, 1, 2].map((i) => (m.edge && m.edge[i]) || Infinity),
@@ -236,7 +314,7 @@
   }
 
   TV.World = {
-    boxes, decor, signs, maps, add, load, move, overlap, rayBox, raycast, canSee, groundBelow, outside,
+    boxes, decor, signs, props, holds, land, maps, add, load, move, overlap, rayBox, raycast, reach, canSee, groundBelow, groundAt, slope, icy, outside,
     entityBox: (e) => ({
       x0: e.pos.x - e.hw, x1: e.pos.x + e.hw, y0: e.pos.y, y1: e.pos.y + e.h, z0: e.pos.z - e.hw, z1: e.pos.z + e.hw,
     }),

@@ -12,7 +12,7 @@ TV.C = {
     softCap: 30, softDrag: 1.5,
     standH: 1.8, crouchH: 1.0, eyeStand: 1.62, eyeCrouch: 0.85,
   },
-  slide: { minSpeed: 5, boost: 4.5, boostMax: 20, boostCd: 1.0, friction: 0.55, jumpBonus: 1.5 },
+  slide: { minSpeed: 5, boost: 4.5, boostMax: 20, boostCd: 1.0, friction: 0.55, jumpBonus: 1.5, downhill: 1, ice: 0.25 }, // downhill: how much a slope pulls at you, 1 is real gravity. ice: how much of the friction is left on it
   dash: { speed: 32, time: 0.14, exitMin: 15, exitBonus: 3, charges: 2, recharge: 1.4 },
   grapple: { range: 48, pull: 44, gravity: 9, maxSpeed: 36, detach: 2.4, maxTime: 3, cooldown: 0.5, releaseUp: 2.5 },
   // Hold Space against a wall while moving along it
@@ -108,10 +108,10 @@ TV.C = {
     sendRate: 1 / 40, delay: 0.06, relayDelay: 0.03, timeout: 9,
     // size: players on each side, 0 for free-for-all. time: longest round (or whole free-for-all), in seconds.
     modes: {
-      ffa: { name: 'Battlegrounds', note: 'Everyone for themselves, up to 8 players. First to 20 kills.', max: 8, size: 0, kills: 20, time: 480, respawn: 2.5, maps: ['mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
-      '1v1': { name: '1v1', note: 'One against one. First to 5 rounds.', max: 2, size: 1, wins: 5, time: 90, maps: ['shaft', 'requiem', 'metro', 'skyline', 'blackmile', 'mall'] },
-      '2v2': { name: '2v2', note: 'Two teams of two. Win a round by taking out the other team. First to 5.', max: 4, size: 2, wins: 5, time: 110, maps: ['mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
-      '3v3': { name: '3v3', note: 'Two teams of three. Win a round by taking out the other team. First to 5.', max: 6, size: 3, wins: 5, time: 130, maps: ['mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
+      ffa: { name: 'Battlegrounds', note: 'Everyone for themselves, up to 8 players. First to 20 kills.', max: 8, size: 0, kills: 20, time: 480, respawn: 2.5, maps: ['deadfall', 'mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
+      '1v1': { name: '1v1', note: 'One against one. First to 5 rounds.', max: 2, size: 1, wins: 5, time: 90, maps: ['deadfall', 'shaft', 'requiem', 'metro', 'skyline', 'blackmile', 'mall'] },
+      '2v2': { name: '2v2', note: 'Two teams of two. Win a round by taking out the other team. First to 5.', max: 4, size: 2, wins: 5, time: 110, maps: ['deadfall', 'mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
+      '3v3': { name: '3v3', note: 'Two teams of three. Win a round by taking out the other team. First to 5.', max: 6, size: 3, wins: 5, time: 130, maps: ['deadfall', 'mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
     },
   },
 };

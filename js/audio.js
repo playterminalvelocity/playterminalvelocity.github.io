@@ -57,13 +57,14 @@
     for (const [k, loud, last] of [[1, 1, 1], [2.76, 0.7, 0.62], [5.4, 0.42, 0.36], [8.93, 0.24, 0.2]]) for (const off of [1, 1.007]) tone('sine', base * k * off, base * k * off * bend, long * last, gain * loud * 0.5);
   }
 
-  function air(speed, dazed) {
+  function air(speed, dazed, cold) { // cold: out in the open in winter, where there is always some wind
     if (!ctx) return;
     veil.frequency.setTargetAtTime(dazed ? DULL : Math.min(CLEAR, ctx.sampleRate * 0.45), ctx.currentTime, dazed ? 0.14 : 0.3); // not before the blow itself is heard
     out.gain.value = TV.settings.vol;
     const k = TV.clamp((speed - 8) / 28, 0, 1), t = ctx.currentTime;
-    windGain.gain.setTargetAtTime(k * 0.35, t, 0.08);
-    windFilter.frequency.setTargetAtTime(220 + k * 900, t, 0.08);
+    const gust = cold ? 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1) : 0;
+    windGain.gain.setTargetAtTime(Math.max(k * 0.35, cold ? 0.05 + gust * 0.06 : 0), t, 0.08);
+    windFilter.frequency.setTargetAtTime(220 + k * 900 + gust * 260 * (1 - k), t, 0.08);
   }
 
   TV.on('shot', (e) => {

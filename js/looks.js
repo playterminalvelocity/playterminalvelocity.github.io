@@ -1,5 +1,5 @@
 // What you can wear and carry: names, colours, kits and what has to be earned.
-// The shapes themselves are in clothes.js, heads.js and crew.js, under the same slots and ids.
+// The shapes themselves are in clothes.js, heads.js, crew.js and nocturne.js, under the same slots and ids.
 (() => {
   // From head to toe. Slots with `none` can be left empty.
   const SLOTS = {
@@ -7,18 +7,18 @@
     top: { name: 'Top' }, coat: { name: 'Jacket', none: true }, arms: { name: 'Arms', none: true }, legs: { name: 'Bottoms' }, feet: { name: 'Shoes' }, gear: { name: 'Gear', none: true },
   };
   const ITEMS = {
-    hair: { static: 'Static Fringe', slip: 'Slipstream Ponytail', vesper: 'Vesper Lengths', road: 'Roadburn Slick-Back', buzz: 'Buzz Cut', crop: 'Crop', locs: 'Locs', twin: 'Twin Tails', sable: 'Sable Dreads', eulogy: 'Eulogy Curtains', stray: 'Stray\'s Hair', marrow: 'Marrow\'s Hair', hush: 'Hush\'s Hair', kestrel: 'Kestrel\'s Hair' },
-    hat: { static: 'Static Headphones', slip: 'Slipstream Visor', vesper: 'Vesper Crown', road: 'Roadburn Goggles', beanie: 'Beanie', horns: 'Horns', ossuary: 'Ossuary Crown', eulogy: 'Eulogy Bandage', whiteout: 'Whiteout Cap', stray: 'Stray\'s Clip', hush: 'Hush\'s Hood' },
-    face: { static: 'Black Tears', slip: 'Clear-Eyed', vesper: 'Porcelain', road: 'Patched Up', ossuary: 'Ossuary Paint', sable: 'Sable Smirk', eulogy: 'Eulogy Stare', whiteout: 'Whiteout Grin', stray: 'Stray\'s Eyes', marrow: 'Marrow\'s Eyes', hush: 'Hush\'s Eyes', kestrel: 'Kestrel\'s Scar' },
-    extra: { sable: 'Sable Shades', eulogy: 'Eulogy Earrings', whiteout: 'Whiteout Glasses' },
+    hair: { static: 'Static Fringe', slip: 'Slipstream Ponytail', vesper: 'Vesper Lengths', road: 'Roadburn Slick-Back', buzz: 'Buzz Cut', crop: 'Crop', locs: 'Locs', twin: 'Twin Tails', sable: 'Sable Dreads', eulogy: 'Eulogy Curtains', seraph: 'Seraph Silver', lullaby: 'Lullaby Bedhead', stray: 'Stray\'s Hair', marrow: 'Marrow\'s Hair', hush: 'Hush\'s Hair', kestrel: 'Kestrel\'s Hair' },
+    hat: { static: 'Static Headphones', slip: 'Slipstream Visor', vesper: 'Vesper Crown', road: 'Roadburn Goggles', beanie: 'Beanie', horns: 'Horns', ossuary: 'Ossuary Crown', eulogy: 'Eulogy Bandage', whiteout: 'Whiteout Cap', lullaby: 'Lullaby Nightcap', stray: 'Stray\'s Clip', hush: 'Hush\'s Hood' },
+    face: { static: 'Black Tears', slip: 'Clear-Eyed', vesper: 'Porcelain', road: 'Patched Up', ossuary: 'Ossuary Paint', sable: 'Sable Smirk', eulogy: 'Eulogy Stare', whiteout: 'Whiteout Grin', seraph: 'Seraph Gaze', lullaby: 'Lullaby Half-Asleep', stray: 'Stray\'s Eyes', marrow: 'Marrow\'s Eyes', hush: 'Hush\'s Eyes', kestrel: 'Kestrel\'s Scar' },
+    extra: { sable: 'Sable Shades', eulogy: 'Eulogy Earrings', whiteout: 'Whiteout Glasses', seraph: 'Seraph Crosses', lullaby: 'Lullaby Sleep Mask' },
     mask: { slip: 'Slipstream Respirator', vesper: 'Vesper Veil', road: 'Roadburn Bandana', ossuary: 'Ossuary Skull', hush: 'Hush\'s Mask' },
-    neck: { static: 'Static Padlock', slip: 'Slipstream Snood', vesper: 'Vesper Ruff', road: 'Roadburn Collar', ossuary: 'Ossuary Gorget', sable: 'Sable Chain', eulogy: 'Eulogy Tie', whiteout: 'Whiteout Scarf', stray: 'Stray\'s Scarf', marrow: 'Marrow\'s Feathers', kestrel: 'Kestrel\'s Scarf' },
-    top: { static: 'Static Tee', slip: 'Slipstream Base Layer', vesper: 'Vesper Blouse', road: 'Roadburn Tank', blank: 'Blank Longsleeve', knit: 'Ragged Knit', ossuary: 'Ossuary Mail', sable: 'Sable Henley', eulogy: 'Eulogy Shirt', whiteout: 'Whiteout Sweatshirt', stray: 'Stray\'s Hoodie', marrow: 'Marrow\'s Ribs', hush: 'Hush\'s Wraps', kestrel: 'Kestrel\'s Undersuit' },
-    coat: { static: 'Static Puffer', slip: 'Slipstream Shell', vesper: 'Vesper Tailcoat', road: 'Roadburn Leather', ossuary: 'Ossuary Ribcage', sable: 'Sable Coat', eulogy: 'Eulogy Suit', marrow: 'Marrow\'s Coat', hush: 'Hush\'s Coat', kestrel: 'Kestrel\'s Jacket' },
-    arms: { static: 'Static Wristbands', slip: 'Slipstream Rig', vesper: 'Vesper Gloves', road: 'Roadburn Spikes', wraps: 'Bandages', ossuary: 'Ossuary Claws', whiteout: 'Whiteout Gloves', hush: 'Hush\'s Armband', kestrel: 'Kestrel\'s Plate' },
-    legs: { static: 'Static Baggies', slip: 'Slipstream Cargos', vesper: 'Vesper Pleats', road: 'Roadburn Leathers', blank: 'Blank Joggers', shorts: 'Court Shorts', ossuary: 'Ossuary Tassets', sable: 'Sable Lace-Ups', eulogy: 'Eulogy Trousers', whiteout: 'Whiteout Snow Pants', stray: 'Stray\'s Skirt', marrow: 'Marrow\'s Trousers', hush: 'Hush\'s Trousers', kestrel: 'Kestrel\'s Trousers' },
-    feet: { static: 'Static Skate Shoes', slip: 'Slipstream Split-Toes', vesper: 'Vesper Heels', road: 'Roadburn Stompers', blank: 'Blank High-Tops', ossuary: 'Ossuary Sabatons', sable: 'Sable Boots', eulogy: 'Eulogy Dress Shoes', whiteout: 'Whiteout Snow Boots', stray: 'Stray\'s Boots', marrow: 'Marrow\'s Boots', hush: 'Hush\'s Boots', kestrel: 'Kestrel\'s Boots' },
-    gear: { ossuary: 'Ossuary Steed', sable: 'Sable Mantle', eulogy: 'Eulogy Book', whiteout: 'Whiteout Launcher' },
+    neck: { static: 'Static Padlock', slip: 'Slipstream Snood', vesper: 'Vesper Ruff', road: 'Roadburn Collar', ossuary: 'Ossuary Gorget', sable: 'Sable Chain', eulogy: 'Eulogy Tie', whiteout: 'Whiteout Scarf', seraph: 'Seraph Thorns', stray: 'Stray\'s Scarf', marrow: 'Marrow\'s Feathers', kestrel: 'Kestrel\'s Scarf' },
+    top: { static: 'Static Tee', slip: 'Slipstream Base Layer', vesper: 'Vesper Blouse', road: 'Roadburn Tank', blank: 'Blank Longsleeve', knit: 'Ragged Knit', ossuary: 'Ossuary Mail', sable: 'Sable Henley', eulogy: 'Eulogy Shirt', whiteout: 'Whiteout Sweatshirt', seraph: 'Seraph Bodice', lullaby: 'Lullaby Tee', stray: 'Stray\'s Hoodie', marrow: 'Marrow\'s Ribs', hush: 'Hush\'s Wraps', kestrel: 'Kestrel\'s Undersuit' },
+    coat: { static: 'Static Puffer', slip: 'Slipstream Shell', vesper: 'Vesper Tailcoat', road: 'Roadburn Leather', ossuary: 'Ossuary Ribcage', sable: 'Sable Coat', eulogy: 'Eulogy Suit', lullaby: 'Lullaby PJ Top', flannel: 'Plaid PJ Top', marrow: 'Marrow\'s Coat', hush: 'Hush\'s Coat', kestrel: 'Kestrel\'s Jacket' },
+    arms: { static: 'Static Wristbands', slip: 'Slipstream Rig', vesper: 'Vesper Gloves', road: 'Roadburn Spikes', wraps: 'Bandages', ossuary: 'Ossuary Claws', whiteout: 'Whiteout Gloves', seraph: 'Seraph Bindings', lullaby: 'Lullaby Night-Light', hush: 'Hush\'s Armband', kestrel: 'Kestrel\'s Plate' },
+    legs: { static: 'Static Baggies', slip: 'Slipstream Cargos', vesper: 'Vesper Pleats', road: 'Roadburn Leathers', blank: 'Blank Joggers', shorts: 'Court Shorts', ossuary: 'Ossuary Tassets', sable: 'Sable Lace-Ups', eulogy: 'Eulogy Trousers', whiteout: 'Whiteout Snow Pants', seraph: 'Seraph Tatters', lullaby: 'Lullaby PJ Pants', stray: 'Stray\'s Skirt', marrow: 'Marrow\'s Trousers', hush: 'Hush\'s Trousers', kestrel: 'Kestrel\'s Trousers' },
+    feet: { static: 'Static Skate Shoes', slip: 'Slipstream Split-Toes', vesper: 'Vesper Heels', road: 'Roadburn Stompers', blank: 'Blank High-Tops', ossuary: 'Ossuary Sabatons', sable: 'Sable Boots', eulogy: 'Eulogy Dress Shoes', whiteout: 'Whiteout Snow Boots', seraph: 'Seraph Plumed Boots', lullaby: 'Lullaby Claw Slippers', stray: 'Stray\'s Boots', marrow: 'Marrow\'s Boots', hush: 'Hush\'s Boots', kestrel: 'Kestrel\'s Boots' },
+    gear: { ossuary: 'Ossuary Steed', sable: 'Sable Mantle', eulogy: 'Eulogy Book', whiteout: 'Whiteout Launcher', seraph: 'Seraph Wings', lullaby: 'Lullaby Pillow and Bear' },
   };
   // A kit is every piece with its id, on the body and skin tone it was made for. wear fills any gaps.
   const KITS = {
@@ -30,6 +30,8 @@
     sable:   { name: 'Sable', build: 'm', tone: 3 },
     eulogy:  { name: 'Eulogy', build: 'm', tone: 2 },
     whiteout: { name: 'Whiteout', build: 'm', tone: 1, wear: { hair: 'crop' } },
+    seraph:  { name: 'Seraph', build: 'f', tone: 0 },
+    lullaby: { name: 'Lullaby', build: 'm', tone: 5 },
     blank:   { name: 'Blank', build: 'm', tone: 4, wear: { hair: 'crop', face: 'road', hat: 'beanie' } },
     stray:   { name: 'Stray', build: 'f', tone: 1 },
     marrow:  { name: 'Marrow', build: 'm', tone: 0 },

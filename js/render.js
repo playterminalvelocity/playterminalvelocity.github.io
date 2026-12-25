@@ -7,13 +7,20 @@
   const smooth = (t) => t * t * (3 - 2 * t);
   const mix6 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 
-  let T, X, renderer, composer, handPass, bloom, grade, scene, cam, hands, handCam, hemi, moon, sky, clouds, ash, ashPos;
+  let T, X, renderer, composer, handPass, bloom, grade, scene, cam, hands, handCam, hemi, moon, moonDir, sky, clouds, ash, ashPos;
   let rope, bolts, glows, sparks, muzzle, gunRig, slide, hookRig, hookTip, trail, hook;
   let swordRig, bladeRig, armRig, fist; // the blade, and the arm that holds it
   const mine = { metal: null, edge: null, tone: [1, 1, 1] }; // what it is made of, see whiten()
   let skinMat, sleeveMat, fineHand, fineSkin, fineSleeve, pistol, rifle, foreHand, showcase, worldMats, lampBulbs, look;
   const places = {}; // one group of scenery per map
-  let mapNow = null, baseHemi = 2.3, view = [50, 22, 3];
+  // How a map is lit, unless it says otherwise in its `mood`. The storm: hemi, sky and ground are the light from all round, moon,
+  // light and from the moonlight, then the colours overhead, half way down and along the horizon, which is the fog as well.
+  // winter: falling snow in place of ash, and no lightning
+  const NIGHT = {
+    hemi: 2.3, sky: 0x7d8aa6, ground: 0x1c1e24, moon: 3.4, light: 0xb4c3dc, from: [-0.45, 0.62, -0.55], fog: [30, 175], view: [50, 22, 3],
+    zen: [0.002, 0.0025, 0.004], mid: [0.011, 0.013, 0.019], hor: [0.035, 0.04, 0.05], stars: 0, winter: false,
+  };
+  let mapNow = null, mood = NIGHT;
   const beacons = [], roomLights = [];
   const views = new Map();
   const parts = [];
@@ -158,7 +165,7 @@
       tile: skin(tiled('#53555c', 4, '#1b1c20', 0.09)), ceramic: skin(tiled('#666a72', 12, '#24262b', 0.05)), plaster: lam('#4a4b52'), stone: lam('#504f52'), marble: lam('#7a7880'),
       concrete: lam('#46484d'), asphalt: lam('#25272b'), ballast: skin(tiled('#26262a', 20, '#121214', 0.4)), rubble: lam('#3c3b3d'),
       dark: lam('#1e1f24', true), steel: lam('#3a3d44', true), brass: lam('#5b4a30', true), rubber: flat(0x0c0c0f), void: new T.MeshBasicMaterial({ color: 0x000000 }),
-      wood: skin(slats('#33271f', 8, false, 0.35)), shutter: skin(slats('#4b4d54', 22, false, 0.4)), escalator: skin(slats('#30323a', 40, true, 0.55)),
+      wood: skin(slats('#33271f', 8, false, 0.35)), plank: skin(slats('#6d625d', 9, false, 0.45)), shutter: skin(slats('#4b4d54', 22, false, 0.4)), escalator: skin(slats('#30323a', 40, true, 0.55)),
       train: skin(slats('#474b55', 10, false, 0.22)), container: skin(slats('#5a1a20', 14, true, 0.35)), container2: skin(slats('#2c343d', 14, true, 0.35)), cloth: flat(0x5c0d18, { side: T.DoubleSide }),
       glass: new T.MeshLambertMaterial({ color: 0x8fa3c4, transparent: true, opacity: 0.1, depthWrite: false }), water: new T.MeshPhongMaterial({ color: 0x050608, specular: 0x8896b4, shininess: 90 }),
       paint: flat(0x9a9890), wax: flat(0xb8ac98), red: worldMats.strip, violet: hot(1.0, 0.24, 2.3), cold: hot(0.95, 1.12, 1.6), dim: hot(0.13, 0.15, 0.19), flame: hot(4.2, 1.7, 0.5),
@@ -180,7 +187,8 @@
   function showMap() {
     const W = TV.World;
     if (mapNow === W.map) return;
-    mapNow = W.map;
+    mapNow = W.map; mood = { ...NIGHT, ...W.mood };
+    moonDir.set(...mood.from).normalize();
     if (!places[mapNow]) scene.add((places[mapNow] = buildMap()));
     for (const k in places) places[k].visible = k === mapNow;
     beacons.forEach((b, i) => { const l = W.lamps[i]; b.visible = lampBulbs[i].visible = true; b.position.set(...(l ? l.light : [0, -200, 0])); lampBulbs[i].position.set(...(l ? l.bulb : [0, -200, 0])); });
@@ -189,21 +197,24 @@
       b.intensity = l ? l[4] : 0;
       if (l) { b.position.set(l[0], l[1], l[2]); b.color.setHex(l[3]); b.distance = l[5]; }
     });
-    const mood = { hemi: 2.3, moon: 3.4, fog: [30, 175], view: [50, 22, 3], ...W.mood };
-    [scene.fog.near, scene.fog.far] = mood.fog;
-    hemi.groundColor.setHex(mood.ground || 0x1c1e24);
+    [scene.fog.near, scene.fog.far] = mood.fog; scene.fog.color.setRGB(...mood.hor);
+    hemi.color.setHex(mood.sky); hemi.groundColor.setHex(mood.ground); moon.color.setHex(mood.light);
+    const s = sky.material.uniforms; for (const k of ['zen', 'mid', 'hor']) s[k].value.setRGB(...mood[k]); s.stars.value = mood.stars;
+    clouds.material.uniforms.hor.value.setRGB(...mood.hor);
+    ash.visible = !mood.winter; TV.Winter.flakes.visible = mood.winter;
     // Bigger maps need a wider moon shadow
     const c = moon.shadow.camera, half = 62 * W.size;
-    moon.position.setLength(110 * W.size); moon.shadow.normalBias = 0.05 * W.size;
+    moon.position.copy(moonDir).setLength(110 * W.size); moon.shadow.normalBias = 0.05 * W.size;
     Object.assign(c, { left: -half, right: half, top: half, bottom: -half, near: 20 * W.size, far: 230 * W.size }); c.updateProjectionMatrix();
-    moon.intensity = mood.moon; baseHemi = mood.hemi; view = mood.view;
+    moon.intensity = mood.moon;
   }
 
   function buildMap() {
     const place = new T.Group(), mats = worldMats, strip = mats.strip;
     const stripGeo = new T.BoxGeometry(1, 1, 1);
     const groups = new Map(), put = (b, solid) => { const key = `${b.kind}${solid ? '' : '+'}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(b); };
-    for (const b of TV.World.boxes) put(asBox(b), true);
+    for (const b of TV.World.boxes) if (b.kind) put(asBox(b), true); // the others have a shape of their own
+    if (TV.World.land) place.add(TV.Winter.build(moonDir, mood.hor, mats));
     for (const b of TV.World.decor) put(b, false);
     for (const [key, list] of groups) place.add(merge(list, mats[list[0].kind], !key.endsWith('+')));
     for (const s of TV.World.signs) place.add(lettering(s));
@@ -258,17 +269,22 @@
     return m;
   }
 
-  function buildSky(moonDir) {
+  function buildSky() {
+    const tint = (k) => ({ value: new T.Color(...NIGHT[k]) });
     sky = new T.Mesh(new T.SphereGeometry(400, 32, 20), new T.ShaderMaterial({
       side: T.BackSide, depthWrite: false, fog: false,
-      uniforms: { moon: { value: moonDir }, flash: { value: 0 } },
+      uniforms: { moon: { value: moonDir }, flash: { value: 0 }, zen: tint('zen'), mid: tint('mid'), hor: tint('hor'), stars: { value: 0 } },
       vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-      fragmentShader: `varying vec3 d; uniform vec3 moon; uniform float flash;
+      fragmentShader: `varying vec3 d; uniform vec3 moon, zen, mid, hor; uniform float flash, stars;
+        float rnd(vec3 v){ return fract(sin(dot(v, vec3(127.1,311.7,74.7))) * 43758.5453); }
         void main(){
           vec3 n = normalize(d); float h = n.y;
-          vec3 zen = vec3(.002,.0025,.004), mid = vec3(.011,.013,.019), hor = vec3(.035,.04,.05);
           vec3 c = mix(hor, mid, smoothstep(-.05,.25,h));
           c = mix(c, zen, smoothstep(.2,.85,h));
+          if (stars > 0.) {
+            vec3 q = n * 95., i = floor(q); float s = rnd(i);
+            c += vec3(.75,.85,1.) * stars * smoothstep(.975, 1., s) * smoothstep(.13, .02, length(q - i - .5 + (vec3(rnd(i + 1.), rnd(i + 2.), rnd(i + 3.)) - .5) * .5)) * smoothstep(.08, .5, h);
+          }
           float s = max(dot(n, moon), 0.);
           c += vec3(.75,.8,.9) * (smoothstep(.99955,.99975,s) * 1.4 + pow(s, 60.) * .05);
           c += vec3(.22,.25,.33) * flash * (.35 + .65 * smoothstep(-.1,.4,h));
@@ -281,9 +297,9 @@
 
     clouds = new T.Mesh(new T.PlaneGeometry(800, 800), new T.ShaderMaterial({
       transparent: true, depthWrite: false, fog: false,
-      uniforms: { time: { value: 0 }, flash: { value: 0 } },
+      uniforms: { time: { value: 0 }, flash: { value: 0 }, hor: tint('hor') },
       vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-      fragmentShader: `varying vec2 p; uniform float time, flash;
+      fragmentShader: `varying vec2 p; uniform float time, flash; uniform vec3 hor;
         float h(vec2 v){ return fract(sin(dot(v, vec2(127.1,311.7))) * 43758.5453); }
         float n(vec2 v){ vec2 i=floor(v), f=fract(v); f=f*f*(3.-2.*f);
           return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
@@ -293,7 +309,7 @@
           float far = smoothstep(60., 380., length(p));
           vec3 c = mix(vec3(.006,.007,.009), vec3(.05,.055,.065), smoothstep(.3,.75,s));
           c += vec3(.3,.34,.45) * flash * smoothstep(.35,.8,s);
-          c = mix(c, vec3(.035,.04,.05), far);
+          c = mix(c, hor, far);
           gl_FragColor = vec4(c, 1. - smoothstep(330., 400., length(p)));
           #include <colorspace_fragment>
         }`,
@@ -322,7 +338,7 @@
     g.beginPath(); g.arc(64, 64, 54, 0, 7); g.stroke();
     return new T.CanvasTexture(c);
   }
-  let ring, grip;
+  let ring, grip, alongQ, alongUp, alongN;
 
   function buildBot(b) {
     const type = b.type, v = b.look ? TV.Avatars.make(b.look.skin, b.look) : TV.Avatars.make(type);
@@ -339,8 +355,8 @@
       v.laser.material.color.setRGB(3, 0.1, 0.15);
       scene.add(v.laser);
     }
-    v.walk = 0;
-    if (!grip) grip = new T.Vector3();
+    v.walk = v.turns = 0; v.nth = views.size; // so they don't all have theirs worked out in the same picture
+    if (!grip) { grip = new T.Vector3(); alongQ = new T.Quaternion(); alongUp = new T.Vector3(0, 1, 0); alongN = new T.Vector3(); }
     v.handL = v.root.getObjectByName('handL'); v.handR = v.root.getObjectByName('handR');
     scene.add(v.root);
     return v;
@@ -402,6 +418,13 @@
     if (!on) v.dye = null;
   }
 
+  // Cloth and feathers are the most work of all, so they follow every picture up close, every second one further away and every
+  // fourth behind you, where nobody can tell
+  function often(p) {
+    const x = p.x - cam.position.x, y = p.y - cam.position.y, z = p.z - cam.position.z, far = Math.hypot(x, y, z), e = cam.matrixWorld.elements;
+    return far > 3 && x * e[8] + y * e[9] + z * e[10] > 0 ? 4 : far < 11 ? 1 : 2;
+  }
+
   function syncBots(match, a, dt) {
     const seen = new Set(), cast = match.cast || [], next = cast.find((b) => !spare.has(b.id));
     if (next) addSpare(next.id, next.look.skin, next.look); // one at a time
@@ -412,7 +435,7 @@
       let v = views.get(b.id);
       if (!v) views.set(b.id, (v = buildBot(b)));
       v.root.position.set(lerp(b.prev.x, b.pos.x, a), lerp(b.prev.y, b.pos.y, a), lerp(b.prev.z, b.pos.z, a));
-      v.root.rotation.y = b.yaw;
+      v.root.rotation.set(v.tip || 0, b.yaw, 0);
       const sp = Math.hypot(b.vel.x, b.vel.z);
       const low = TV.Stance.track(v, b, dt); // how far down they are. Only players crouch and slide
 
@@ -437,7 +460,7 @@
         else if (blade && b.slashAge < (b.slash === 2 ? C.finisher.length : SEEN)) cut = cutPose(b.slash, b.slashAge);
         if (blade) { [rx, rz, wx, wz] = cut || CARRY; rz = -rz; if (cut) fast = 45; whiten(v.sword, whiteOf(b), 0.5, cut && !guard ? lerp(1, DIM, TV.clamp((b.slashAge - 0.22) * 5, 0, 1)) : DIM); }
         else if (b.reloading) { rx = 0.9; rz = 0.4; lx = 0.9; lz = 0.5; }
-        else { rx = Math.PI / 2 + (b.rope ? Math.min(b.pitch, 0.15) : b.pitch); rz = 0; } // looking up a rope doesn't drag the gun up too
+        else { rx = Math.PI / 2 + (b.rope ? Math.min(b.pitch, 0.15) : b.pitch) - v.low.nose; rz = 0; } // looking up a rope doesn't drag the gun up too
         swings = blade && !guard && (b.slash === 2 ? b.slashAge > 0.09 && b.slashAge < 0.24 : b.slashAge > 0.03 && b.slashAge < 0.19);
         if (b.rope) [lx, lz] = ropeArm(b, v.root.position, 1.35 - low * 0.65);
         if (b.reeling) { cut = null; swings = false; } // the pose is in stance.js
@@ -479,8 +502,11 @@
       }
       const ease = Math.min(1, dt * fast);
       TV.Figures.move(v, b, { rx, rz, lx, lz, wx, wz, cut, lean, arch, low, sp, ease, dt, clock });
-      if (v.pose) v.pose();
-      v.root.rotation.x = lerp(v.root.rotation.x, lean, ease);
+      if (v.pose && (!v.turns || (v.turns + v.nth) % often(v.root.position) === 0)) v.pose();
+      v.turns++;
+      v.root.rotation.x = v.tip = lerp(v.root.rotation.x, lean, ease);
+      const { gx, gz, lie } = v.low; // sliding on a hillside they lie along it
+      if ((v.along = lie * Math.hypot(gx, gz) > 0.01)) v.root.quaternion.premultiply(alongQ.setFromUnitVectors(alongUp, alongN.set(-gx * lie, 1, -gz * lie).normalize()));
       follows(v, swings, dt);
       if (v.rope) {
         v.rope.visible = !!b.rope;
@@ -951,6 +977,23 @@
     }
   }
 
+  // ---------- Snow ----------
+  const POWDER = [0.3, 0.35, 0.48];
+  const onSnow = (p, near = 0.35) => mood.winter && p.y - TV.World.groundAt(p.x, p.z) < near && !TV.World.icy(p);
+  // Thrown up by whoever slides, dashes or runs through it, and shaken from a tree by a hook
+  function kickUp(match, dt) {
+    if (!mood.winter) return;
+    for (const e of [match.player, ...match.everyone]) {
+      const fast = e.dead ? 0 : Math.hypot(e.vel.x, e.vel.z);
+      if (fast < 6 || !onSnow(e.pos)) continue;
+      for (let n = (e.sliding ? 170 : e.dashT > 0 ? 220 : 26) * dt; n > 0; n--) if (Math.random() < n) burst(e.pos.x - e.vel.x * 0.03 + Math.random() * 0.5 - 0.25, e.pos.y + 0.06, e.pos.z - e.vel.z * 0.03 + Math.random() * 0.5 - 0.25, POWDER, 1, 1.2 + fast * 0.13, 0.7, 0.035, 6);
+    }
+    const g = match.player.grapple;
+    if (!g || g.shaken || g.bot) return;
+    g.shaken = true;
+    if (TV.World.holds.some((h) => g.y > h.y0 - 0.1 && Math.hypot(g.x - h.x, g.z - h.z) < h.r + 0.2)) for (let i = 0; i < 9; i++) burst(g.x + Math.random() * 4 - 2, g.y + Math.random() * 3 - 0.5, g.z + Math.random() * 4 - 2, POWDER, 12, 0.9, 1.7, 0.045, 5);
+  }
+
   // Sparks off steel: long and thin, along the way they fly
   function shower(e, count, speed, long, life = 0.5) {
     const from = parts.length;
@@ -1116,7 +1159,7 @@
 
   function weather(dt) {
     const quiet = calm.matches;
-    nextBolt -= dt;
+    if (!mood.winter) nextBolt -= dt;
     if (nextBolt <= 0) { // distant lightning: one soft flash, never a strobe
       nextBolt = TV.rand(8, 20);
       flash = quiet ? 0.2 : 0.8;
@@ -1125,10 +1168,11 @@
     flash = Math.max(0, flash - dt * 1.8);
     sky.material.uniforms.flash.value = flash;
     clouds.material.uniforms.flash.value = flash;
-    hemi.intensity = baseHemi + flash * (baseHemi < 2 ? 0.6 : 2);
+    hemi.intensity = mood.hemi + flash * (mood.hemi < 2 ? 0.6 : 2);
     beacons.forEach((b, i) => { b.intensity = 26 + 18 * Math.sin(clock * 2.2 + i * 1.7); });
 
     const c = cam.position;
+    if (mood.winter) { TV.Winter.tick(dt, clock, c); return; }
     for (let i = 0; i < ASH; i++) {
       const j = i * 3;
       ashPos[j] += (0.5 + (i % 5) * 0.08) * dt;
@@ -1181,13 +1225,13 @@
     renderer.toneMappingExposure = 1.5;
     renderer.localClippingEnabled = true; // for bodies cut in two
     scene = new T.Scene();
-    scene.fog = new T.Fog(new T.Color(0.035, 0.04, 0.05), 30, 175);
+    scene.fog = new T.Fog(new T.Color(...NIGHT.hor), ...NIGHT.fog);
     cam = new T.PerspectiveCamera(60, 1, 0.05, 900);
-    const moonDir = new T.Vector3(-0.45, 0.62, -0.55).normalize();
-    buildSky(moonDir);
-    hemi = new T.HemisphereLight(0x7d8aa6, 0x1c1e24, 2.3);
+    moonDir = new T.Vector3(...NIGHT.from).normalize();
+    buildSky(); scene.add(TV.Winter.flakes);
+    hemi = new T.HemisphereLight(NIGHT.sky, NIGHT.ground, NIGHT.hemi);
     scene.add(hemi);
-    moon = new T.DirectionalLight(0xb4c3dc, 3.4);
+    moon = new T.DirectionalLight(NIGHT.light, NIGHT.moon);
     moon.position.copy(moonDir).multiplyScalar(110);
     moon.castShadow = true;
     moon.shadow.mapSize.set(4096, 4096);
@@ -1205,7 +1249,7 @@
     scene.add(rope);
 
     buildVigil(); buildSmears();
-    TV.Corpses.init(T, scene, burst);
+    TV.Corpses.init(T, scene, burst); TV.Wings.init(T, scene);
     const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 });
     composer = new X.EffectComposer(renderer, target);
     composer.addPass(new X.RenderPass(scene, cam));
@@ -1244,7 +1288,7 @@
 
   // Draw one of everything once, out of sight, so every shader is built before a match and none has to be during one: the
   // characters, whole and as cut bodies, with the kits that have materials of their own, and what only turns up in a fight
-  const RARE = ['slip', 'vesper', 'ossuary', 'whiteout'];
+  const RARE = ['slip', 'vesper', 'ossuary', 'whiteout', 'seraph', 'lullaby'];
   function warmUp() {
     if (samples) scene.remove(samples);
     scene.add((samples = new T.Group()));
@@ -1254,12 +1298,13 @@
       const v = TV.Avatars.make(...w);
       v.root.position.set(i * 3, -20, 0);
       v.root.traverse((o) => { o.frustumCulled = false; });
-      TV.Corpses.add(v.root, { melee: w.length < 2, step: 0, dir: { x: 0, y: 0, z: -1 } }, { x: 0, y: 0, z: 0 }); // the enemies cut in two, the rest in one piece: there is only room for 12
+      TV.Corpses.add(v.root, { melee: !i, step: 0, dir: { x: 0, y: 0, z: -1 } }, { x: 0, y: 0, z: 0 }); // the first cut in two, the rest in one piece: there is only room for 12
     });
     for (const w of who.slice(-RARE.length)) show(TV.Avatars.make(...w).root);
     const box = new T.BoxGeometry(0.1, 0.1, 0.1);
     show(new T.Mesh(box, new T.MeshBasicMaterial({ transparent: true, depthWrite: false }))); show(new T.Mesh(box, hot(1, 1, 1)));
     show(new T.Sprite(new T.SpriteMaterial({ map: ring || (ring = ringTex()), transparent: true, depthWrite: false })));
+    for (const o of [...TV.Winter.samples(), ...TV.Wings.samples()]) show(o);
     for (const root of [gunRig, hookRig, swordRig]) getReady({ root }, hands, handCam);
     warm = 3;
   }
@@ -1278,7 +1323,7 @@
   function reset() {
     parts.length = 0; shown = blend = met = null;
     slack = daze = shake = kick = roll = landDip = hurtTint = cut = punch = hookW = lift = 0; fovNow = TV.settings.fov;
-    TV.Corpses.clear();
+    TV.Corpses.clear(); TV.Wings.clear();
     showMap();
     for (const [id, v] of [...views]) dropView(id, v);
   }
@@ -1299,7 +1344,7 @@
     clock += dt;
     const wdt = dt * scale;
     cut = Math.max(0, cut - dt * 5.5); punch = Math.max(0, punch - dt * 5);
-    if (warm > 0 && --warm === 0) { for (const type of Object.keys(TV.Looks.FOES)) if (!spare.has(type)) addSpare(type, type); TV.Corpses.clear(); scene.remove(samples); samples = null; }
+    if (warm > 0 && --warm === 0) { for (const type of Object.keys(TV.Looks.FOES)) if (!spare.has(type)) addSpare(type, type); TV.Corpses.clear(); TV.Wings.clear(); scene.remove(samples); samples = null; }
     const p = match.player, quiet = calm.matches;
     clouds.material.uniforms.time.value = clock;
 
@@ -1325,8 +1370,8 @@
       if (p.grapple) beam(rope, ropeStart(x, y, z, right, p), p.grapple, 0.018);
     } else { // slow fly-round behind the menu
       if (!quiet) orbit += dt * 0.04;
-      cam.position.set(Math.sin(orbit + 0.6) * view[0], view[1], Math.cos(orbit + 0.6) * view[0]);
-      cam.lookAt(0, view[2], 0);
+      cam.position.set(Math.sin(orbit + 0.6) * mood.view[0], mood.view[1], Math.cos(orbit + 0.6) * mood.view[0]);
+      cam.lookAt(0, mood.view[2], 0);
       cam.rotateY(innerWidth > 820 ? 0.22 : 0);
       fovNow = 80;
     }
@@ -1339,10 +1384,10 @@
 
     weather(dt);
     syncBots(match, a, wdt); syncSmears();
-    syncEffects(match, a, wdt);
+    kickUp(match, wdt); syncEffects(match, a, wdt);
     syncRings(dt); // these keep going through a freeze frame
     syncVigil(match, dt, live);
-    TV.Corpses.tick(wdt);
+    TV.Corpses.tick(wdt); TV.Wings.tick(wdt);
     if (!live) rope.visible = false;
     const showHands = live && !p.dead;
     if (showHands) { showcase.root.visible = false; poseHands(p, dt); }
@@ -1418,6 +1463,7 @@
     for (const m of [v.rope, v.laser]) if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
     v.root.remove(v.flare); v.flare.material.dispose();
     v.eyes.removeFromParent();
+    if (v.along) v.root.rotation.set(v.tip, e.bot.yaw, 0);
     TV.Figures.look(v, 'hurt');
     scene.remove(v.root);
     if (v.weapons) for (const w of v.weapons) if (!w.visible) w.removeFromParent();
@@ -1442,14 +1488,14 @@
   TV.on('broken', (e) => { const p = e.bot.pos; burst(p.x, p.y + 1.2, p.z, WHITE, 26, 11, 0.45, 0.05); burst(p.x, p.y + 1.2, p.z, EMBER, 30, 8, 0.6, 0.06); });
   TV.on('rage', (e) => { jolt(1); burst(e.x, e.y + 1, e.z, EMBER, 70, 15, 0.9, 0.09, 2); });
   TV.on('staggered', (e) => { const p = e.bot.pos; burst(p.x, p.y + 1.4, p.z, WHITE, 30, 10, 0.5, 0.06); });
-  TV.on('round', () => { TV.Corpses.clear(); hurtTint = 0; });
+  TV.on('round', () => { TV.Corpses.clear(); TV.Wings.clear(); hurtTint = 0; });
   TV.on('block', (e) => burst(e.x, e.y, e.z, WHITE, 8, 7, 0.25, 0.04));
-  TV.on('impact', (e) => burst(e.x, e.y, e.z, e.owner === 'bot' ? EMBER : [0.5, 0.5, 0.55], 5, 4, 0.35, 0.06));
-  TV.on('botLand', (e) => burst(e.x, e.y + 0.1, e.z, [0.12, 0.12, 0.13], 18, 7, 0.6, 0.12));
+  TV.on('impact', (e) => { if (onSnow(e)) burst(e.x, e.y, e.z, POWDER, 26, 4, 0.7, 0.035, 7); else burst(e.x, e.y, e.z, e.owner === 'bot' ? EMBER : [0.5, 0.5, 0.55], 5, 4, 0.35, 0.06); });
+  TV.on('botLand', (e) => burst(e.x, e.y + 0.1, e.z, onSnow(e) ? POWDER : [0.12, 0.12, 0.13], 18, 7, 0.6, 0.12));
   TV.on('hurt', (e) => { jolt(0.5 + e.damage * 0.015); hurtTint = Math.min(1, hurtTint + 0.6); });
   TV.on('dash', () => jolt(0.3));
   TV.on('grapple', () => { hookPunch = 1; });
-  TV.on('land', (e) => { landDip = Math.min(0.28, e.force * 0.012); });
+  TV.on('land', (e) => { landDip = Math.min(0.28, e.force * 0.012); const p = TV.Game.match && TV.Game.match.player.pos; if (p && onSnow(p)) burst(p.x, p.y + 0.1, p.z, POWDER, 40, 2 + e.force * 0.25, 0.7, 0.04, 6); });
 
   TV.Render = { get lost() { return lost; }, init, reset, frame, setLight, card, spare, project, stage, spot, setStyle, setLook: (l) => setLook(TV.Looks.clean(l)), debug: () => ({ renderer, scene, hemi, moon, bloom, gunRig, bladeRig, cam, handCam }) };
 })();
