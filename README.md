@@ -55,7 +55,7 @@ Every map has an edge, with ground past it. Nothing stops you from going there, 
 
 You can parry it: face the shot and press F at the last moment. It becomes your bullet and flies wherever you are looking. A perfect parry makes it strong enough to take out another player in one hit. The next shot follows 1.6 seconds later, and each one after that comes sooner, until they are half a second apart.
 
-In practice mode a shot only sends you back to the middle, so that is the place to learn the timing. To change the timings, edit `vigil` in `js/config.js`. Where a map ends is its `edge`, in `js/maps.js`, or in `js/world.js` for The Runway and The Shaft.
+In practice mode a shot only sends you back to the middle, so that is the place to learn the timing. To change the timings, edit `vigil` in `js/config.js`. Where a map ends is its `edge`, in `js/maps.js`, or in `js/world.js` for The Runway and The Shaft. On Deadfall it is where the mountains begin: `rim` in `js/deadfall.js`.
 
 ## Playing online
 
@@ -83,6 +83,7 @@ Good to know:
 
 | Map | |
 | --- | --- |
+| Deadfall | A snow forest at night, in a bowl of mountains. Open air. |
 | Dead Mall | Two floors round an atrium, with escalators, a footbridge and gutted shops. Indoors. |
 | Requiem | A ruined cathedral with side galleries. Indoors. |
 | Last Stop | An underground station with two dead trains you can run through. Indoors. |
@@ -92,7 +93,17 @@ Good to know:
 
 Waves and practice stay on The Runway.
 
-The first five are built large so there is room to move fast: Dead Mall is about 147 by 91 metres. To change their size, edit `mapScale` under `online` in `js/config.js`. It works along each side, so 1.75 gives about three times the floor space of 1. Copies with different sizes can't join each other.
+To look around a map on your own, start a private match on it and press **Ready**. Until somebody joins, nothing counts.
+
+Dead Mall, Requiem, Last Stop, Skyline and Black Mile are built large so there is room to move fast: Dead Mall is about 147 by 91 metres. To change their size, edit `mapScale` under `online` in `js/config.js`. It works along each side, so 1.75 gives about three times the floor space of 1. Copies with different sizes can't join each other.
+
+**Deadfall** is about 125 metres across and always the same size. It is the only map with open ground, and that plays differently:
+
+- A slide gathers speed downhill and loses less of it on ice. A frozen stream runs right through the valley.
+- A grapple catches branches as well as trunks. Two pairs of hunters' platforms stand in the trees, joined by rope bridges.
+- The mountains all round are out of bounds. You can run up them, but red-banded stakes mark where the Vigil starts to watch. Slide back down in time and you come in fast.
+
+The numbers for slopes and ice are `downhill` and `ice` under `slide` in `js/config.js`.
 
 ## Music
 
@@ -120,11 +131,13 @@ A kit puts on a whole outfit at once. Mix pieces from any of them:
 | Sable | Black on black and gold: a coat with a splintered collar, one dark lens, and a second coat over the shoulders |
 | Eulogy | Dressed for a funeral: suit and tie, bandaged brow, green earrings, and a book strapped shut |
 | Whiteout | Lost in the snow: patchwork cap with ear muffs, thick glasses, taped-up snow suit, and a snowball launcher |
+| Seraph | An angel after the fall: four black wings that open when you jump, long silver hair, a laced bodice, torn skirts and plumed boots |
+| Lullaby | Never quite awake: nightcap with a bobble, plaid pyjamas open over a T-shirt, sleep mask, claw slippers, and a pillow and bear on a strap. It nods off now and then. |
 | Blank | Plain basics to build on |
 | Stray, Marrow, Hush | The clothes of the enemies you fight |
 | Kestrel | Beat Kestrel, the wave 5 boss, to unlock it. You can try it on before then. |
 
-To add a piece, name it in `ITEMS` in `js/looks.js`, then shape it under the same name in `js/clothes.js`, or in `js/heads.js` for hair, faces, headwear and masks. `js/crew.js` has Ossuary, Sable, Eulogy and Whiteout from head to toe, which makes it a good example of a whole kit.
+To add a piece, name it in `ITEMS` in `js/looks.js`, then shape it under the same name in `js/clothes.js`, or in `js/heads.js` for hair, faces, headwear and masks. `js/crew.js` has Ossuary, Sable, Eulogy and Whiteout from head to toe, and `js/nocturne.js` has Seraph and Lullaby, which makes them good examples of a whole kit.
 
 ### Older character sets
 
@@ -147,8 +160,9 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | --- | --- |
 | `js/config.js` | Every number that affects game feel. Start here to tune. |
 | `js/looks.js` | Everything there is to wear: pieces, kits, colours and what has to be earned. Blade colours too. |
-| `js/world.js` | The Runway and The Shaft, collision, raycasts |
+| `js/world.js` | The Runway and The Shaft, collision, raycasts, open ground |
 | `js/maps.js` | The five larger online maps. Add one here, then list it under `online` in `js/config.js`. |
+| `js/deadfall.js`, `js/winter.js` | The snow forest: the lie of the land and what stands on it; what all of it looks like, and the falling snow |
 | `js/nav.js` | Enemy pathfinding |
 | `js/player.js` | Movement, wall running, guns, blade combo, finisher, parry, instability |
 | `js/bullets.js` | Projectiles and parrying |
@@ -161,7 +175,8 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/wardrobe.js` | The wardrobe screen |
 | `js/figures.js` | How the sculpted characters are put together, and how everyone moves |
 | `js/clothes.js`, `js/heads.js` | The two bodies and most clothes; faces, hair, headwear and masks |
-| `js/crew.js` | Four more kits, with their accessories and gear |
+| `js/crew.js`, `js/nocturne.js` | Six more kits, with their accessories and gear |
+| `js/wings.js` | How wings are made, how they move, and loose feathers |
 | `js/stance.js` | How others look on the move: running any way or along a wall, jumping, dashing, crouching, sliding and staggering |
 | `js/weapons.js` | The pistol, rifles and blade |
 | `js/avatars.js`, `js/corpses.js` | Every character with what they carry, and the older blocky set; what is left of anyone defeated |
