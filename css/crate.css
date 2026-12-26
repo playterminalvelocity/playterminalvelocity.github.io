@@ -1,0 +1,148 @@
+/* The Dead Drop, see js/crate.js. The dock behind it is drawn by js/vault.js. Sizes are in --u like the other boards, see board.css.
+   --rank: the colour of a rank. Below that, the pictures of finishes and kits in the store and the locker */
+#crate { background: none; }
+#crate::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(3 3 4 / .95), rgb(3 3 4 / .8) 24%, transparent 38%, transparent 66%, rgb(3 3 4 / .8) 76%, rgb(3 3 4 / .95)), linear-gradient(rgb(3 3 4 / .8), transparent 24%, transparent 56%, rgb(3 3 4 / .92) 80%); transition: opacity .3s; }
+#crate:not([data-view=contents]) { overflow: hidden; }
+#crate:not([data-view=contents])::before { opacity: 0; }
+#crate .frame, #drop-strip, #drop-prize { transition: opacity .2s; }
+#crate:not([data-view=contents]) .frame, #crate:not([data-view=roll]) #drop-strip, #crate:not([data-view=prize]) #drop-prize { opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; } /* what appears can be used at once */
+#crate.turning { cursor: grabbing; }
+
+/* Choosing: what is in the crate, what the chances are and what it costs */
+#crate .frame { grid-template: auto minmax(0, 1fr) auto / calc(400 * var(--u)) minmax(0, 1fr) calc(330 * var(--u)); column-gap: calc(20 * var(--u)); height: calc(890 * var(--u)); transform: none; }
+#crate .back { position: absolute; top: calc(-7 * var(--u)); left: 0; display: flex; align-items: center; gap: calc(14 * var(--u)); min-height: 0; height: calc(44 * var(--u)); padding: 0 calc(12 * var(--u)) 0 0; font-size: max(14px, 19 * var(--u)); color: #c9c9d0; background: none; border: 0; clip-path: none; }
+#crate .back:hover { color: #fff; background: none; }
+#crate .back svg { width: calc(12 * var(--u)); height: calc(24 * var(--u)); overflow: visible; fill: none; stroke: currentColor; stroke-width: 3; transition: transform .1s; }
+#crate .back:hover svg { transform: translateX(-3px); }
+
+#drop-about { align-self: center; padding-left: calc(20 * var(--u)); border-left: calc(4 * var(--u)) solid var(--rank); }
+#drop-kind, #drop-rank, #prize-rank { font-size: max(12px, 17 * var(--u)); font-weight: 600; line-height: 1.2; text-transform: uppercase; color: #c9c9d0; }
+#drop-name { margin: calc(8 * var(--u)) 0 calc(12 * var(--u)); font-size: calc(56 * var(--u)); line-height: .95; text-wrap: balance; text-shadow: 0 2px 14px #000; }
+#drop-rank strong, #prize-rank strong { margin-right: .7em; color: var(--rank); }
+#drop-text { min-height: 2.8em; max-width: calc(330 * var(--u)); margin-top: calc(16 * var(--u)); font-size: max(13px, 17 * var(--u)); line-height: 1.4; color: #c9c9d0; text-shadow: 0 0 6px #000; }
+#drop-use { min-height: 0; height: calc(54 * var(--u)); margin-top: calc(18 * var(--u)); padding: 0 calc(30 * var(--u)); font-size: calc(18 * var(--u)); }
+#drop-free { grid-column: 2; cursor: grab; touch-action: pan-y; }
+.turning #drop-free { cursor: inherit; }
+
+#drop-deal { align-self: center; }
+#drop-open, #prize-again { display: flex; align-items: center; justify-content: center; gap: .7em; }
+#drop-open { width: 100%; min-height: 0; height: calc(78 * var(--u)); padding: 0; font-size: calc(24 * var(--u)); }
+.primary .coins { color: #fff; }
+#drop-open em, #prize-again em, #to-crate em { padding: .1em .45em; font-style: normal; line-height: 1.25; color: #a30f24; background: #fff; }
+button:disabled .coins { color: inherit; }
+#crate button:disabled { color: #83838c; background: #131317; border-color: #35353c; }
+#drop-short { margin-top: calc(12 * var(--u)); font-size: var(--small); line-height: 1.35; color: #f0c66a; }
+#drop-rules { margin: calc(22 * var(--u)) 0 0; padding: 0; font-size: var(--small); line-height: 1.4; color: #b9b9c2; list-style: none; text-shadow: 0 0 6px #000; }
+#drop-rules li { padding: calc(10 * var(--u)) 0; border-top: 1px solid rgb(255 255 255 / .16); }
+#drop-rules li:first-child { font-weight: 600; color: var(--ink); }
+
+#drop-finds { display: flex; grid-column: 1 / -1; justify-content: space-between; }
+#drop-finds header { position: relative; display: grid; gap: calc(5 * var(--u)); margin-bottom: calc(10 * var(--u)); padding: 0 0 calc(9 * var(--u)) calc(9 * var(--u)); border-bottom: 1px solid var(--line); text-transform: uppercase; white-space: nowrap; }
+#drop-finds header::before { content: ""; position: absolute; left: 0; width: calc(3 * var(--u)); height: calc(15 * var(--u)); background: var(--rank); }
+#drop-finds h3 { font-size: max(11px, 16 * var(--u)); line-height: 1; }
+#drop-finds header p { font-size: var(--tiny); line-height: 1; color: #a3a3ac; }
+#drop-finds section > div { display: flex; gap: calc(8 * var(--u)); }
+.find { position: relative; width: calc(96 * var(--u)); min-height: 0; height: calc(112 * var(--u)); padding: 0; background: linear-gradient(rgb(6 6 8 / .9) 20%, color-mix(in srgb, var(--rank) 26%, #060608)); border: 1px solid #2b2b30; border-bottom: calc(3 * var(--u)) solid var(--rank); clip-path: none; transition: transform .1s ease-out, border-color .1s; }
+.find .finish { position: absolute; inset: calc(12 * var(--u)) 0 auto; }
+.find span { position: absolute; inset: auto 0 calc(9 * var(--u)); font-size: var(--tiny); font-weight: 600; line-height: 1; letter-spacing: 0; text-transform: none; color: #c9c9d0; }
+.find.mine span { color: #fff; }
+.find.mine span::before { content: ""; display: inline-block; width: .3em; height: .6em; margin-right: .5em; border: solid; border-width: 0 2px 2px 0; transform: translateY(-.1em) rotate(42deg); }
+.find:hover, .find:focus-visible { background: linear-gradient(#0d0d10 20%, color-mix(in srgb, var(--rank) 40%, #060608)); border-color: #77777f; border-bottom-color: var(--rank); transform: translateY(calc(-5 * var(--u))); }
+.find[aria-pressed=true] { border-color: var(--rank); outline: 1px solid var(--rank); outline-offset: 0; transform: translateY(calc(-5 * var(--u))); }
+.find[aria-pressed=true]:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+/* Everything it could be goes past. Only the shape and the colour of the rank can be seen */
+#drop-strip { --w: calc(178 * var(--u)); --h: calc(216 * var(--u)); --y: 33vh; position: fixed; inset: 0; overflow: hidden; pointer-events: none; -webkit-mask: linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent); mask: linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent); }
+#drop-strip > div { position: absolute; top: calc(var(--y) - var(--h) / 2); left: 50%; display: flex; gap: calc(14 * var(--u)); margin-left: calc(var(--w) / -2); will-change: transform; }
+#drop-strip > div > div { flex: none; display: grid; place-items: center; width: var(--w); height: var(--h); background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--rank) 78%, #000), color-mix(in srgb, var(--rank) 12%, #060608) 78%); border: 1px solid color-mix(in srgb, var(--rank) 55%, #000); border-bottom: calc(5 * var(--u)) solid var(--rank); transition: opacity .16s, scale .16s var(--settle); }
+#drop-strip .finish { width: 92%; filter: brightness(0); }
+#drop-strip .it { scale: 1.12; }
+#drop-strip.stopped > div > div:not(.it) { opacity: .16; }
+#drop-strip::before, #drop-strip::after { content: ""; position: absolute; z-index: 1; left: 50%; width: calc(30 * var(--u)); height: calc(19 * var(--u)); margin-left: calc(-15 * var(--u)); background: var(--red); clip-path: polygon(0 0, 100% 0, 50% 100%); transition: opacity .16s; }
+#drop-strip::before { top: calc(var(--y) - var(--h) / 2 - 27 * var(--u)); }
+#drop-strip::after { top: calc(var(--y) + var(--h) / 2 + 8 * var(--u)); transform: scaleY(-1); }
+#drop-strip.stopped::before, #drop-strip.stopped::after { opacity: 0; }
+#drop-flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 66%, #fff, var(--rank) 34%, transparent 82%); }
+
+/* What was in it */
+#drop-prize { position: fixed; inset: auto 0 0; display: grid; justify-items: center; padding: calc(20 * var(--u)) 16px calc(52 * var(--u)); text-align: center; cursor: grab; touch-action: pan-y; }
+#drop-prize::before { content: ""; position: absolute; inset: -30% 0 0; z-index: -1; background: linear-gradient(transparent, rgb(3 3 4 / .9) 62%); pointer-events: none; }
+#prize-rank { font-size: max(14px, 22 * var(--u)); }
+#prize-name { margin: calc(8 * var(--u)) 0 calc(14 * var(--u)); font-size: calc(94 * var(--u)); line-height: .95; text-shadow: 0 4px 30px #000; }
+#prize-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3em .6em; max-width: calc(900 * var(--u)); font-size: max(14px, 19 * var(--u)); line-height: 1.35; color: #d3d3da; }
+#prize-note em { padding: .05em .45em; font-style: normal; font-weight: 700; color: #000; background: var(--rank); }
+#drop-prize .actions { justify-content: center; margin-top: calc(26 * var(--u)); cursor: auto; }
+#drop-prize button { min-width: calc(230 * var(--u)); min-height: calc(62 * var(--u)); padding: 0 calc(24 * var(--u)); font-size: calc(19 * var(--u)); }
+#crate[data-view=prize] #prize-name { animation: arrive .5s var(--settle); }
+#crate[data-view=prize] :is(#prize-rank, #prize-note, .actions) { animation: lit .35s .12s both; }
+@keyframes arrive { from { opacity: 0; letter-spacing: .3em; } }
+
+/* A narrow window: one column that scrolls. The weapon stays on top of it, on the picture behind */
+@media (max-width: 900px) {
+  #crate { scrollbar-color: #3f3f48 #0a0a0c; }
+  #crate::before { background: linear-gradient(rgb(3 3 4 / .8), transparent 22%); }
+  #crate .frame { grid-template: none / minmax(0, 1fr); width: auto; height: auto; padding: 16px 0 0; }
+  #crate .frame > * { padding-inline: 16px; }
+  #crate .frame > .top { height: 60px; padding: 0 90px; }
+  #drop-about { order: 2; }
+  #crate .frame > .back { top: 14px; left: 16px; height: 36px; padding: 0 12px 0 0; }
+  #drop-free { grid-column: 1; order: 1; height: max(210px, 40vh); }
+  #drop-about, #drop-deal, #drop-finds { background: #0a0a0c; border-left: 0; }
+  #drop-about { position: relative; padding-top: 18px; border-top: 3px solid var(--rank); }
+  #drop-name { font-size: 40px; }
+  #drop-text { min-height: 0; max-width: none; font-size: 15px; }
+  #drop-deal { order: 3; padding-top: 20px; }
+  #drop-open { height: 60px; font-size: 20px; }
+  #drop-rules { font-size: 14px; }
+  #drop-finds { display: grid; order: 4; grid-template-columns: minmax(0, 1fr); grid-column: 1; justify-content: stretch; gap: 22px; padding-block: 16px 24px; }
+  #drop-finds h3 { font-size: 17px; }
+  #drop-finds section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .find { width: auto; height: 116px; }
+  .find .finish { inset: 14px auto auto 50%; width: 104px; translate: -50% 0; }
+  .find span { font-size: 13px; }
+  #drop-strip { --w: 118px; --h: 146px; }
+  #drop-prize { padding-bottom: 24px; }
+  #prize-name { font-size: clamp(36px, 11vw, 64px); }
+  #drop-prize .actions { gap: 8px; width: min(600px, 100%); }
+  #drop-prize button { flex: 1 1 auto; min-width: 140px; min-height: 50px; font-size: 15px; }
+}
+@media (max-width: 480px) { #crate .top h2 { font-size: 22px; } #crate .top p { display: none; } #crate .frame > .top { height: 52px; } }
+@media (max-width: 900px) and (max-height: 520px) { #prize-name { font-size: 34px; } #drop-strip { --w: 92px; --h: 104px; --y: 30vh; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .find, .find:hover, .find:focus-visible, .find[aria-pressed=true] { transform: none; transition: none; }
+  #crate[data-view=prize] :is(#prize-rank, #prize-name, #prize-note, .actions) { animation: none; }
+}
+
+/* Pictures: every finish is on one sheet, see picture() in js/crate.js */
+.finish { display: block; width: 100%; aspect-ratio: 8 / 5; background: url(../art/finishes.webp) no-repeat; }
+
+/* In the store */
+.ware { display: flex; gap: 1rem; padding: 0; }
+.ware > div { flex: 1; min-width: 0; padding: .9rem 1rem 1rem 0; }
+.ware > div:first-child { padding-left: 1rem; }
+.ware img { flex: none; width: 112px; object-fit: cover; object-position: 50% 0; border-right: 1px solid #2c2c33; }
+.ware button { padding-inline: .9rem; }
+#to-crate { position: relative; display: block; width: 100%; height: 148px; margin-top: 1rem; padding: 0; overflow: hidden; text-align: left; background: #000; clip-path: none; }
+#to-crate img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .9; transition: opacity .1s, transform .3s var(--settle); }
+#to-crate:hover img, #to-crate:focus-visible img { opacity: 1; transform: scale(1.03); }
+#to-crate::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgb(0 0 0 / .85)); }
+#to-crate :is(strong, span, em) { position: absolute; z-index: 1; bottom: .9rem; left: 1.1rem; }
+#to-crate strong { bottom: 2.4rem; font-size: 1.875rem; line-height: 1; }
+#to-crate span { font-size: .9375rem; font-weight: 500; letter-spacing: 0; line-height: 1.2; text-transform: none; color: #c9c9d0; }
+#to-crate em { left: auto; right: 1.1rem; font-size: 1.125rem; }
+#to-crate em.coins { padding: 0; color: #f0c66a; background: none; }
+@media (max-width: 420px) { .ware img { width: 96px; } }
+
+/* In the locker */
+.look .finishes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .35rem; }
+.look .finishes legend { grid-column: 1 / -1; }
+.look .finishes legend b { margin-left: .5em; font-weight: 600; color: var(--ink); }
+.look .finishes span { display: grid; place-items: center; min-height: 38px; padding: 0; border-bottom: 2px solid var(--rank, #55555d); }
+.look .finishes span { overflow: hidden; }
+.look .finishes .finish { width: 112%; margin-inline: -6%; }
+.look .pistol .finish { width: 140%; margin-inline: -20%; }
+.look .finishes .bare { width: 20px; height: 20px; border: 2px solid #83838c; border-radius: 50%; background: linear-gradient(135deg, transparent 45%, #83838c 45% 55%, transparent 55%); }
+.look .finishes input:checked + span { border-color: #000 #000 var(--rank, #55555d); box-shadow: none; outline: 2px solid var(--ink); }
+.look .finishes .locked .finish { opacity: .62; }
+.look .finishes .locked .lock { position: absolute; right: 4px; bottom: 6px; width: 9px; height: 11px; color: #c9c9d0; }
