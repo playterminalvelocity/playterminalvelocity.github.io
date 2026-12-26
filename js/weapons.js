@@ -2,7 +2,7 @@
 // the light. Barrels point along -Z with the grip at the origin; the blade points along +Y.
 // Any of them can be painted with one of the drawings in finishes.js.
 (() => {
-  let T, K, Metal, Finish;
+  let T, K, Metal, Finish, BLIND;
   const PI = Math.PI, shared = new Map();
   const once = (key, make) => { if (!shared.has(key)) shared.set(key, make()); return shared.get(key); };
   const GUN = 0x3a3d44, DARK = 0x1c1d21, GRIP = 0x292a2f, STEEL = 0x787d87;
@@ -67,10 +67,13 @@
   const metal = () => once('metal', () => new Metal(METAL()));
   // Puts a finish on a weapon. Without one it goes back to bare metal
   function paint(weapon, id) {
-    const mat = id ? once(`coat-${id}`, () => { const m = new Finish(METAL()); m.coat = TV.Finishes.coat(id); return m; }) : metal();
+    const coat = () => { const m = new Finish(METAL()); m.coat = TV.Finishes.coat(id); return m; }, eyes = id && (TV.Finishes.LIST[id] || {}).eyes, mat = !id ? metal() : eyes ? coat() : once(`coat-${id}`, coat);
+    if (eyes) mat.wake = { value: new T.Vector2(99, Math.random() * 1000) }; // eyes open for whoever carries them, and no two weapons blink together
     weapon.traverse((o) => { if (o.userData.metal) o.material = mat; });
     return weapon;
   }
+  // Whoever carries this has just eliminated somebody
+  function alert(weapon) { const { wake } = weapon.children[0].material; if (wake) TV.Finishes.wake(wake); }
   function light(key, mat, draw) {
     const m = new T.Mesh(once(key, () => { const b = K.buffer(); draw(b); return K.toGeometry(b); }), mat);
     m.castShadow = false;
@@ -182,6 +185,7 @@
   function init() {
     if (T) return;
     T = window.THREE; TV.Figures.init(); K = TV.Figures.kit;
+    BLIND = { value: new T.Vector2(-1, 0) }; // no eyes
     Metal = class extends T.MeshPhongMaterial {
       onBeforeCompile(s) {
         s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
@@ -194,17 +198,45 @@
     // Every finish is the same shader with other drawings and numbers, so none has to be built the first time it turns up.
     // What the numbers mean is in finishes.js. Lighter and darker parts of a weapon stay so under the paint.
     Finish = class extends Metal {
-      copy(m) { super.copy(m); this.coat = m.coat; return this; }
+      copy(m) { super.copy(m); this.coat = m.coat; this.wake = m.wake; return this; }
       onBeforeCompile(s) {
         super.onBeforeCompile(s);
-        Object.assign(s.uniforms, this.coat || TV.Finishes.coat('blank'));
+        Object.assign(s.uniforms, this.coat || TV.Finishes.coat('blank'), { coatWake: this.wake || BLIND });
         s.vertexShader = `varying vec2 vCoat;\n${s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCoat = uv;')}`;
         s.fragmentShader = `
-          uniform sampler2D coatMap, coatLight; uniform vec3 coatFx; uniform vec4 coatFlow; uniform float coatTime; varying vec2 vCoat;
+          uniform sampler2D coatMap, coatLight, coatShut, coatLids; uniform vec3 coatFx; uniform vec4 coatFlow; uniform float coatTime; uniform vec2 coatWake; varying vec2 vCoat;
           float coatRnd(vec2 v) { return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453); }
           float coatNoise(vec2 v) { vec2 i = floor(v), f = fract(v); f = f * f * (3. - 2. * f); return mix(mix(coatRnd(i), coatRnd(i + vec2(1, 0)), f.x), mix(coatRnd(i + vec2(0, 1)), coatRnd(i + vec2(1, 1)), f.x), f.y); }
+          float coatWink(float x) { return smoothstep(0., .07, x) * (1. - smoothstep(.1, .24, x)); }
+          // How an eye is doing. x: how far its lids are down. y: how startled it is, see wake() in finishes.js. n: its number, see lids()
+          // Its life goes in rounds, and in every round it does one thing, at a moment nobody can guess. The clock starts again after
+          // 1000 seconds, so that is a whole number of rounds
+          vec2 coatEye(float n) {
+            float dozy = step(127.5, n), a = coatRnd(vec2(n, 3.));
+            if (coatTime == 0.) return vec2(dozy, 0.);
+            float rounds = n < .5 ? 100. : floor(mix(60. + a * 40., 10. + a * 10., dozy)), each = 1000. / rounds, at = mod(coatTime + coatWake.y, 1000.) / each + a, nth = mod(floor(at), rounds);
+            float x = fract(at) * each, when = coatRnd(vec2(n + 1., nth + 11.)), how = coatRnd(vec2(nth, n + 5.)), lid;
+            if (n < .5) { x -= 2. + when * 5.; lid = smoothstep(0., .42, x) * (1. - smoothstep(.75, 1.55, x)); } // the big one: slow and heavy
+            else if (dozy < .5) { x -= when * (each - .7); lid = max(coatWink(x), coatWink(x - .32) * step(.8, how)); } // one in five blinks twice
+            else { x -= when * (each - 6.); float shut = 2. + how * 2.6; lid = 1. - smoothstep(0., .8, x) * (1. - smoothstep(shut, shut + .4, x)); } // looks out for a while
+            float up = smoothstep(0., .06, coatWake.x) * (1. - smoothstep(0., .4, coatWake.x - 1. - a));
+            return vec2(lid * (1. - up), up);
+          }
           ${s.fragmentShader}`.replace('#include <color_fragment>', `
-          vec3 paint = texture2D(coatMap, vCoat).rgb;
+          vec3 paint = texture2D(coatMap, vCoat).rgb, stare = vec3(0.);
+          float seen = 1.; // how much of the light gets past the lids
+          if (coatWake.x >= 0.) {
+            vec4 spot = texture2D(coatLids, vCoat);
+            float n = floor(spot.g * 255. + .5), edge = .07;
+            vec2 big = coatEye(0.), eye = n < .5 ? big : coatEye(n); // worked out once: the same sum done twice can come out differently, and chance makes much of that
+            float past = eye.x * (1. + 2. * edge) - edge - spot.r, over = smoothstep(-edge, edge, past), moving = spot.b * smoothstep(0., .12, eye.x) * (1. - smoothstep(.86, 1., eye.x));
+            stare = vec3(1., .07, .13) * max(0., paint.r - paint.g * 2.) * eye.y * spot.b * step(.5, n) * (1. - over) * (1. - spot.a);
+            paint *= 1. - .6 * moving * (1. - smoothstep(0., .5, -past)); // the lid throws a shadow, and has a pale rim
+            paint = mix(paint, texture2D(coatShut, vCoat).rgb, over) + .34 * moving * smoothstep(-.02, .05, past) * (1. - smoothstep(.1, .22, past));
+            float dark = smoothstep(.25, .95, big.x); // the big one sees nothing, so its line of sight goes out as well
+            paint *= 1. - .8 * dark * spot.a;
+            seen = mix(1. - dark, 1. - over, spot.b * step(n, .5)) * (1. + .3 * big.y);
+          }
           diffuseColor.rgb *= paint * clamp(pow(max(0., dot(vColor, vec3(.2126, .7152, .0722))) / .047, .36), .3, 1.7);`).replace('#include <opaque_fragment>', `
           vec3 look = normalize(vViewPosition), face = normalize(normal), back = reflect(-look, face);
           float bare = clamp(dot(vColor, vec3(3.4)), .25, 1.), up = back.y + (coatNoise(vCoat * vec2(26., 5.)) - .5) * .22;
@@ -214,12 +246,12 @@
           outgoingLight = mix(outgoingLight, outgoingLight * film * 1.3, oil) + mix(vec3(.8, .88, 1.), film * 1.5, oil) * diffuse * room * bare * coatFx.x * (.55 - .4 * (coatFx.y - oil)) * still;
           float t = coatTime * coatFlow.y, row = floor(vCoat.y * coatFlow.w), jump = floor(t);
           float push = coatFlow.z < 0. ? (coatRnd(vec2(row, jump)) - .5) * step(.86, coatRnd(vec2(jump, floor(row / 5.)))) : coatNoise(vec2(vCoat.x * coatFlow.z + t, vCoat.y * coatFlow.w)) - .5;
-          outgoingLight += texture2D(coatLight, vCoat + vec2(push * coatFlow.x, 0.)).rgb * coatFx.z * (1. + push * coatFlow.x * 6.) * still;
+          outgoingLight += (texture2D(coatLight, vCoat + vec2(push * coatFlow.x, 0.)).rgb * seen + stare * 9.) * coatFx.z * (1. + push * coatFlow.x * 6.) * still;
           #include <opaque_fragment>`);
       }
       customProgramCacheKey() { return 'tv-finish'; }
     };
   }
 
-  TV.Weapons = { init, pistol, rifle, blade, paint, metal };
+  TV.Weapons = { init, pistol, rifle, blade, paint, alert, metal };
 })();

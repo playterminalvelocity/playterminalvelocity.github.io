@@ -386,6 +386,7 @@
       sword = { metal: metal.material, edge: edge.material, tone: edge.material.color.toArray() };
       mats.push(sword.metal, sword.edge);
     }
+    if (weapons && weapons[0].children[0].material.wake) mats.push(weapons[0].children[0].material); // a gun with eyes has one of its own as well, see paint() in weapons.js
     return { ...v, root, eyes, weapons, sword, head: root.getObjectByName('head'), flash, owned: mats };
   }
 

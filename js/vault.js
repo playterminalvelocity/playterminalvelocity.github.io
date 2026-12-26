@@ -142,6 +142,7 @@
     if (kind === 'blade') { const flat = new T.Group(); w.rotation.z = -PI / 2; w.position.x = x; flat.add(w); flat.rotation.x = PI / 2; weapon.rotation.z = 0.17; weapon.add(flat); } else { w.rotation.y = -PI / 2; w.position.set(x, y, 0); weapon.rotation.z = kind === 'rifle' ? 0.1 : 0.05; weapon.add(w); }
     weapon.scale.setScalar(size); turn.add(weapon);
     w.traverse((o) => { if (o.isMesh) o.castShadow = o.name !== 'edge'; });
+    TV.Weapons.alert(w); // if there are eyes on it, it shows what they do after an elimination
   }
   function tint(rank, now) { tone.to.setHex(LIGHT[rank]); if (now) tone.now.copy(tone.to); }
   const go = (p) => { phase = p; t = 0; };

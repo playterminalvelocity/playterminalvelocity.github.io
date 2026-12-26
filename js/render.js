@@ -1509,6 +1509,11 @@
     burst(e.x, e.y, e.z, EMBER, e.melee ? 40 : 20, e.melee ? 12 : 9, 0.6, 0.07);
     fall(e);
   });
+  // If there are eyes on the weapon of whoever did it, they all snap open. hand: that person, when it isn't you
+  TV.on('slain', (e) => {
+    const v = views.get(e.hand), list = e.by === 'you' ? e.who !== 'you' && held && Object.values(held) : v && v.weapons;
+    for (const w of list || []) TV.Weapons.alert(w);
+  });
   TV.on('newMap', reset);
 
   // Hand the character over to become a body

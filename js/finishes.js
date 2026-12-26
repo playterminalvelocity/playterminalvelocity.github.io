@@ -13,7 +13,7 @@
 
   // fx: how much it mirrors what is around it, how much its colour turns with the light like oil on water, how strong the glow is.
   // flow: how far the glow is pushed about, how fast that runs, how fine it is along and across. Below 0 along: it jumps in rows,
-  // like a bad signal. beat: the glow over time
+  // like a bad signal. beat: the glow over time. eyes: it is covered in them, and they blink, see lids()
   const LIST = {
     hazard: { weapon: 'pistol', rank: 'drift', name: 'Mind the Drop', text: 'Warning paint from The Shaft. Nobody has read it in years.', fx: [0.12, 0, 0] },
     plaid: { weapon: 'pistol', rank: 'drift', name: 'Past Bedtime', text: 'Flannel, a moon and a few stars. Somebody should be asleep.', fx: [0, 0, 0.9] },
@@ -28,7 +28,7 @@
     feathers: { weapon: 'rifle', rank: 'sever', name: 'Bird of Prey', text: 'Barred like a kestrel, from the beak to the tail.', fx: [0.16, 0, 0] },
     glass: { weapon: 'blade', rank: 'sever', name: 'Stained', text: 'The windows of Requiem, leaded back together.', fx: [0.35, 0, 1.7], flow: [0.004, 0.25, 9, 3], beat: (t) => 0.82 + 0.18 * Math.sin(t * 0.9) },
     storm: { weapon: 'pistol', rank: 'mach', name: 'Thunderhead', text: 'A storm front, with the lightning still in it.', fx: [0.1, 0, 1.5], beat: (t) => { const n = Math.floor(t / 1.9), at = t - n * 1.9 - (n * 7919 % 100) / 130, hit = (s) => (at > s ? Math.exp(-(at - s) * 9) : 0); return 0.2 + 0.8 * Math.max(hit(0), hit(0.11), hit(0.42) * 0.7); } },
-    vigil: { weapon: 'rifle', rank: 'mach', name: 'Long Stare', text: 'The Vigil have been watching this one. Now it watches back.', fx: [0.12, 0, 2.1], beat: (t) => 0.62 + 0.38 * Math.sin(t * 1.6) },
+    vigil: { weapon: 'rifle', rank: 'mach', name: 'Long Stare', text: 'The Vigil have been watching this one. Now it watches back.', fx: [0.12, 0, 2.1], beat: (t) => 0.62 + 0.38 * Math.sin(t * 1.6), eyes: true },
     reentry: { weapon: 'blade', rank: 'terminal', name: 'Re-entry', text: 'What a blade looks like after falling all the way down.', fx: [0.12, 0, 3], flow: [0.17, 1.9, 7, 1.6], beat: (t) => 0.93 + 0.07 * Math.sin(t * 17) * Math.sin(t * 7.3) },
   };
   const has = (weapon, id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(LIST, id) && LIST[id].weapon === weapon;
@@ -76,7 +76,8 @@
   }
 
   // ---------- The paintings ----------
-  // g: the paint. l: the light, already black. R: chance, the same every time. Everything that isn't painted is as g was left
+  // g: the paint. l: the light, already black. R: chance, the same every time. Everything that isn't painted is as g was left.
+  // With eyes, g has all of them open. s: the same again with all of them shut. eyes: to be filled with where they are
   const PAINT = {
     hazard(g, l, R) {
       fill(g, '#26282d');
@@ -339,19 +340,24 @@
       cover(g, 'grain', 40, 'overlay', 0.14);
     },
 
-    vigil(g, l, R) {
+    vigil(g, l, R, s, eyes) {
       fill(g, '#101013'); cover(g, 'clouds', 120, 'overlay', 0.45);
+      s.save(); s.resetTransform(); s.drawImage(g.canvas, 0, 0); s.restore();
       const almond = (c, x, y, w, h) => { c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x, y - h * 1.9, x + w, y); c.quadraticCurveTo(x, y + h * 1.9, x - w, y); };
-      const eye = (x, y, w, turn, open) => {
-        g.save(); g.translate(x, y); g.rotate(turn); g.strokeStyle = '#a7a5a4'; g.lineCap = 'round';
+      const eye = (x, y, w, turn, awake) => {
         const h = w * 0.5;
-        if (open) {
-          almond(g, 0, 0, w, h); g.fillStyle = '#d9d4cb'; g.fill(); g.save(); g.clip(); dot(g, w * 0.1, 0, h * 0.86, '#4d0a12'); dot(g, w * 0.1, 0, h * 0.4, '#060607'); dot(g, w * 0.26, -h * 0.3, h * 0.16, '#fff'); g.restore();
-          g.lineWidth = w * 0.075; g.strokeStyle = '#050506'; almond(g, 0, 0, w, h); g.stroke(); g.strokeStyle = '#a7a5a4';
+        for (const c of [g, s]) {
+          const open = c === g;
+          c.save(); c.translate(x, y); c.rotate(turn); c.strokeStyle = '#a7a5a4'; c.lineCap = 'round';
+          if (open) {
+            almond(c, 0, 0, w, h); c.fillStyle = '#d9d4cb'; c.fill(); c.save(); c.clip(); dot(c, w * 0.1, 0, h * 0.86, '#4d0a12'); dot(c, w * 0.1, 0, h * 0.4, '#060607'); dot(c, w * 0.26, -h * 0.3, h * 0.16, '#fff'); c.restore();
+            c.lineWidth = w * 0.075; c.strokeStyle = '#050506'; almond(c, 0, 0, w, h); c.stroke(); c.strokeStyle = '#a7a5a4';
+          }
+          c.lineWidth = w * 0.05; c.beginPath(); c.moveTo(-w * 1.04, open ? -h * 0.3 : 0); c.quadraticCurveTo(0, open ? -h * 2.35 : h * 1.4, w * 1.04, open ? -h * 0.3 : 0); c.stroke();
+          for (let i = -3; i <= 3; i++) { const q = i / 3.5, y0 = open ? -h * (1.3 - q * q) : h * (0.72 - q * q * 0.72); line(c, [[q * w, y0], [q * w * 1.24, y0 + (open ? -1 : 1) * h * 0.55]], w * 0.04, '#a7a5a4'); }
+          c.restore();
         }
-        g.lineWidth = w * 0.05; g.beginPath(); g.moveTo(-w * 1.04, open ? -h * 0.3 : 0); g.quadraticCurveTo(0, open ? -h * 2.35 : h * 1.4, w * 1.04, open ? -h * 0.3 : 0); g.stroke();
-        for (let i = -3; i <= 3; i++) { const q = i / 3.5, y0 = open ? -h * (1.3 - q * q) : h * (0.72 - q * q * 0.72), s = open ? -1 : 1; line(g, [[q * w, y0], [q * w * 1.24, y0 + s * h * 0.55]], w * 0.04, '#a7a5a4'); }
-        g.restore();
+        eyes.push({ x, y, w, h: h * 0.95, shut: h * 0.7, turn, awake });
       };
       for (let y = -132, r = 0; y < 220; y += 29, r++) for (let x = -340 + (r % 2) * 24; x < 730; x += 48) if (Math.hypot((x - 42) / 78, (y + 22) / 34) > 1) eye(x + R() * 10 - 5, y + R() * 8 - 4, 14 + R() * 5, (R() - 0.5) * 0.7, R() < 0.46);
       // The one that is awake, on the receiver, and its line of sight to the muzzle
@@ -360,10 +366,17 @@
       dot(g, X, Y, 17.500, '#22050a'); for (let i = 0; i < 64; i++) { const a = i / 64 * 2 * PI, q = 13 + R() * 4; line(g, [[X + cos(a) * 6, Y + sin(a) * 6], [X + cos(a) * q, Y + sin(a) * q]], 0.8, i % 3 ? '#d3152b' : '#ff6a4d'); }
       for (let i = 0; i < 16; i++) { const s = i % 2 ? 1 : -1; let x = X + s * 58, y = Y + R() * 6 - 3; const pts = [[x, y]]; for (let k = 0; k < 5; k++) { x -= s * (4 + R() * 4); y += R() * 6 - 3; pts.push([x, y]); } line(g, pts, 0.45, 'rgba(170,30,40,.7)'); }
       dot(g, X, Y, 6.500, '#040405'); dot(g, X + 6, Y - 6, 2.200, '#fff'); g.restore();
-      g.lineWidth = 3; g.strokeStyle = '#050506'; almond(g, X, Y, 60, 15); g.stroke(); g.lineWidth = 1.2; g.strokeStyle = '#c9c4bb'; almond(g, X, Y, 64, 17.500); g.stroke();
+      const lid = (c, low, width, color) => { c.lineWidth = width; c.strokeStyle = color; c.beginPath(); c.moveTo(X - 60, Y); c.quadraticCurveTo(X, Y + low * 2, X + 60, Y); c.stroke(); };
+      s.save(); almond(s, X, Y, 60, 15); s.fillStyle = '#1c1a1e'; s.shadowColor = '#000'; s.shadowBlur = 20; s.fill(); s.shadowBlur = 0; s.clip();
+      s.fillStyle = down(s, Y - 15, Y + 15, '#0c0b0e', '#3a353a', '#4a4347', '#19171a'); s.fillRect(X - 60, Y - 15, 120, 30);
+      for (const [low, a] of [[-9, 0.5], [-4.5, 0.35], [0.5, 0.22], [5, 0.16]]) lid(s, low, 1, `rgba(0,0,0,${a})`);
+      lid(s, 11.8, 2.6, '#050506'); lid(s, 10, 1.3, '#c9c4bb'); s.restore();
+      for (const c of [g, s]) { c.lineWidth = 3; c.strokeStyle = '#050506'; almond(c, X, Y, 60, 15); c.stroke(); c.lineWidth = 1.2; c.strokeStyle = '#c9c4bb'; almond(c, X, Y, 64, 17.500); c.stroke(); }
+      eyes.push({ x: X, y: Y, w: 60, h: 14.25, shut: 10, turn: 0, big: true });
       l.save(); almond(l, X, Y, 60, 15); l.clip(); for (let i = 0; i < 64; i++) { const a = i / 64 * 2 * PI, q = 13 + (i * 37 % 10) * 0.4; line(l, [[X + cos(a) * 6.800, Y + sin(a) * 6.800], [X + cos(a) * q, Y + sin(a) * q]], 1, i % 3 ? '#e0142c' : '#ff5a3a'); } l.restore();
-      g.fillStyle = '#ff4256'; g.fillRect(104, -11, 640, 1.700); l.fillStyle = '#ff1c36'; l.fillRect(104, -11.200, 640, 2.100);
-      cover(g, 'grain', 90, 'overlay', 0.16);
+      l.fillStyle = '#ff1c36'; l.fillRect(104, -11.200, 640, 2.100);
+      for (const c of [g, s]) { c.fillStyle = '#ff4256'; c.fillRect(104, -11, 640, 1.700); cover(c, 'grain', 90, 'overlay', 0.16); }
+      eyes.sight = [104, -11.2, 730, -9.1];
     },
 
     reentry(g, l, R) {
@@ -386,30 +399,59 @@
   };
   function fill2(g, x0, x1, color) { g.fillStyle = color; g.fillRect(x0, -80, x1 - x0, 160); } // the grip and guard of a blade
 
+  // ---------- Eyes ----------
+  // What the shader has to know about every millimetre of a drawing with eyes. Red: how far the lids have to come down before they
+  // cover it. Green: the number of the eye it belongs to, 0 for the big one, from 128 up for those that are shut most of the time.
+  // Blue: whether it is on the eyeball. The rest: whether it is on the line of sight of the big one
+  function lids(eyes, [x0, y0, x1, y1]) {
+    const W = x1 - x0, H = y1 - y0, out = new Uint8Array(W * H * 4), near = new Float32Array(W * H).fill(1.3), count = { true: 0, false: 0 }, [a, b, c, d] = eyes.sight;
+    for (let i = 0; i < out.length; i += 4) out[i + 1] = 255;
+    for (let j = floor(b - y0); j < d - y0; j++) for (let i = floor(a - x0); i < c - x0; i++) out[((H - 1 - j) * W + i) * 4 + 3] = 255;
+    for (const { x, y, w, h, shut, turn, awake, big } of eyes) {
+      const q = cos(turn), s = sin(turn), n = big ? 0 : 1 + (awake ? 0 : 127) + count[awake]++ % 127;
+      for (let j = floor(max(0, y - y0 - h * 2.2)); j < min(H, y - y0 + h * 1.6); j++) for (let i = floor(max(0, x - x0 - w * 1.2)); i < min(W, x - x0 + w * 1.2); i++) {
+        const dx = i + 0.5 + x0 - x, dy = j + 0.5 + y0 - y, u = (dx * q + dy * s) / w, v = dy * q - dx * s, arch = max(0, 1 - u * u), top = -h * arch, low = shut * arch, k = (H - 1 - j) * W + i;
+        const far = big ? (Math.abs(v) < h * arch + 2 ? 0 : 9) : (u / 1.15) ** 2 + ((v / h + 0.3) / 1.7) ** 2; // lashes go up from an open eye, further than they hang from a shut one
+        if (far >= near[k]) continue;
+        near[k] = far;
+        out[k * 4] = 255 * (v < top ? min(0.5, 0.1 + (top - v) / h * 0.4) : v < low ? (v - top) / (low - top) : 1);
+        out[k * 4 + 1] = n; out[k * 4 + 2] = 255 * min(1, max(0, 0.5 + h * arch - Math.abs(v)));
+      }
+    }
+    return out;
+  }
+  // When whoever carries it eliminates somebody, every eye on it is wide open for a moment. w: the seconds since then, for that weapon
+  const startled = new Set();
+  let before = 0, quiet = false;
+  function wake(w) { if (!quiet) { w.value.x = w.value.x < 2.5 ? 0.06 : 0; startled.add(w); } }
+
   // ---------- Ready to use ----------
   const made = new Map(), time = { value: 0 };
   function draw(id) {
-    const { weapon } = LIST[id], [x0, y0, x1, y1, dots] = SHEETS[weapon], sheet = (k) => { const g = canvas((x1 - x0) * dots * k, (y1 - y0) * dots * k).getContext('2d'); g.setTransform(dots * k, 0, 0, dots * k, -x0 * dots * k, -y0 * dots * k); return g; };
-    const g = sheet(1), l = sheet(0.5);
-    fill(l, '#000'); PAINT[id](g, l, random(id.length * 131 + id.charCodeAt(0)));
-    return [g.canvas, l.canvas];
+    const { weapon, eyes } = LIST[id], [x0, y0, x1, y1, dots] = SHEETS[weapon], sheet = (k) => { const g = canvas((x1 - x0) * dots * k, (y1 - y0) * dots * k).getContext('2d'); g.setTransform(dots * k, 0, 0, dots * k, -x0 * dots * k, -y0 * dots * k); return g; };
+    const g = sheet(1), l = sheet(0.5), s = eyes && sheet(1), list = [];
+    fill(l, '#000'); PAINT[id](g, l, random(id.length * 131 + id.charCodeAt(0)), s, list);
+    return eyes ? [g.canvas, l.canvas, s.canvas, lids(list, SHEETS[weapon])] : [g.canvas, l.canvas];
   }
   // What the shader in weapons.js needs. Painted the first time somebody uses it. Without a name it is an empty one, to get the shader ready with
   function coat(id) {
     if (made.has(id)) return made.get(id);
-    const T = window.THREE, [paint, light] = LIST[id] ? draw(id) : [canvas(4, 4), canvas(4, 4)], { fx, flow = [0, 0, 1, 1] } = LIST[id] || { fx: [0, 0, 0] };
+    const T = window.THREE, [paint, light, shut, map] = LIST[id] ? draw(id) : [canvas(4, 4), canvas(4, 4)], { weapon, fx, flow = [0, 0, 1, 1] } = LIST[id] || { fx: [0, 0, 0] };
     const sheet = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
-    const c = { coatMap: { value: sheet(paint) }, coatLight: { value: sheet(light) }, coatFx: { value: new T.Vector3(...fx) }, coatFlow: { value: new T.Vector4(...flow) }, coatTime: time };
+    const numbers = (data, [x0, y0, x1, y1]) => { const t = new T.DataTexture(data, x1 - x0, y1 - y0); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; };
+    const c = { coatMap: { value: sheet(paint) }, coatLight: { value: sheet(light) }, coatShut: { value: shut ? sheet(shut) : null }, coatLids: { value: map ? numbers(map, SHEETS[weapon]) : null }, coatFx: { value: new T.Vector3(...fx) }, coatFlow: { value: new T.Vector4(...flow) }, coatTime: time };
     made.set(id, c);
     return c;
   }
   // Once for every picture. still: for anyone who prefers no movement
   function tick(t, still) {
-    time.value = still ? 0 : t % 1000;
+    time.value = still ? 0 : t % 1000 || 0.001; // 0 stands for no movement at all
+    for (const w of startled) if (still || (w.value.x += max(0, t - before)) > 3) { w.value.x = 99; startled.delete(w); }
+    before = t; quiet = still;
     for (const [id, c] of made) if (LIST[id]) c.coatFx.value.z = LIST[id].fx[2] * (still || !LIST[id].beat ? 1 : LIST[id].beat(t));
   }
   // Give back the graphics memory of all but these. Whatever is needed again goes back there by itself
-  function rest(keep = []) { for (const [id, c] of made) if (!keep.includes(id)) { c.coatMap.value.dispose(); c.coatLight.value.dispose(); } }
+  function rest(keep = []) { for (const [id, c] of made) if (!keep.includes(id)) for (const m of [c.coatMap, c.coatLight, c.coatShut, c.coatLids]) if (m.value) m.value.dispose(); }
 
-  TV.Finishes = { RANKS, WEAPONS, SHEETS, LIST, has, of, draw, coat, tick, rest };
+  TV.Finishes = { RANKS, WEAPONS, SHEETS, LIST, has, of, draw, coat, tick, rest, wake };
 })();

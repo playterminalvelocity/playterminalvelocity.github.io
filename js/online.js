@@ -557,7 +557,7 @@
       if (by) by.kills++;
       const tag = (q) => (q.id === this.meId ? 'you' : { name: q.name.toUpperCase(), ally: !this.enemy(q) });
       TV.emit('slain', by
-        ? { who: tag(who), by: tag(by), way: how.m ? 'blade' : how.rf ? 'parry' : by.look.gun, head: !!how.h, finisher: !!how.fin }
+        ? { who: tag(who), by: tag(by), hand: by.bot && by.bot.id, way: how.m ? 'blade' : how.rf ? 'parry' : by.look.gun, head: !!how.h, finisher: !!how.fin }
         : how.by === 'vigil' ? { who: tag(who), by: 'vigil', way: 'rifle' } : { who: tag(who), way: 'fall' });
     }
 
