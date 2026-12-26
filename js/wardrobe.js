@@ -76,17 +76,32 @@
     for (const i of r.dyes.querySelectorAll('input')) i.checked = i.value === (shown.dye[s] || '');
   }
 
-  // Choices in the panel, as a row of buttons or swatches
+  // Choices in the panel, as a row of buttons, swatches or pictures
   function group(title, items, now, choose, kind = '') {
-    const all = items.map(([value, name, css]) => {
-      const i = make('input', { type: 'radio', name: `fit-${title}`, value }), t = make('span', { textContent: css ? '' : name });
-      if (css) { i.setAttribute('aria-label', name); t.style.setProperty('--swatch', css); }
+    const all = items.map(([value, name, css, picture]) => {
+      const i = make('input', { type: 'radio', name: `fit-${title}`, value }), t = make('span', { textContent: css || picture ? '' : name });
+      if (css) t.style.setProperty('--swatch', css);
+      if (picture) t.append(picture);
+      if (css || picture) i.setAttribute('aria-label', name);
       i.addEventListener('click', () => choose(value));
-      return { value, i, t, name, box: make('label', { title: css ? name : '' }, i, t) };
+      return { value, i, t, name, box: make('label', { title: css || picture ? name : '' }, i, t) };
     });
     groups.push(() => { const v = now(); for (const o of all) o.i.checked = o.value === v; });
     $('fit').append(make('fieldset', { className: kind }, make('legend', { textContent: title }), ...all.map((o) => o.box)));
     return all;
+  }
+
+  // What is painted on a weapon, see finishes.js. Only the gun they carry has a row
+  function finishes(weapon, title) {
+    const { LIST, RANKS, of } = TV.Finishes, all = group(title, [['', 'Plain', '', make('i', { className: 'bare' })], ...of(weapon).map((id) => [id, `${LIST[id].name}, ${RANKS[LIST[id].rank].name}`, '', TV.Crate.picture(id)])], () => L.finishOf(shown, weapon), (id) => put({ ...shown, finish: { ...shown.finish, [weapon]: id } }), `finishes ${weapon}`);
+    const row = all[0].box.parentElement, now = make('b');
+    row.querySelector('legend').append(now);
+    for (const o of all) if (o.value) { o.t.style.setProperty('--rank', RANKS[LIST[o.value].rank].css); o.t.insertAdjacentHTML('beforeend', LOCK); }
+    groups.push(() => {
+      const id = L.finishOf(shown, weapon), mine = game.unlocked();
+      row.hidden = weapon !== 'blade' && weapon !== shown.gun; now.textContent = id ? LIST[id].name : 'Plain';
+      for (const o of all) if (o.value) { const shut = !mine.includes(o.value); o.box.classList.toggle('locked', shut); o.t.querySelector('.lock').style.display = shut ? '' : 'none'; }
+    });
   }
 
   function paint() {
@@ -101,8 +116,9 @@
     }
     for (const g of groups) g();
     const shut = [...new Set(SLOTS.map((s) => shown[s]).filter(locked))].map((k) => L.LOCKED[k]);
-    $('fit-note').textContent = shut.map(({ name, how }) => `You're only trying on the ${name} pieces. ${how}.`).join(' ');
-    $('fit-note').hidden = !shut.length;
+    const paint = Object.values(shown.finish).filter((id) => !game.unlocked().includes(id)).map((id) => TV.Finishes.LIST[id].name);
+    $('fit-note').textContent = [...shut.map(({ name, how }) => `You're only trying on the ${name} pieces. ${how}.`), ...(paint.length ? [`You're only trying out ${paint.join(' and ')}. Finishes come out of the Dead Drop.`] : [])].join(' ');
+    $('fit-note').hidden = !shut.length && !paint.length;
     $('undo').disabled = !past.length;
   }
 
@@ -155,6 +171,7 @@
     group('Body', Object.entries(L.BUILDS), () => shown.build, (build) => put({ ...shown, build }));
     group('Blade', Object.entries(L.EDGES).map(([id, { name, css }]) => [id, name, css]), () => shown.edge, (edge) => put({ ...shown, edge }), 'tones blades'); // some clothes have lights in the same colour
     group('Gun', [['pistol', 'Pistol'], ['rifle', 'Rifle']], () => shown.gun, (gun) => put({ ...shown, gun }));
+    for (const [w, name] of Object.entries(TV.Finishes.WEAPONS)) finishes(w, `${name} finish`);
     group('Skin', L.TONES.map((hex, i) => [i, `Skin tone ${i + 1} of ${L.TONES.length}`, `#${hex.toString(16)}`]), () => shown.tone, (tone) => put({ ...shown, tone }), 'tones');
     const kits = group('Kits', Object.entries(L.KITS).map(([k, { name }]) => [k, name]), () => L.kitOf(shown), (k) => put(L.wear(shown, k), false, locked(k)));
     groups.push(() => {

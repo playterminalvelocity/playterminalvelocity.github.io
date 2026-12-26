@@ -1,14 +1,16 @@
 // Pistol, rifles and blade. Guns are cut out as side profiles with bevelled edges that catch
 // the light. Barrels point along -Z with the grip at the origin; the blade points along +Y.
+// Any of them can be painted with one of the drawings in finishes.js.
 (() => {
-  let T, K, Metal;
+  let T, K, Metal, Finish;
   const PI = Math.PI, shared = new Map();
   const once = (key, make) => { if (!shared.has(key)) shared.set(key, make()); return shared.get(key); };
   const GUN = 0x3a3d44, DARK = 0x1c1d21, GRIP = 0x292a2f, STEEL = 0x787d87;
 
-  // One flat face with its own corners, turned to look along `out`
-  function flat(b, pts, out, col, k) {
+  // One flat face with its own corners, turned to look along `out`. past: see lay()
+  function flat(b, pts, out, col, k, past) {
     const base = b.p.length / 3;
+    if (past && b.past) pts.forEach((p, i) => { b.past[base + i] = past(p); });
     const n = new T.Vector3().subVectors(pts[1], pts[0]).cross(new T.Vector3().subVectors(pts[2], pts[0]));
     const flip = n.dot(out) < 0;
     n.multiplyScalar(flip ? -1 : 1).normalize();
@@ -28,8 +30,8 @@
     });
     const at = (p, side) => new T.Vector3(x + side, p[1], p[0]);
     for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n, out = new T.Vector3(0, normal[i][1], normal[i][0]);
-      flat(b, [at(P[i], h - e), at(P[j], h - e), at(P[j], e - h), at(P[i], e - h)], out, col, 1.1);
+      const j = (i + 1) % n, out = new T.Vector3(0, normal[i][1], normal[i][0]), over = (p) => { const k = h - e - Math.abs(p.x - x); return [normal[i][0] * k, normal[i][1] * k]; };
+      for (const s of [-1, 1]) flat(b, [at(P[i], s * (h - e)), at(P[j], s * (h - e)), at(P[j], 0), at(P[i], 0)], out, col, 1.1, over);
       for (const s of [-1, 1]) flat(b, [at(P[i], s * (h - e)), at(P[j], s * (h - e)), at(inset[j], s * h), at(inset[i], s * h)], out.clone().setX(s), col, 2.1);
     }
     for (const t of T.ShapeUtils.triangulateShape(inset.map((p) => new T.Vector2(p[0], p[1])), [])) {
@@ -45,11 +47,29 @@
   }
   const bent = (b, pts, r, color) => K.tube(b, pts.map(([z, y]) => new T.Vector3(0, y, z)), () => r, { seg: 6, color, uv: [0, 0], normal: new T.Vector3(1, 0, 0) });
 
-  function part(key, draw) {
-    const g = once(key, () => { const b = K.buffer(); draw(b); return K.toGeometry(b); });
-    const m = new T.Mesh(g, once('metal', () => new Metal({ vertexColors: true, side: T.DoubleSide, specular: 0x30353e, shininess: 30 })));
-    m.castShadow = true;
+  // Where every corner is on the drawings, which show a weapon from the side. The top, the underside and the ends carry on from
+  // the nearest edge, as if the drawing were folded over: b.past is how far past that edge a corner is. up, back: where the part goes
+  function lay(b, sheet, up, back) {
+    const [x0, y0, x1, y1] = TV.Finishes.SHEETS[sheet];
+    for (let i = 0; i < b.p.length / 3; i++) {
+      const over = b.past[i] || [0, 0], y = b.p[i * 3 + 1] + over[1] + up, z = b.p[i * 3 + 2] + over[0] + back, [across, down] = sheet === 'blade' ? [y, z] : [-z, -y];
+      b.u[i * 2] = (across * 1000 - x0) / (x1 - x0); b.u[i * 2 + 1] = 1 - (down * 1000 - y0) / (y1 - y0);
+    }
+  }
+
+  const METAL = () => ({ vertexColors: true, side: T.DoubleSide, specular: 0x30353e, shininess: 30 });
+  function part(key, sheet, draw, up = 0, back = 0) {
+    const g = once(key, () => { const b = K.buffer(); b.past = []; draw(b); lay(b, sheet, up, back); return K.toGeometry(b); });
+    const m = new T.Mesh(g, metal());
+    m.castShadow = true; m.userData.metal = true;
     return m;
+  }
+  const metal = () => once('metal', () => new Metal(METAL()));
+  // Puts a finish on a weapon. Without one it goes back to bare metal
+  function paint(weapon, id) {
+    const mat = id ? once(`coat-${id}`, () => { const m = new Finish(METAL()); m.coat = TV.Finishes.coat(id); return m; }) : metal();
+    weapon.traverse((o) => { if (o.userData.metal) o.material = mat; });
+    return weapon;
   }
   function light(key, mat, draw) {
     const m = new T.Mesh(once(key, () => { const b = K.buffer(); draw(b); return K.toGeometry(b); }), mat);
@@ -60,7 +80,7 @@
   // The slide is its own mesh, 0.06 forward of the grip, so it can kick back
   function pistol(red) {
     const g = new T.Group();
-    g.add(part('pistol', (b) => {
+    g.add(part('pistol', 'pistol', (b) => {
       plate(b, [[-0.142, 0.024], [-0.142, 0.009], [-0.132, 0.002], [-0.032, -0.001], [-0.023, -0.02], [-0.008, -0.098], [0.045, -0.104], [0.052, -0.095], [0.035, -0.032], [0.037, -0.004], [0.049, 0.012], [0.046, 0.021], [0.03, 0.024]], 0.03, GRIP, 0.005);
       plate(b, [[-0.016, -0.024], [-0.003, -0.087], [0.04, -0.092], [0.026, -0.026]], 0.0335, DARK, 0.002); // grip panels
       for (let i = 0; i < 5; i++) plate(b, [[-0.0125 + i * 0.0026, -0.033 - i * 0.011], [0.026 + i * 0.0028, -0.036 - i * 0.011], [0.0268 + i * 0.0028, -0.04 - i * 0.011], [-0.0117 + i * 0.0026, -0.037 - i * 0.011]], 0.0352, GRIP, 0.001);
@@ -70,14 +90,14 @@
       for (let i = 0; i < 3; i++) bar(b, -0.132 + i * 0.017, -0.122 + i * 0.017, -0.004, 0.004, 0.022, DARK, 0.001); // rail
       plate(b, [[0.034, 0.02], [0.038, 0.044], [0.05, 0.048], [0.048, 0.02]], 0.009, STEEL, 0.001); // hammer
     }));
-    const slide = part('slide', (b) => {
+    const slide = part('slide', 'pistol', (b) => {
       plate(b, [[-0.097, -0.021], [-0.097, 0.007], [-0.086, 0.021], [0.087, 0.021], [0.096, 0.011], [0.094, -0.021]], 0.036, GUN, 0.0045);
       for (let i = 0; i < 6; i++) plate(b, [[0.05 + i * 0.0068, -0.015], [0.0525 + i * 0.0068, -0.015], [0.0555 + i * 0.0068, 0.014], [0.053 + i * 0.0068, 0.014]], 0.0366, DARK, 0.0004);
       for (let i = 0; i < 4; i++) plate(b, [[-0.084 + i * 0.0068, -0.006], [-0.0815 + i * 0.0068, -0.006], [-0.079 + i * 0.0068, 0.013], [-0.0815 + i * 0.0068, 0.013]], 0.0366, DARK, 0.0004);
       bar(b, -0.022, 0.024, 0.004, 0.0222, 0.0352, STEEL, 0.002); // chamber, seen through the ejection port
       bar(b, 0.078, 0.09, 0.02, 0.03, 0.022, DARK, 0.002); bar(b, -0.088, -0.08, 0.02, 0.03, 0.005, DARK, 0.001);
       turned(b, 0.002, [[-0.108, 0.0055], [-0.108, 0.0092], [-0.09, 0.0092]], STEEL); turned(b, 0.002, [[-0.1075, 0.0001], [-0.1075, 0.0055], [-0.1, 0.0055]], 0x030303);
-    });
+    }, 0.045, -0.06);
     slide.name = 'slide'; slide.position.set(0, 0.045, -0.06);
     slide.add(light('pistol-line', red, (b) => { bar(b, -0.052, 0.044, -0.0125, -0.0095, 0.0374, 0xffffff, 0.0003); for (const x of [-0.0075, 0.0075]) bar(b, 0.0895, 0.0912, 0.023, 0.0265, 0.003, 0xffffff, 0.0003, x); }));
     g.add(slide);
@@ -86,7 +106,7 @@
 
   function rifle(long, red) {
     const g = new T.Group(), end = long ? -1.12 : -0.7;
-    g.add(part(`rifle${long}`, (b) => {
+    g.add(part(`rifle${long}`, 'rifle', (b) => {
       plate(b, [[-0.262, 0.05], [-0.262, 0], [0.1, 0], [0.104, 0.034], [0.086, 0.05]], 0.056, GUN, 0.006);           // upper receiver
       plate(b, [[-0.2, 0.004], [-0.2, -0.018], [-0.104, -0.052], [-0.004, -0.052], [0.016, -0.036], [0.1, -0.036], [0.1, 0.004]], 0.05, GRIP, 0.005); // lower, with the magazine well
       plate(b, [[-0.086, -0.046], [-0.103, -0.11], [-0.128, -0.172], [-0.066, -0.19], [-0.038, -0.122], [-0.016, -0.046]], 0.032, DARK, 0.004); // curved magazine
@@ -129,7 +149,7 @@
   // Straight single-edged sword. The cutting edge glows and faces -Z.
   function blade(edge) {
     const g = new T.Group(), top = 0.98, tip = 1.09;
-    g.add(part('blade', (b) => {
+    g.add(part('blade', 'blade', (b) => {
       const wrap = (t, a) => (Math.sin(t * 26 + a * 2) * Math.sin(t * 26 - a * 2) > 0.12 ? 0.35 : 1.6); // crossed cord
       K.loft(b, [[-0.11, 0.0195, 0.023], [0, 0.018, 0.0215], [0.108, 0.02, 0.0235]], { seg: 20, sub: 14, color: 0x26262b, uv: [0, 0], shade: wrap });
       K.loft(b, [[-0.13, 0.002, 0.002], [-0.13, 0.017, 0.02], [-0.122, 0.0225, 0.026], [-0.104, 0.0225, 0.026], [-0.1, 0.019, 0.022]], { seg: 16, sub: 1, color: STEEL, uv: [0, 0] });
@@ -171,7 +191,35 @@
       }
       customProgramCacheKey() { return 'tv-metal'; }
     };
+    // Every finish is the same shader with other drawings and numbers, so none has to be built the first time it turns up.
+    // What the numbers mean is in finishes.js. Lighter and darker parts of a weapon stay so under the paint.
+    Finish = class extends Metal {
+      copy(m) { super.copy(m); this.coat = m.coat; return this; }
+      onBeforeCompile(s) {
+        super.onBeforeCompile(s);
+        Object.assign(s.uniforms, this.coat || TV.Finishes.coat('blank'));
+        s.vertexShader = `varying vec2 vCoat;\n${s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCoat = uv;')}`;
+        s.fragmentShader = `
+          uniform sampler2D coatMap, coatLight; uniform vec3 coatFx; uniform vec4 coatFlow; uniform float coatTime; varying vec2 vCoat;
+          float coatRnd(vec2 v) { return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453); }
+          float coatNoise(vec2 v) { vec2 i = floor(v), f = fract(v); f = f * f * (3. - 2. * f); return mix(mix(coatRnd(i), coatRnd(i + vec2(1, 0)), f.x), mix(coatRnd(i + vec2(0, 1)), coatRnd(i + vec2(1, 1)), f.x), f.y); }
+          ${s.fragmentShader}`.replace('#include <color_fragment>', `
+          vec3 paint = texture2D(coatMap, vCoat).rgb;
+          diffuseColor.rgb *= paint * clamp(pow(max(0., dot(vColor, vec3(.2126, .7152, .0722))) / .047, .36), .3, 1.7);`).replace('#include <opaque_fragment>', `
+          vec3 look = normalize(vViewPosition), face = normalize(normal), back = reflect(-look, face);
+          float bare = clamp(dot(vColor, vec3(3.4)), .25, 1.), up = back.y + (coatNoise(vCoat * vec2(26., 5.)) - .5) * .22;
+          float room = smoothstep(.3, .95, up) * .5 + smoothstep(.07, 0., abs(up - .3)) * .8 + smoothstep(-.25, -.9, up) * .14 + .05;
+          float still = 1. - clamp(totalEmissiveRadiance.g * 1.7, 0., 1.), oil = coatFx.y * smoothstep(.02, .06, paint.g) * still; // a guard that goes up turns the blade white: no paint may hide that
+          vec3 film = .5 + .5 * cos(6.2832 * (paint.g * 2.2 + (1. - clamp(dot(face, look), 0., 1.)) * 1.1 + back.x * .35 + vec3(0., .33, .67)));
+          outgoingLight = mix(outgoingLight, outgoingLight * film * 1.3, oil) + mix(vec3(.8, .88, 1.), film * 1.5, oil) * diffuse * room * bare * coatFx.x * (.55 - .4 * (coatFx.y - oil)) * still;
+          float t = coatTime * coatFlow.y, row = floor(vCoat.y * coatFlow.w), jump = floor(t);
+          float push = coatFlow.z < 0. ? (coatRnd(vec2(row, jump)) - .5) * step(.86, coatRnd(vec2(jump, floor(row / 5.)))) : coatNoise(vec2(vCoat.x * coatFlow.z + t, vCoat.y * coatFlow.w)) - .5;
+          outgoingLight += texture2D(coatLight, vCoat + vec2(push * coatFlow.x, 0.)).rgb * coatFx.z * (1. + push * coatFlow.x * 6.) * still;
+          #include <opaque_fragment>`);
+      }
+      customProgramCacheKey() { return 'tv-finish'; }
+    };
   }
 
-  TV.Weapons = { init, pistol, rifle, blade };
+  TV.Weapons = { init, pistol, rifle, blade, paint, metal };
 })();

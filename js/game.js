@@ -12,7 +12,7 @@
   } catch (e) { /* storage blocked: defaults are fine */ }
   const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignore */ } };
   TV.Store.load(settings.look);
-  const unlocked = () => [...(best.boss ? ['kestrel'] : []), ...TV.Store.owned]; // kits you have won or bought
+  const unlocked = () => [...(best.boss ? ['kestrel'] : []), ...TV.Store.owned]; // kits you have won or bought, and finishes
   settings.look = TV.Looks.earned(TV.Looks.clean(settings.look), unlocked());
   TV.settings = settings;
 
@@ -111,6 +111,7 @@
       if (best.fresh) { best.fresh = ''; save('tv.best', best); } // they have seen it now
     }
     if (id !== 'store' && !$('store').hidden) TV.Store.close();
+    if (id !== 'crate' && !$('crate').hidden) TV.Crate.close();
     for (const el of document.querySelectorAll('dialog[open]')) el.close();
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
     document.body.classList.toggle('playing', !id); document.body.classList.toggle('dressing', id === 'wardrobe');
@@ -189,14 +190,11 @@
   }
 
   function showMenu() {
-    state = 'menu';
-    TV.Net.cancel();
-    leaveOnline();
-    leaveFullscreen();
+    backOut();
     $('best').textContent = best.wave ? `Best run: wave ${best.wave}, ${best.score.toLocaleString()} points` : 'No runs yet';
     paintName(); TV.Store.paintCoins();
     show('menu');
-    $('dress').classList.toggle('fresh', !!best.fresh);
+    $('dress').classList.toggle('fresh', !!best.fresh); $('to-store').classList.toggle('fresh', TV.Crate.free);
   }
   function openWardrobe() {
     if (state !== 'menu') showMenu();
@@ -208,6 +206,11 @@
     if (state !== 'menu') showMenu();
     TV.Store.show();
     show('store');
+  }
+  function openCrate() {
+    if (state !== 'menu') showMenu();
+    show('crate');
+    TV.Crate.show();
   }
 
   function fillStats(rows) {
@@ -230,45 +233,40 @@
   const who = () => ({ name: myName(), look: settings.look });
   const hello = (kind) => ({ v: TV.Online.VERSION, mode: kind, name: myName(), look: settings.look });
 
-  function onlineView(name, text = '') {
+  // The private match screen has three faces: start (get in with a code), busy and lobby
+  function onlineView(name, text = '', bad = false) {
     for (const el of document.querySelectorAll('[data-online]')) el.hidden = el.dataset.online !== name;
-    $('online-status').textContent = text;
+    $('online').dataset.view = name;
+    tell(text, bad);
   }
-
-  function showOnline(text = '') {
+  // The line under the title. bad: something went wrong
+  function tell(text, bad = false) { $('online-status').textContent = text; $('online-status').classList.toggle('bad', bad); }
+  // Out of any match, with the mouse free
+  function backOut() {
     state = 'menu';
     TV.Net.cancel();
     leaveOnline();
+    clearInput();
     if (document.pointerLockElement) document.exitPointerLock();
     leaveFullscreen();
-    paintModes();
-    onlineView('start', text);
-    show('online');
   }
-
-  // Radio buttons for the modes, and for the maps that suit the chosen one
-  function chips(id, key, items, change) {
-    const set = $(id), legend = set.querySelector('legend');
-    set.replaceChildren(legend, ...items.map(([value, title]) => {
-      const label = document.createElement('label'), radio = document.createElement('input'), name = document.createElement('span');
-      radio.type = 'radio'; radio.name = id; radio.checked = settings[key] === value; name.textContent = title;
-      radio.addEventListener('change', () => { settings[key] = value; save('tv.settings', settings); change(); });
-      label.append(radio, name);
-      return label;
-    }));
-  }
-  function paintModes() {
+  function showOnline(text = '', bad = !!text) {
+    backOut();
     paintName();
-    if (!O.modes[settings.mode]) settings.mode = 'ffa';
-    const list = O.modes[settings.mode].maps;
-    if (!list.includes(settings.map)) settings.map = 'random';
-    const notes = () => {
-      $('mode-note').textContent = O.modes[settings.mode].note;
-      $('map-note').textContent = settings.map === 'random' ? 'A different map every match.' : `${TV.World.maps[settings.map].note}.`;
-    };
-    chips('modes', 'mode', Object.entries(O.modes).map(([id, m]) => [id, m.name]), paintModes);
-    chips('maps', 'map', [['random', 'Random'], ...list.map((m) => [m, TV.World.maps[m].name])], notes);
-    notes();
+    onlineView('start', text, bad);
+    show('online');
+    $('join-code').focus({ preventScroll: true });
+  }
+  // The board that Play opens. text: why they are back there
+  function showBoard(text = '') {
+    showMenu();
+    TV.Board.open(text);
+  }
+  // The mode to use from now on, and a map that suits it
+  function prefer(mode, map = settings.map) {
+    settings.mode = O.modes[mode] ? mode : 'ffa';
+    settings.map = O.modes[settings.mode].maps.includes(map) ? map : 'random';
+    save('tv.settings', settings);
   }
 
   // Switch to another match: the one we found, or the one we go back to
@@ -297,60 +295,68 @@
         if (!match.online || !match.pub) { room.close(); return; }
         if (welcome) swap(new TV.Online(o, room, welcome)); else match.attach(room);
       },
-      fail: (text) => showOnline(text),
+      fail: (text) => showBoard(text),
     });
   }
 
-  const lobby = (room, welcome, code) => {
-    swap(new TV.Online({ mode: settings.mode, map: settings.map, code, ...who() }, room, welcome));
-    onlineView('lobby');
-    $('code').textContent = code;
-    $('copy').textContent = hosted ? 'Copy invite link' : 'Copy code';
-    $('copy').dataset.text = hosted ? joinUrl(code) : code;
-    paintLobby();
-    $('ready').focus();
-  };
+  // The lobby is there at once. The code follows as soon as the connection service has given us one
   function hostPrivate() {
-    onlineView('busy', 'Setting up the match.');
-    TV.Net.host({ room: lobby, fail: (text) => showOnline(text) });
+    backOut();
+    enterLobby(new TV.Online({ mode: settings.mode, map: settings.map, ...who() }));
+    TV.Net.host({ room: (room, _, code) => { match.code = code; match.attach(room); paintLobby(); }, fail: (text) => showOnline(text) });
   }
-  function joinPrivate() {
-    const code = TV.Net.cleanCode($('join-code').value);
-    $('join-code').value = code;
-    if (code.length !== TV.Net.SIZE) { onlineView('start', `Codes are ${TV.Net.SIZE} letters and numbers.`); $('join-code').focus(); return; }
+  function joinPrivate(box = $('join-code')) {
+    const code = TV.Net.cleanCode(box.value), inside = inLobby(), short = `Codes are ${TV.Net.SIZE} letters and numbers.`;
+    for (const i of document.querySelectorAll('[data-code]')) i.value = code;
+    if (code.length !== TV.Net.SIZE) { if (inside) tell(short, true); else onlineView('start', short, true); box.focus(); return; }
+    if (inside && match.code === code) { tell('That is the code of this match. Give it to a friend.'); return; }
+    leaveOnline(); // one lobby at a time
     onlineView('busy', 'Connecting.');
-    TV.Net.join(code, { ...hello(''), mode: '' }, { room: (room, welcome) => lobby(room, welcome, code), fail: (text) => showOnline(text) });
+    TV.Net.join(code, { ...hello(''), mode: '' }, { room: (room, welcome) => enterLobby(new TV.Online({ mode: settings.mode, map: 'random', code, ...who() }, room, welcome)), fail: (text) => showOnline(text) });
   }
-
+  function enterLobby(m) {
+    swap(m);
+    showLobby();
+  }
+  const inLobby = () => state === 'menu' && match.online && !match.pub;
+  function showLobby() {
+    $('copy').textContent = hosted ? 'Copy link' : 'Copy code';
+    $('other-code').value = '';
+    onlineView('lobby');
+    show('online');
+    paintLobby();
+    $('ready').focus({ preventScroll: true });
+  }
   function paintLobby() {
-    if (!match.online || match.pub || state !== 'menu') return;
-    const people = [...match.people.values()], rules = match.rules, going = !['wait', 'soon'].includes(match.phase);
-    $('online-status').textContent = `${rules.name} on ${TV.World.maps[TV.World.map].name}. ${going ? 'The match has started, and you can still join in.'
-      : people.length < 2 ? 'Waiting for friends to join. Keep this page open.' : 'Starts when everyone is ready.'}`;
-    const list = (title, l) => {
-      const box = document.createElement('div'), h = document.createElement('h4'), ul = document.createElement('ul');
-      h.textContent = title;
-      for (const p of l) {
-        const li = document.createElement('li'), s = document.createElement('span');
-        li.textContent = p.name; s.textContent = p.in ? 'Ready' : 'In the lobby';
-        if (p.id === match.meId) li.className = 'me';
-        li.append(s); ul.append(li);
-      }
-      if (!l.length) { const li = document.createElement('li'), s = document.createElement('span'); s.textContent = 'Empty'; li.append(s); ul.append(li); }
-      box.append(h, ul);
-      return box;
-    };
-    $('players').replaceChildren(...(match.teams ? [0, 1].map((t) => list(t === match.me.team ? 'Your team' : 'Other team', people.filter((p) => p.team === t))) : [list(`Players, ${people.length} of ${rules.max}`, people)]));
-    $('swap').hidden = !match.teams || rules.size < 2 || going;
+    if (!inLobby()) return;
+    const people = [...match.people.values()], going = !['wait', 'soon'].includes(match.phase);
+    tell(!match.code ? 'Setting up the match' : going ? 'The match has started, and you can still join in'
+      : people.length < 2 ? 'Waiting for friends to join. Keep this page open' : 'Starts when everyone is ready');
+    $('copy').dataset.text = match.code && hosted ? joinUrl(match.code) : match.code;
+    TV.Board.room({ mode: match.kind, map: match.pick, people, me: match.meId, team: match.me.team, tune: match.tunable, going, code: match.code });
   }
   TV.on('roster', () => setTimeout(paintLobby, 0));
+  // The arrows beside the mode and the map
+  function tune(what, by) {
+    if (!inLobby() || !match.tunable) return;
+    const step = (list, now) => list[(list.indexOf(now) + by + list.length) % list.length];
+    if (what === 'mode') match.tune(step(match.fits, match.kind), match.pick); else match.tune(match.kind, step(['random', ...match.rules.maps], match.pick));
+    prefer(match.kind, match.pick);
+  }
 
-  async function copyInvite() {
-    const b = $('copy'), text = b.dataset.text, label = b.textContent;
-    if (!text) return;
-    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
-    catch (e) { b.textContent = text; return; }
-    setTimeout(() => { b.textContent = label; }, 1400);
+  // From the button beside the code, or from an empty place in the list
+  async function copyInvite(b) {
+    const { text } = $('copy').dataset, label = b.textContent;
+    if (!text || b.dataset.busy) return;
+    b.dataset.busy = 'yes';
+    try { await navigator.clipboard.writeText(text); b.textContent = hosted ? 'Link copied' : 'Code copied'; } catch (e) { b.textContent = 'Couldn\'t copy it'; }
+    setTimeout(() => { b.textContent = label; delete b.dataset.busy; }, 1400);
+  }
+  // Done in the locker. It opens from the lobby as well, and then that is where they go back to
+  function leaveLocker() {
+    if (!inLobby()) { showMenu(); return; }
+    match.dress(settings.look);
+    showLobby();
   }
 
   async function readyUp(noLock) {
@@ -364,7 +370,7 @@
     if (e.pub) { // stay in, and look for another
       seek(e.mode);
       TV.emit('callout', { text: 'THE HOST LEFT', tone: 'warn' });
-    } else { clearInput(); showOnline(e.why); }
+    } else showOnline(e.why);
   }, 0));
   function showResults() {
     state = 'over';
@@ -535,24 +541,29 @@
     document.addEventListener('click', (e) => {
       const act = e.target.closest('[data-act]');
       if (!act) return;
-      if (act.closest('#play')) $('play').close(); // before the game asks for the mouse
+      if (act.closest('#play') && act.dataset.act !== 'help') $('play').close(); // before the game asks for the mouse
       ({
-        waves: () => start('waves'), practice: () => start('practice'),
-        resume: () => enter(), restart: () => start(match.mode), quit: showMenu,
-        online: () => showOnline(), find: () => findMatch(), host: hostPrivate, join: joinPrivate, copy: copyInvite, ready: () => readyUp(),
-        swap: () => match.online && match.switchTeam(), unhost: () => showOnline(), wardrobe: openWardrobe, store: openStore, report: () => copyReport(act), reload,
-        play: () => $('play').showModal(), help: () => $('help').showModal(), settings: () => $('settings').showModal(), close: () => act.closest('dialog').close(),
+        go: () => TV.Board.go(), practice: () => start('practice'),
+        resume: () => enter(), restart: () => start(match.mode), quit: () => ($('wardrobe').hidden ? showMenu() : leaveLocker()),
+        host: hostPrivate, join: () => joinPrivate(act.closest('div, p').querySelector('[data-code]')), cancel: () => showOnline(), leave: () => showBoard(), copy: () => copyInvite(act), ready: () => readyUp(),
+        swap: () => match.online && match.switchTeam(), wardrobe: openWardrobe, store: openStore, crate: openCrate, report: () => copyReport(act), reload,
+        play: () => TV.Board.open('', !e.detail), help: () => $('help').showModal(), settings: () => $('settings').showModal(), contracts: TV.Goals.openContracts, achievements: TV.Goals.openFeats, close: () => act.closest('dialog').close(),
       })[act.dataset.act]();
     });
-    for (const el of document.querySelectorAll('dialog')) el.addEventListener('click', (e) => { if (e.target === el) el.close(); }); // beside it
-    $('join-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinPrivate(); });
+    for (const el of document.querySelectorAll('.popup')) el.addEventListener('click', (e) => { if (e.target === el) el.close(); }); // beside it
+    for (const i of document.querySelectorAll('[data-code]')) i.addEventListener('keydown', (e) => { if (e.key === 'Enter') joinPrivate(i); });
+    for (const b of document.querySelectorAll('[data-tune]')) b.addEventListener('click', () => tune(b.dataset.tune, Number(b.dataset.by)));
     settings.name = typeof settings.name === 'string' && settings.name ? TV.Online.cleanName(settings.name) : '';
     for (const i of nameBoxes) i.addEventListener('input', () => { settings.name = i.value.trim() ? TV.Online.cleanName(i.value) : ''; save('tv.settings', settings); });
-    nameBoxes[0].addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('play').showModal(); } });
+    nameBoxes[0].addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); TV.Board.open('', true); } });
+    prefer(settings.mode);
+    TV.Board.init({ best: () => best, prefer, waves: () => start('waves'), find: () => findMatch() });
     TV.Render.setLook(settings.look);
     const wear = (l) => { settings.look = l; save('tv.settings', settings); };
     TV.Store.init({ look: () => settings.look, wear, unlocked, match: () => match, leave: showMenu });
-    TV.Wardrobe.init({ look: () => settings.look, wear, unlocked, fresh: () => best.fresh, leave: showMenu });
+    TV.Crate.init({ look: () => settings.look, wear, leave: openStore });
+    TV.Goals.init({ match: () => match, best: () => best });
+    TV.Wardrobe.init({ look: () => settings.look, wear, unlocked, fresh: () => best.fresh, leave: leaveLocker });
     // The figure beside the menu is a way in too
     const view = $('view'), over = (e) => { if ($('menu').hidden || innerWidth <= 820) return false; const { x, feet, metre } = TV.Render.spot(0); return Math.abs(e.clientX - x) < metre * 0.4 && e.clientY < feet && e.clientY > feet - metre * 2; };
     view.addEventListener('pointermove', (e) => { if (!$('menu').hidden) view.style.cursor = over(e) ? 'pointer' : ''; });
@@ -562,11 +573,11 @@
     if (invite) {
       $('join-code').value = TV.Net.cleanCode(invite[1]);
       history.replaceState(null, '', location.pathname + location.search);
-      showOnline('You have been invited to a match. Press Join to connect.');
+      showOnline('You have been invited to a match. Press Join to connect.', false);
     }
     requestAnimationFrame(frame);
   }
 
-  TV.Game = { start, pause, showOnline, findMatch, hostPrivate, joinPrivate, readyUp, input, advance, get match() { return match; }, get state() { return state; } };
+  TV.Game = { start, pause, showOnline, showBoard, findMatch, hostPrivate, joinPrivate, readyUp, tune, input, advance, get match() { return match; }, get state() { return state; } };
   boot();
 })();

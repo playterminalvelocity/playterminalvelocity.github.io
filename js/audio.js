@@ -154,6 +154,22 @@
   TV.on('boss', () => { tone('sawtooth', 73, 73, 1.6, 0.3); tone('sawtooth', 104, 104, 1.6, 0.2); noise('lowpass', 400, 60, 1.4, 0.4); });
   TV.on('bossDown', () => [0, 160, 320, 560].forEach((ms, i) => setTimeout(() => tone('triangle', [294, 349, 440, 587][i], [294, 349, 440, 587][i], 0.5, 0.25), ms)));
   TV.on('rank', (e) => { if (e.up) { const f = 330 * 2 ** (e.rank * 3 / 12); tone('square', f, f, 0.09, 0.08); setTimeout(() => tone('square', f * 1.5, f * 1.5, 0.16, 0.08), 80); } });
+  // The Dead Drop. level: from 0 for the most common rank to 4 for the rarest
+  TV.on('browse', () => { tone('square', 640, 520, 0.04, 0.12); noise('bandpass', 2600, 1800, 0.05, 0.3, 2); });
+  TV.on('crateFall', () => later(200, () => { noise('bandpass', 5200, 420, 0.52, 0.34, 1.6); tone('sawtooth', 1250, 150, 0.5, 0.05); })); // the air it pushes ahead of it
+  TV.on('crateSlam', () => {
+    tone('sine', 105, 22, 1.1, 1); noise('lowpass', 2600, 45, 0.7, 0.8); ring(172, 0.4, 0.9, 0.93); noise('highpass', 3800, 1200, 0.16, 0.45);
+    for (const ms of [130, 210, 330, 420]) later(ms, () => { noise('bandpass', TV.rand(900, 2600), 500, 0.07, 0.16, 2); }); // rubble
+  });
+  TV.on('crateTick', (e) => { tone('square', 880 + e.level * 170, 620 + e.level * 120, 0.045, 0.2 + e.level * 0.03); tone('triangle', 330, 150, 0.05, 0.26); noise('highpass', 4200, 5200, 0.02, 0.36); });
+  TV.on('crateStop', (e) => { ring(520 + e.level * 60, 0.2, 0.5); tone('square', 420, 300, 0.07, 0.12); later(430, () => noise('bandpass', 2400, 500, 0.3, 0.26, 1.4)); });
+  TV.on('crateOpen', (e) => {
+    tone('sine', 150, 26, 0.9, 0.9); noise('lowpass', 5200, 70, 0.6, 0.75); ring(260, 0.32, 0.8, 0.9);
+    noise('bandpass', 420, 4600, 0.5 + e.level * 0.12, 0.3, 1); tone('sawtooth', 82 + e.level * 9, 164 + e.level * 18, 0.5 + e.level * 0.12, 0.16);
+  });
+  const CHIMES = [[392, 587], [392, 587, 784], [349, 523, 698, 1047], [330, 494, 740, 988, 1480], [294, 440, 587, 880, 1175, 1760]]; // longer and higher, the rarer it is
+  TV.on('crateNew', (e) => CHIMES[e.level].forEach((f, i) => later(i * 75, () => { tone('triangle', f, f, 0.55 + e.level * 0.14, 0.2); tone('sine', f * 2.01, f * 2, 0.4, 0.07); })));
+  TV.on('crateBack', () => [0, 65, 130, 210].forEach((ms, i) => later(ms, () => { tone('triangle', 1250 + i * 190, 1240 + i * 190, 0.12, 0.13); noise('highpass', 6000, 7000, 0.02, 0.1); }))); // coins
   TV.on('round', () => tone('square', 294, 294, 0.14, 0.12));
   TV.on('fight', () => { tone('square', 587, 587, 0.3, 0.14); noise('highpass', 3000, 6000, 0.1, 0.2); });
   TV.on('wave', () => { tone('triangle', 330, 330, 0.25, 0.25); setTimeout(() => tone('triangle', 495, 495, 0.4, 0.25), 160); });

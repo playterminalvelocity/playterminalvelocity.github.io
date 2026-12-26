@@ -11,7 +11,7 @@
   let rope, bolts, glows, sparks, muzzle, gunRig, slide, hookRig, hookTip, trail, hook;
   let swordRig, bladeRig, armRig, fist; // the blade, and the arm that holds it
   const mine = { metal: null, edge: null, tone: [1, 1, 1] }; // what it is made of, see whiten()
-  let skinMat, sleeveMat, fineHand, fineSkin, fineSleeve, pistol, rifle, foreHand, showcase, worldMats, lampBulbs, look;
+  let skinMat, sleeveMat, fineHand, fineSkin, fineSleeve, pistol, rifle, foreHand, showcase, worldMats, lampBulbs, look, held; // held: the weapons in your own hands
   const places = {}; // one group of scenery per map
   // How a map is lit, unless it says otherwise in its `mood`. The storm: hemi, sky and ground are the light from all round, moon,
   // light and from the moonlight, then the colours overhead, half way down and along the horizon, which is the fog as well.
@@ -648,8 +648,7 @@
     // The sword and its arm turn separately, so the wrist can bend
     swordRig = new T.Group(); bladeRig = new T.Group(); armRig = new T.Group();
     const sword = TV.Avatars.blade([3, 3, 3.4]);
-    mine.metal = sword.children[0].material = sword.children[0].material.clone(); // its own, so it can flash
-    mine.metal.color.setScalar(0.5); // darker than the ones across the room
+    held = { pistol: side, rifle: long, blade: sword };
     mine.edge = sword.getObjectByName('edge').material = hot(1, 1, 1);
     fist = limb(armRig, skin, sleeve, 0, 0, 0, 0, 0, false, true).userData.fist;
     bladeRig.add(sword, fist);
@@ -682,10 +681,20 @@
     warmUp();
   }
 
+  // The finishes on the weapons in your hands
+  function setPaint(l) {
+    for (const w of Object.keys(held)) TV.Weapons.paint(held[w], TV.Looks.finishOf(l, w));
+    const steel = held.blade.children[0];
+    if (mine.metal) mine.metal.dispose();
+    mine.metal = steel.material = steel.material.clone(); // its own, so it can flash
+    mine.metal.color.setScalar(0.5); // darker than the ones across the room
+  }
+
   // Your hands and blade, and the figure beside the menu
   function setLook(l) {
     look = l;
     if (!hands) return;
+    setPaint(l);
     const rgb = TV.Looks.EDGES[l.edge].rgb, plain = TV.Avatars.style === 'blocky';
     const pure = 1 - Math.min(...rgb) / Math.max(...rgb);
     mine.tone = rgb.map((c) => c * (0.32 - pure * 0.17)); // this close to your eyes, a strong colour washes out to pink or grey
@@ -700,7 +709,7 @@
     for (const [blocky, fine] of limbs) { blocky.visible = plain; fine.visible = !plain; fine.children[1].visible = !a.bare; fine.children[2].visible = a.bare; }
     const [gun, sword] = showcase.weapons;
     showcase.root.getObjectByName('handL').add(gun);
-    sword.rotation.x = -2.5; sword.rotateY(Math.PI * 0.8); // turn the glowing edge to the camera
+    sword.rotation.x = -2.5; sword.rotateY(Math.PI * (TV.Looks.finishOf(l, 'blade') ? 0.4 : 0.8)); // turn the glowing edge to the camera, or the side if there is something painted on it
     gun.rotation.x = -2.2;
     TV.Figures.stand(showcase);
     hands.add(showcase.root);
@@ -733,6 +742,34 @@
     TV.Figures.drift(showcase, 0.6, 0, 0, calm.matches ? 0 : clock, 0.016);
     if (showcase.pose) showcase.pose();
     return true;
+  }
+
+  // Somebody's head and shoulders on a small canvas of its own, for the lobby. Every look is only drawn once
+  const faces = new Map(), FACE = [272, 136];
+  function shoot(l) {
+    const [w, h] = FACE, v = TV.Avatars.make(l.skin, l), place = new T.Scene(), eye = new T.PerspectiveCamera(13, w / h, 0.1, 10), sun = new T.DirectionalLight(0xe6ecf6, 3), was = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
+    const target = new T.WebGLRenderTarget(w, h, { samples: 4, colorSpace: T.SRGBColorSpace }), px = new Uint8ClampedArray(w * h * 4), out = document.createElement('canvas');
+    for (const q of v.weapons || []) q.visible = false;
+    TV.Figures.stand(v); v.root.rotation.y = Math.PI + 0.55;
+    for (let i = 0; i < 40; i++) TV.Figures.drift(v, 0.6, 0, 0, i / 60, 1 / 60); // hair and cloth come to rest
+    if (v.pose) v.pose();
+    sun.position.set(-1, 1.4, 1.6); eye.position.set(-0.17, 1.72, 2.05); eye.lookAt(-0.17, 1.655, 0);
+    place.add(v.root, new T.HemisphereLight(0x9aa4b6, 0x1a1214, 2.2), sun);
+    renderer.setRenderTarget(target); renderer.setClearColor(0x17171b, 1); renderer.clear();
+    renderer.render(place, eye);
+    renderer.readRenderTargetPixels(target, 0, 0, w, h, px);
+    renderer.setRenderTarget(null); renderer.setClearColor(was, alpha); keepShaders();
+    target.dispose(); for (const m of v.owned) m.dispose(); TV.Vrm.free(v.root);
+    out.width = w; out.height = h;
+    for (let y = 0; y < h; y++) out.getContext('2d').putImageData(new ImageData(px.slice(y * w * 4, (y + 1) * w * 4), w, 1), 0, h - 1 - y); // the card counts from the bottom
+    return out;
+  }
+  function portrait(l) {
+    const look = TV.Looks.clean(l), key = JSON.stringify(look), c = document.createElement('canvas');
+    if (!faces.has(key) && !lost) { faces.set(key, shoot(look)); if (faces.size > 40) faces.delete(faces.keys().next().value); }
+    [c.width, c.height] = FACE;
+    if (faces.has(key)) c.getContext('2d').drawImage(faces.get(key), 0, 0);
+    return c;
   }
 
   // ---------- Your sword ----------
@@ -1294,18 +1331,20 @@
     scene.add((samples = new T.Group()));
     const show = (o) => { samples.add(o); o.position.y = -20; o.traverse((q) => { q.frustumCulled = false; }); };
     const looks = RARE.map((k) => TV.Looks.wear(TV.Looks.clean({}), k)), who = [...Object.keys(TV.Looks.FOES).map((type) => [type]), ...looks.map((l) => [l.skin, l])];
+    const dress = (w) => { const v = TV.Avatars.make(...w); if (w[1] === looks[0]) TV.Weapons.paint(v.weapons[0], 'blank'); return v; }; // one of them has a painted gun
     who.forEach((w, i) => {
-      const v = TV.Avatars.make(...w);
+      const v = dress(w);
       v.root.position.set(i * 3, -20, 0);
       v.root.traverse((o) => { o.frustumCulled = false; });
       TV.Corpses.add(v.root, { melee: !i, step: 0, dir: { x: 0, y: 0, z: -1 } }, { x: 0, y: 0, z: 0 }); // the first cut in two, the rest in one piece: there is only room for 12
     });
-    for (const w of who.slice(-RARE.length)) show(TV.Avatars.make(...w).root);
+    for (const w of who.slice(-RARE.length)) show(dress(w).root);
     const box = new T.BoxGeometry(0.1, 0.1, 0.1);
     show(new T.Mesh(box, new T.MeshBasicMaterial({ transparent: true, depthWrite: false }))); show(new T.Mesh(box, hot(1, 1, 1)));
     show(new T.Sprite(new T.SpriteMaterial({ map: ring || (ring = ringTex()), transparent: true, depthWrite: false })));
     for (const o of [...TV.Winter.samples(), ...TV.Wings.samples()]) show(o);
-    for (const root of [gunRig, hookRig, swordRig]) getReady({ root }, hands, handCam);
+    const painted = TV.Weapons.paint(TV.Avatars.pistol(), 'blank');
+    hands.add(painted); for (const root of [gunRig, hookRig, swordRig, painted]) getReady({ root }, hands, handCam); hands.remove(painted);
     warm = 3;
   }
 
@@ -1342,11 +1381,12 @@
   function frame(match, a, dt, live, scale = 1) {
     if (lost) return;
     clock += dt;
+    if (TV.Vault.on) { dock(dt); return; }
     const wdt = dt * scale;
     cut = Math.max(0, cut - dt * 5.5); punch = Math.max(0, punch - dt * 5);
     if (warm > 0 && --warm === 0) { for (const type of Object.keys(TV.Looks.FOES)) if (!spare.has(type)) addSpare(type, type); TV.Corpses.clear(); TV.Wings.clear(); scene.remove(samples); samples = null; }
     const p = match.player, quiet = calm.matches;
-    clouds.material.uniforms.time.value = clock;
+    clouds.material.uniforms.time.value = clock; TV.Finishes.tick(clock, quiet);
 
     if (live) {
       const x = lerp(p.prev.x, p.pos.x, a), z = lerp(p.prev.z, p.pos.z, a);
@@ -1409,6 +1449,22 @@
     }
     composer.render(dt);
     keepShaders();
+  }
+
+  // The crate screen: the freight dock in place of the map, see vault.js
+  function dock(dt) {
+    const V = TV.Vault, quiet = calm.matches, view = composer.passes[0], u = grade.uniforms;
+    TV.Finishes.tick(clock, quiet); V.tick(dt, quiet, V.free);
+    view.scene = V.scene; view.camera = V.cam; handPass.enabled = false;
+    u.time.value = clock; u.hurt.value = u.cut.value = u.daze.value = u.met.value.z = 0;
+    composer.render(dt); keepShaders();
+    view.scene = scene; view.camera = cam;
+  }
+  // Goes to the dock and back. The first time it has to be built, and its last few shaders with it
+  function openDock(on) {
+    if (on && !TV.Vault.built) TV.Vault.build({ T, grime, slats, hot });
+    TV.Vault.on = on;
+    if (!on) TV.Finishes.rest(Object.values(look.finish)); // nothing else needs to stay on the graphics card
   }
 
   // Three.js throws a shader away once nothing drawn needs it. The next body or blade to need it would have to build it again,
@@ -1497,5 +1553,5 @@
   TV.on('grapple', () => { hookPunch = 1; });
   TV.on('land', (e) => { landDip = Math.min(0.28, e.force * 0.012); const p = TV.Game.match && TV.Game.match.player.pos; if (p && onSnow(p)) burst(p.x, p.y + 0.1, p.z, POWDER, 40, 2 + e.force * 0.25, 0.7, 0.04, 6); });
 
-  TV.Render = { get lost() { return lost; }, init, reset, frame, setLight, card, spare, project, stage, spot, setStyle, setLook: (l) => setLook(TV.Looks.clean(l)), debug: () => ({ renderer, scene, hemi, moon, bloom, gunRig, bladeRig, cam, handCam }) };
+  TV.Render = { get lost() { return lost; }, init, reset, frame, setLight, card, spare, project, stage, spot, portrait, setStyle, openDock, setLook: (l) => setLook(TV.Looks.clean(l)), debug: () => ({ renderer, scene, hemi, moon, bloom, gunRig, bladeRig, cam, handCam }) };
 })();

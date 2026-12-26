@@ -63,6 +63,9 @@
     violet: { name: 'Violet', rgb: [1.9, 0.35, 4.2], css: '#a45cff' },
     ice:    { name: 'Ice', rgb: [0.4, 2.3, 4], css: '#5cc8ff' },
   };
+  // What a finish can go on, see finishes.js. Bare metal isn't written down
+  const finishOf = (l, weapon) => (l.finish || {})[weapon] || '';
+  const finishes = (f) => { const out = {}; if (f && typeof f === 'object') for (const w of Object.keys(TV.Finishes.WEAPONS)) if (TV.Finishes.has(w, f[w])) out[w] = f[w]; return out; };
   const own = (table, key) => Object.prototype.hasOwnProperty.call(table, key), has = (table, key) => (typeof key === 'string' && own(table, key) ? key : null);
 
   // Everything in a kit, slot by slot
@@ -80,7 +83,7 @@
   // Older ones only name an enemy (skin), and get that whole kit.
   function clean(l) {
     const q = l && typeof l === 'object' ? l : {}, base = own(FOES, q.skin) ? FOES[q.skin] : 'static', kit = wearing(base), d = q.dye && typeof q.dye === 'object' ? q.dye : {};
-    const out = { skin: '', edge: has(EDGES, q.edge) || 'white', gun: has(TV.C.guns, q.gun) || 'pistol', build: has(BUILDS, q.build) || KITS[base].build, tone: Number.isInteger(q.tone) && q.tone >= 0 && q.tone < TONES.length ? q.tone : KITS[base].tone, dye: {} };
+    const out = { skin: '', edge: has(EDGES, q.edge) || 'white', gun: has(TV.C.guns, q.gun) || 'pistol', build: has(BUILDS, q.build) || KITS[base].build, tone: Number.isInteger(q.tone) && q.tone >= 0 && q.tone < TONES.length ? q.tone : KITS[base].tone, dye: {}, finish: finishes(q.finish) };
     for (const s of Object.keys(SLOTS)) {
       out[s] = has(ITEMS[s], q[s]) || (q[s] === 'none' && SLOTS[s].none ? 'none' : kit[s]);
       if (has(dyes(s), d[s])) out.dye[s] = d[s];
@@ -95,12 +98,14 @@
   const wear = (l, kit) => clean({ ...l, ...wearing(kit), dye: {} });
   // The kit somebody has all of, dyed or not
   const kitOf = (l) => Object.keys(KITS).find((k) => { const w = wearing(k); return Object.keys(SLOTS).every((s) => l[s] === w[s]); }) || null;
-  // Swap anything still to be earned for the piece in `safe`: what they had on before, or a kit anybody can wear
+  // Swap anything still to be earned for the piece in `safe`: what they had on before, or a kit anybody can wear.
+  // yours: the kits and finishes that are
   function earned(l, yours, safe = wearing('static')) {
-    const out = { ...l, dye: { ...l.dye } }, had = safe.dye || {};
+    const out = { ...l, dye: { ...l.dye }, finish: { ...l.finish } }, had = safe.dye || {};
+    for (const w of Object.keys(out.finish)) if (!yours.includes(out.finish[w])) out.finish[w] = yours.includes(finishOf(safe, w)) ? finishOf(safe, w) : '';
     for (const s of Object.keys(SLOTS)) if (own(LOCKED, l[s]) && !yours.includes(l[s])) { out[s] = safe[s]; delete out.dye[s]; if (had[s]) out.dye[s] = had[s]; }
     return clean(out);
   }
 
-  TV.Looks = { SLOTS, ITEMS, KITS, LOCKED, FOES, BUILDS, TONES, EDGES, dyes, wearing, closest, clean, enemy, wear, kitOf, earned };
+  TV.Looks = { SLOTS, ITEMS, KITS, LOCKED, FOES, BUILDS, TONES, EDGES, dyes, wearing, closest, clean, enemy, wear, kitOf, earned, finishOf };
 })();

@@ -6,7 +6,7 @@
 // The host is the referee: who is in, on which team, when rounds start and who won.
 // Everything received is range-checked.
 (() => {
-  const C = TV.C, D = C.online, W = TV.World, VERSION = `6-${D.mapScale}`;
+  const C = TV.C, D = C.online, W = TV.World, VERSION = `7-${D.mapScale}`;
   const num = (v, lo, hi, or = 0) => (Number.isFinite(v) ? TV.clamp(v, lo, hi) : or);
   const whole = (v, lo, hi) => Math.floor(num(v, lo, hi, lo));
   const vec = (a, lim) => {
@@ -108,14 +108,16 @@
   }
 
   const pool = (mode, map) => (map && map !== 'random' ? [map] : D.modes[mode].maps);
+  const any = (l) => l[Math.floor(Math.random() * l.length)];
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   class Online extends TV.Match {
     // o: { mode, pub, map ('random' or a name), name, look, code }. welcome: what the host told us, if we joined someone.
     constructor(o, room = NOBODY, welcome = null) {
-      const mode = welcome && D.modes[welcome.mode] ? welcome.mode : o.mode, maps = pool(mode, o.map);
-      const map = welcome && W.maps[welcome.map] && W.maps[welcome.map].teams ? welcome.map : maps[Math.floor(Math.random() * maps.length)];
+      const mode = welcome && D.modes[welcome.mode] ? welcome.mode : o.mode, pick = (welcome ? welcome.pick : o.map) || 'random';
+      const map = welcome && W.maps[welcome.map] && W.maps[welcome.map].teams ? welcome.map : any(pool(mode, o.map));
       super('online', o.look, map);
-      this.online = true; this.kind = mode; this.rules = D.modes[mode]; this.pub = !!o.pub; this.pick = o.map || 'random'; this.code = o.code || '';
+      this.online = true; this.kind = mode; this.rules = D.modes[mode]; this.pub = !!o.pub; this.pick = D.modes[mode].maps.includes(pick) ? pick : 'random'; this.code = o.code || '';
       this.looking = o.pub && room === NOBODY; // still searching
       this.phase = 'wait'; // wait, soon, count, live, end, over
       this.t = 0; this.round = 0; this.points = [0, 0]; this.winner = -1;
@@ -196,7 +198,7 @@
       if (this.teams) p.team = n(1) < n(0) ? 1 : 0;
       this.people.set(id, p); this.heard.set(id, 0);
       TV.emit('callout', { text: `${p.name.toUpperCase()} JOINED`, tone: 'plain' });
-      return { you: id, welcome: { v: VERSION, mode: this.kind, map: W.map, phase: this.phase, t: Math.max(0, this.t), round: this.round, s: this.points, w: this.winner, l: this.list() } };
+      return { you: id, welcome: { v: VERSION, mode: this.kind, map: W.map, pick: this.pick, phase: this.phase, t: Math.max(0, this.t), round: this.round, s: this.points, w: this.winner, l: this.list() } };
     }
 
     list() { return [...this.people.values()].map((p) => [p.id, p.name, p.look, p.team, p.in ? 1 : 0, p.alive ? 1 : 0, p.kills, p.deaths]); }
@@ -210,10 +212,11 @@
         const id = whole(q[0], 0, 7);
         keep.add(id);
         let p = this.people.get(id);
-        if (!p || (p.bot && p.name !== cleanName(q[1]))) {
+        const other = !p || p.name !== cleanName(q[1]); // somebody else than before
+        if (!p || (p.bot && (other || !same(p.look, TV.Looks.clean(q[2]))))) {
           const known = this.people.size > 1;
           this.people.set(id, (p = this.person(id, q[1], q[2])));
-          if (known) TV.emit('callout', { text: `${p.name.toUpperCase()} JOINED`, tone: 'plain' });
+          if (known && other) TV.emit('callout', { text: `${p.name.toUpperCase()} JOINED`, tone: 'plain' });
         }
         p.team = this.teams ? whole(q[3], 0, 1) : id; p.in = !!q[4]; p.alive = !!q[5]; p.kills = whole(q[6], 0, 999); p.deaths = whole(q[7], 0, 999);
       }
@@ -254,6 +257,33 @@
       p.team = to;
       if (p.id === this.meId && p.in) this.place();
       this.tellList();
+    }
+
+    // ---------- In the lobby of a private match ----------
+    // The host can change the mode and the map until somebody is in the arena
+    get tunable() { return this.host && !this.pub && !this.lost && this.phase === 'wait' && !this.here.length; }
+    // The modes with room for everybody here
+    get fits() { return Object.keys(D.modes).filter((k) => D.modes[k].max >= this.people.size); }
+    tune(mode, pick) {
+      if (!this.tunable || !this.fits.includes(mode)) return;
+      const { maps } = D.modes[mode], want = maps.includes(pick) ? pick : 'random', map = want !== 'random' ? want : maps.includes(W.map) ? W.map : any(maps);
+      this.setRules(mode, map, want);
+      [...this.people.values()].forEach((p, i) => { p.team = this.teams ? i % 2 : p.id; });
+      this.room.event({ k: 'rules', mode, map, pick: want });
+      this.tellList();
+    }
+    setRules(mode, map, pick) {
+      this.kind = mode; this.rules = D.modes[mode]; this.pick = pick;
+      if (W.map !== map) { W.load(map); TV.emit('newMap'); }
+      this.place();
+    }
+    // We changed clothes
+    dress(look) {
+      const l = TV.Looks.clean(look);
+      if (this.me.in || same(l, this.me.look)) return;
+      this.loadout = this.me.look = l;
+      this.place();
+      if (this.host) this.tellList(); else this.room.event({ k: 'look', look: l }, 0);
     }
 
     gone(why) {
@@ -398,7 +428,7 @@
 
     nextMap() {
       const l = pool(this.kind, this.pick).filter((m) => m !== W.map);
-      return l.length ? l[Math.floor(Math.random() * l.length)] : W.map;
+      return l.length ? any(l) : W.map;
     }
 
     // People come and go between matches, so keep the teams level in public ones
@@ -543,11 +573,13 @@
         case 'phase': if (!from && ['wait', 'soon'].includes(m.p)) this.setPhase(m.p, num(m.t, 0, 60)); return;
         case 'round': if (!from && W.maps[m.map] && W.maps[m.map].teams) this.startRound(whole(m.n, 1, 999), m.map, this.pair(m.s)); return;
         case 'end': if (!from) this.endRound(whole(m.w, -1, 1), this.pair(m.s)); return;
+        case 'rules': if (!from && D.modes[m.mode] && D.modes[m.mode].maps.includes(m.map) && !this.me.in) this.setRules(m.mode, m.map, D.modes[m.mode].maps.includes(m.pick) ? m.pick : 'random'); return;
         case 'over': if (!from) this.finishMatch(whole(m.w, -1, 7), this.pair(m.s)); return;
         case 'pong': if (!from) { const ms = (this.time - num(m.t, 0, 1e7)) * 1000; if (ms >= 0) this.ping = Math.round(this.ping === null ? ms : this.ping * 0.7 + ms * 0.3); } return;
         // To the host only
         case 'in': if (this.host) this.letIn(who); return;
         case 'team': if (this.host) this.moveTeam(who); return;
+        case 'look': if (this.host && !who.in) { who.look = TV.Looks.clean(m.look); who.bot = new Remote(from, who.look); this.tellList(); } return;
         case 'ping': if (this.host) this.room.send({ k: 'pong', t: num(m.t, 0, 1e7) }, from); return;
         // From anyone
         case 's': {

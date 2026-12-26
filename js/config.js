@@ -82,6 +82,9 @@ TV.C = {
       lullaby: { price: 1200, note: 'Drooping nightcap, plaid pyjamas, claw slippers, a pillow and a bear.' },
     },
     pay: { kill: 5, wave: 20, boss: 150, player: 15, win: 100, played: 40 },
+    // The Dead Drop: a crate with one weapon finish in it, see crate.js. free: how many cost nothing at first. sure: one in this
+    // many is always of the rank `least` or better. The chances of each rank, and what a repeat pays back, are in finishes.js
+    crate: { price: 250, free: 1, sure: 10, least: 'sever' },
   },
   killFeed: 5, // seconds each line stays up
 
