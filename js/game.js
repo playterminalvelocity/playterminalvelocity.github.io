@@ -11,8 +11,9 @@
     Object.assign(best, JSON.parse(localStorage.getItem('tv.best') || '{}'));
   } catch (e) { /* storage blocked: defaults are fine */ }
   const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignore */ } };
-  const beaten = () => (best.boss ? ['kestrel'] : []); // the bosses whose clothes you have won
-  settings.look = TV.Looks.earned(TV.Looks.clean(settings.look), beaten());
+  TV.Store.load(settings.look);
+  const unlocked = () => [...(best.boss ? ['kestrel'] : []), ...TV.Store.owned]; // kits you have won or bought
+  settings.look = TV.Looks.earned(TV.Looks.clean(settings.look), unlocked());
   TV.settings = settings;
 
   // Best runs on this computer, highest score first
@@ -109,6 +110,8 @@
       TV.Wardrobe.close();
       if (best.fresh) { best.fresh = ''; save('tv.best', best); } // they have seen it now
     }
+    if (id !== 'store' && !$('store').hidden) TV.Store.close();
+    for (const el of document.querySelectorAll('dialog[open]')) el.close();
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
     document.body.classList.toggle('playing', !id); document.body.classList.toggle('dressing', id === 'wardrobe');
     $('view').style.cursor = '';
@@ -165,14 +168,14 @@
     TV.Net.cancel();
     leaveOnline();
     match = new TV.Match(mode, settings.look);
-    hitstop = slow = deadT = 0; won = false;
+    hitstop = slow = deadT = 0; won = false; TV.Store.newRun();
     TV.Render.reset(); TV.Hud.reset();
     return enter(noLock);
   }
 
   function showPause() {
     $('pause-mode').textContent = match.online ? 'The match keeps running while you are here. Main menu leaves it.'
-      : match.mode === 'waves' ? `Wave ${match.wave}, score ${match.score.toLocaleString()}` : 'Parry practice';
+      : match.mode === 'waves' ? `Wave ${match.wave}, score ${match.score.toLocaleString()}, ${TV.Store.run.toLocaleString()} coins earned` : 'Parry practice';
     $('restart').hidden = match.online;
     show('pause');
   }
@@ -191,6 +194,7 @@
     leaveOnline();
     leaveFullscreen();
     $('best').textContent = best.wave ? `Best run: wave ${best.wave}, ${best.score.toLocaleString()} points` : 'No runs yet';
+    paintName(); TV.Store.paintCoins();
     show('menu');
     $('dress').classList.toggle('fresh', !!best.fresh);
   }
@@ -198,6 +202,12 @@
     if (state !== 'menu') showMenu();
     show('wardrobe');
     TV.Wardrobe.open();
+  }
+
+  function openStore() {
+    if (state !== 'menu') showMenu();
+    TV.Store.show();
+    show('store');
   }
 
   function fillStats(rows) {
@@ -214,6 +224,9 @@
   const O = C.online;
   const guest = Math.floor(100 + Math.random() * 900);
   const myName = () => settings.name || `${TV.Looks.KITS[TV.Looks.closest(settings.look)].name} ${guest}`;
+  // The name box is on the main page and on the online one
+  const nameBoxes = document.querySelectorAll('[data-name]');
+  const paintName = () => { for (const i of nameBoxes) { i.value = settings.name; i.placeholder = myName(); } };
   const who = () => ({ name: myName(), look: settings.look });
   const hello = (kind) => ({ v: TV.Online.VERSION, mode: kind, name: myName(), look: settings.look });
 
@@ -245,7 +258,7 @@
     }));
   }
   function paintModes() {
-    $('player-name').placeholder = myName();
+    paintName();
     if (!O.modes[settings.mode]) settings.mode = 'ffa';
     const list = O.modes[settings.mode].maps;
     if (!list.includes(settings.map)) settings.map = 'random';
@@ -361,11 +374,11 @@
     if (record) { best.score = match.score; best.wave = match.wave; save('tv.best', best); }
     $('over-title').textContent = record ? 'New best run' : `Down on wave ${match.wave}`;
     fillStats([
-      ['Wave', match.wave], ['Score', match.score.toLocaleString()], ['Kills', match.kills],
+      ['Wave', match.wave], ['Score', match.score.toLocaleString()], ['Coins earned', TV.Store.run.toLocaleString()], ['Kills', match.kills],
       ['Best style', C.style.ranks[match.style.best]], ['Finishers', match.finishers],
       ['Parries', `${match.parries} (${match.perfects} perfect)`], ['Top speed', `${Math.round(match.topSpeed)} m/s`],
     ]);
-    $('again').textContent = 'Drop in again';
+    $('again').textContent = 'Play again';
     $('prize').hidden = $('try').hidden = !won;
     $('prize').textContent = won ? 'You beat Kestrel. The whole kit is yours: hair, jacket, boots and everything between.' : '';
     show('over');
@@ -384,7 +397,10 @@
   TV.on('bossDown', (e) => {
     slow = 1.2;
     if (e.practice || best.boss) return;
-    best.boss = won = true; best.fresh = 'kestrel'; save('tv.best', best);
+    const bought = unlocked().includes('kestrel');
+    best.boss = true; save('tv.best', best);
+    if (bought) return; // nothing new to give them
+    won = true; best.fresh = 'kestrel'; save('tv.best', best);
     setTimeout(() => TV.emit('callout', { text: 'KESTREL\'S KIT UNLOCKED', tone: 'good' }), 2600);
   });
 
@@ -481,30 +497,6 @@
     last = now;
   }, 250);
 
-  // ---------- Looks ----------
-  function paintLook() {
-    const L = TV.Looks, box = $('look');
-    const groups = [['edge', 'Blade', L.EDGES], ['gun', 'Gun', { pistol: { name: 'Pistol' }, rifle: { name: 'Rifle' } }]];
-    box.replaceChildren(...groups.map(([key, title, table]) => {
-      const set = document.createElement('fieldset'), legend = document.createElement('legend');
-      legend.textContent = title;
-      set.append(legend);
-      for (const [id, item] of Object.entries(table)) {
-        const label = document.createElement('label'), radio = document.createElement('input'), name = document.createElement('span');
-        radio.type = 'radio'; radio.name = `look-${key}`; radio.checked = settings.look[key] === id; name.textContent = item.name;
-        if (item.css) { name.style.setProperty('--swatch', item.css); name.className = 'swatch'; }
-        radio.addEventListener('change', () => {
-          settings.look = { ...settings.look, [key]: id };
-          save('tv.settings', settings);
-          TV.Render.setLook(settings.look);
-        });
-        label.append(radio, name);
-        set.append(label);
-      }
-      return set;
-    }));
-  }
-
   // Browsers only allow sound after a click or key press, so the menu music waits for the first one
   for (const type of ['click', 'keydown']) {
     addEventListener(type, () => { if (state === 'menu') { TV.Audio.start(); TV.Music.start(); } });
@@ -543,20 +535,24 @@
     document.addEventListener('click', (e) => {
       const act = e.target.closest('[data-act]');
       if (!act) return;
+      if (act.closest('#play')) $('play').close(); // before the game asks for the mouse
       ({
         waves: () => start('waves'), practice: () => start('practice'),
         resume: () => enter(), restart: () => start(match.mode), quit: showMenu,
         online: () => showOnline(), find: () => findMatch(), host: hostPrivate, join: joinPrivate, copy: copyInvite, ready: () => readyUp(),
-        swap: () => match.online && match.switchTeam(), unhost: () => showOnline(), wardrobe: openWardrobe, report: () => copyReport(act), reload,
+        swap: () => match.online && match.switchTeam(), unhost: () => showOnline(), wardrobe: openWardrobe, store: openStore, report: () => copyReport(act), reload,
+        play: () => $('play').showModal(), help: () => $('help').showModal(), settings: () => $('settings').showModal(), close: () => act.closest('dialog').close(),
       })[act.dataset.act]();
     });
+    for (const el of document.querySelectorAll('dialog')) el.addEventListener('click', (e) => { if (e.target === el) el.close(); }); // beside it
     $('join-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinPrivate(); });
-    $('player-name').value = settings.name = typeof settings.name === 'string' && settings.name ? TV.Online.cleanName(settings.name) : '';
-    $('player-name').addEventListener('input', (e) => { settings.name = e.target.value.trim() ? TV.Online.cleanName(e.target.value) : ''; save('tv.settings', settings); });
-    paintLook();
+    settings.name = typeof settings.name === 'string' && settings.name ? TV.Online.cleanName(settings.name) : '';
+    for (const i of nameBoxes) i.addEventListener('input', () => { settings.name = i.value.trim() ? TV.Online.cleanName(i.value) : ''; save('tv.settings', settings); });
+    nameBoxes[0].addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('play').showModal(); } });
     TV.Render.setLook(settings.look);
-    const wear = (l) => { const lit = l.edge !== settings.look.edge; settings.look = l; save('tv.settings', settings); if (lit) paintLook(); };
-    TV.Wardrobe.init({ look: () => settings.look, wear, beaten, fresh: () => best.fresh, leave: showMenu });
+    const wear = (l) => { settings.look = l; save('tv.settings', settings); };
+    TV.Store.init({ look: () => settings.look, wear, unlocked, match: () => match, leave: showMenu });
+    TV.Wardrobe.init({ look: () => settings.look, wear, unlocked, fresh: () => best.fresh, leave: showMenu });
     // The figure beside the menu is a way in too
     const view = $('view'), over = (e) => { if ($('menu').hidden || innerWidth <= 820) return false; const { x, feet, metre } = TV.Render.spot(0); return Math.abs(e.clientX - x) < metre * 0.4 && e.clientY < feet && e.clientY > feet - metre * 2; };
     view.addEventListener('pointermove', (e) => { if (!$('menu').hidden) view.style.cursor = over(e) ? 'pointer' : ''; });

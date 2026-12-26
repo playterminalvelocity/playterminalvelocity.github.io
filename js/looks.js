@@ -38,8 +38,14 @@
     hush:    { name: 'Hush', build: 'f', tone: 0 },
     kestrel: { name: 'Kestrel', build: 'm', tone: 0 },
   };
-  // Pieces with one of these ids come from a boss. Beat them and the whole kit is yours.
-  const BOSSES = { kestrel: { name: 'Kestrel', how: 'Beat Kestrel, the wave 5 boss' } };
+  // Pieces with one of these ids are not yours from the start. The store sells the kits, see store.js, and some also come
+  // from beating a boss. how: what the wardrobe says about getting one
+  const sold = () => TV.Store && TV.Store.open;
+  const LOCKED = {
+    kestrel: { name: 'Kestrel', boss: 'beat Kestrel, the wave 5 boss,', get how() { return sold() ? 'Beat Kestrel or visit the Store' : 'Beat Kestrel, the wave 5 boss'; } },
+    seraph: { name: 'Seraph', get how() { return sold() ? 'Buy the kit in the Store' : 'No longer in the Store'; } },
+    lullaby: { name: 'Lullaby', get how() { return sold() ? 'Buy the kit in the Store' : 'No longer in the Store'; } },
+  };
   // The enemies, and the kit each one wears
   const FOES = { gunner: 'stray', duelist: 'marrow', sniper: 'hush', rival: 'kestrel' };
 
@@ -90,11 +96,11 @@
   // The kit somebody has all of, dyed or not
   const kitOf = (l) => Object.keys(KITS).find((k) => { const w = wearing(k); return Object.keys(SLOTS).every((s) => l[s] === w[s]); }) || null;
   // Swap anything still to be earned for the piece in `safe`: what they had on before, or a kit anybody can wear
-  function earned(l, bosses, safe = wearing('static')) {
+  function earned(l, yours, safe = wearing('static')) {
     const out = { ...l, dye: { ...l.dye } }, had = safe.dye || {};
-    for (const s of Object.keys(SLOTS)) if (own(BOSSES, l[s]) && !bosses.includes(l[s])) { out[s] = safe[s]; delete out.dye[s]; if (had[s]) out.dye[s] = had[s]; }
+    for (const s of Object.keys(SLOTS)) if (own(LOCKED, l[s]) && !yours.includes(l[s])) { out[s] = safe[s]; delete out.dye[s]; if (had[s]) out.dye[s] = had[s]; }
     return clean(out);
   }
 
-  TV.Looks = { SLOTS, ITEMS, KITS, BOSSES, FOES, BUILDS, TONES, EDGES, dyes, wearing, closest, clean, enemy, wear, kitOf, earned };
+  TV.Looks = { SLOTS, ITEMS, KITS, LOCKED, FOES, BUILDS, TONES, EDGES, dyes, wearing, closest, clean, enemy, wear, kitOf, earned };
 })();

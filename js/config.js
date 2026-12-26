@@ -71,6 +71,18 @@ TV.C = {
     },
   },
   bossEvery: 5,
+
+  // The store. until: the last day the kits are sold. pay: coins for an enemy, a wave cleared, Kestrel, and online for
+  // eliminating a player, winning a match, and playing one to the end without winning
+  store: {
+    until: '2027-01-31',
+    kits: {
+      kestrel: { price: 2000, note: 'The boss\'s own jacket, scarf, armour plate and scar.' },
+      seraph: { price: 1500, note: 'Four black wings that open when you jump, silver hair, torn skirts.' },
+      lullaby: { price: 1200, note: 'Drooping nightcap, plaid pyjamas, claw slippers, a pillow and a bear.' },
+    },
+    pay: { kill: 5, wave: 20, boss: 150, player: 15, win: 100, played: 40 },
+  },
   killFeed: 5, // seconds each line stays up
 
   // Which characters everyone sees: sculpted, or one of the older sets, blocky and vroid. Only sculpted ones can change clothes.

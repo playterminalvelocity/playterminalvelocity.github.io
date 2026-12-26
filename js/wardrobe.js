@@ -13,14 +13,14 @@
   const make = (tag, o, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
   const isOpen = () => !$('wardrobe').hidden;
   const options = (s) => [...(L.SLOTS[s].none ? ['none'] : []), ...Object.keys(L.ITEMS[s])];
-  const locked = (id) => !!L.BOSSES[id] && !game.beaten().includes(id);
+  const locked = (id) => !!L.LOCKED[id] && !game.unlocked().includes(id);
 
   // ---------- Changing clothes ----------
   // Anything can be tried on, but only what is yours is kept
-  function put(l, back) {
+  function put(l, back, trying) { // trying: a whole kit that isn't yours, which leaves what you had on alone
     if (!back) { past.push(shown); if (past.length > 60) past.shift(); }
     shown = L.clean(l);
-    game.wear(L.earned(shown, game.beaten(), game.look()));
+    if (!trying) game.wear(L.earned(shown, game.unlocked(), game.look()));
     TV.Render.setLook(shown);
     TV.emit('wear', {});
     paint();
@@ -96,13 +96,13 @@
       r.item.setAttribute('aria-live', s === active ? 'polite' : 'off');
       r.item.textContent = id === 'none' ? 'None' : L.ITEMS[s][id];
       if (shut) r.item.insertAdjacentHTML('beforeend', LOCK);
-      r.hint.textContent = shut && s === active ? L.BOSSES[id].how : '';
+      r.hint.textContent = shut && s === active ? L.LOCKED[id].how : '';
       swatches(s);
     }
     for (const g of groups) g();
-    const boss = L.BOSSES[SLOTS.map((s) => shown[s]).find(locked)];
-    $('fit-note').textContent = boss ? `You're trying on ${boss.name}'s clothes. ${boss.how}, to keep them.` : '';
-    $('fit-note').hidden = !boss;
+    const shut = [...new Set(SLOTS.map((s) => shown[s]).filter(locked))].map((k) => L.LOCKED[k]);
+    $('fit-note').textContent = shut.map(({ name, how }) => `You're only trying on the ${name} pieces. ${how}.`).join(' ');
+    $('fit-note').hidden = !shut.length;
     $('undo').disabled = !past.length;
   }
 
@@ -110,8 +110,8 @@
   function layout() {
     if (!isOpen()) return;
     const el = $('wardrobe'), { stage } = TV.Render, panel = Math.min(352, innerWidth), { feet, metre } = TV.Render.spot(), far = GAP[1] * metre;
-    const right = innerWidth - far - 48 - NAMES - DYES - 16, x = Math.min((panel + innerWidth) / 2 - 40, right), n = ORDER.length - 1, lo = 40, hi = innerHeight - 92, d = Math.min(LEAST, (hi - lo) / n);
-    const small = x - far - 52 < panel || d < LEAST - 2;
+    const right = innerWidth - far - 48 - NAMES - DYES - 16, x = Math.min((panel + innerWidth) / 2 - 40, right), n = ORDER.length - 1, lo = 70, hi = innerHeight - 92, d = Math.min(LEAST, (hi - lo) / n);
+    const small = x - far - 52 < panel || d < LEAST - 4; // lo leaves the corner to the coins
     el.classList.toggle('list', small);
     stage.left = small ? el.offsetWidth : 2 * x - innerWidth;
     if (small) return;
@@ -154,13 +154,14 @@
     game = g; shown = game.look();
     group('Body', Object.entries(L.BUILDS), () => shown.build, (build) => put({ ...shown, build }));
     group('Blade', Object.entries(L.EDGES).map(([id, { name, css }]) => [id, name, css]), () => shown.edge, (edge) => put({ ...shown, edge }), 'tones blades'); // some clothes have lights in the same colour
+    group('Gun', [['pistol', 'Pistol'], ['rifle', 'Rifle']], () => shown.gun, (gun) => put({ ...shown, gun }));
     group('Skin', L.TONES.map((hex, i) => [i, `Skin tone ${i + 1} of ${L.TONES.length}`, `#${hex.toString(16)}`]), () => shown.tone, (tone) => put({ ...shown, tone }), 'tones');
-    const kits = group('Kits', Object.entries(L.KITS).map(([k, { name }]) => [k, name]), () => L.kitOf(shown), (k) => put(L.wear(shown, k)));
+    const kits = group('Kits', Object.entries(L.KITS).map(([k, { name }]) => [k, name]), () => L.kitOf(shown), (k) => put(L.wear(shown, k), false, locked(k)));
     groups.push(() => {
       for (const { value, t, name, box } of kits) {
         const shut = locked(value), fresh = !shut && game.fresh() === value;
         t.innerHTML = shut ? `${name}${LOCK}` : fresh ? `${name}<em>New</em>` : name;
-        box.title = shut ? L.BOSSES[value].how : '';
+        box.title = shut ? L.LOCKED[value].how : '';
       }
     });
     $('slots').prepend(...ORDER.map(row));
