@@ -4,6 +4,8 @@ A fast browser FPS. The faster you move, the harder you hit.
 
 **To play:** open `index.html` in Chrome, Edge or Firefox. There is nothing to install. It needs an internet connection because it loads Three.js and its font from the web.
 
+**Play** opens a board of modes. Point at a card to read about it, click it, then press the red button, or double-click the card. With the keyboard, the left and right arrows walk along the cards, and Enter chooses and starts. **Practice**, under the cards, starts at once.
+
 | Key | Action |
 | --- | --- |
 | WASD | Move |
@@ -59,7 +61,7 @@ In practice mode a shot only sends you back to the middle, so that is the place 
 
 ## Playing online
 
-Press **Play**, choose **Online**, pick a mode, then find a public match or start a private one.
+Press **Play**. To meet strangers, pick a mode and press **Find a match**. To play with friends, press **Private match**.
 
 | Mode | Players | How to win |
 | --- | --- | --- |
@@ -68,7 +70,7 @@ Press **Play**, choose **Online**, pick a mode, then find a public match or star
 | 2v2, 3v3 | 4, 6 | Take out the other team to win a round. First to 5. When you are down you watch a team-mate; click for the next one. |
 
 - **Public:** you warm up in an arena while the game looks for people. Battlegrounds starts with two players and others can drop in. Team modes start when they are full.
-- **Private:** choose the map, press **Create a private match** and send the six-character code. The match starts when everyone has pressed **Ready**. Teams can be uneven, such as 1 against 2. If you host the folder on a website, the button copies an invite link instead.
+- **Private:** you get a lobby with a six-character code. Send it to your friends: they press **Private match** too and type it in under **Got a code?** Whoever made the lobby sets the mode and the map with the arrows, until somebody presses **Ready**. The match starts when everyone has. Teams can be uneven, such as 1 against 2. If you host the folder on a website, the button copies an invite link instead.
 - When a match ends the next one starts by itself. In public, and in private with the map set to Random, it moves to another map.
 
 Good to know:
@@ -117,7 +119,7 @@ Before sharing or hosting the game, check that you have permission to use each s
 
 ## The store
 
-Solo waves and online matches pay coins; practice doesn't. Coins buy whole kits, and nothing in the store makes anyone stronger. There is no real money in it. Your balance stays in the top right corner of the menus, and is hidden during a game.
+Solo waves and online matches pay coins; practice doesn't. Coins buy whole kits, and crates with a weapon finish in them. Nothing in the store makes anyone stronger, and there is no real money in it. Your balance stays in the top right corner of the menus, and is hidden during a game.
 
 | What you do | Coins |
 | --- | --- |
@@ -127,13 +129,46 @@ Solo waves and online matches pay coins; practice doesn't. Coins buy whole kits,
 | Eliminate a player online | 15 |
 | Win an online match, or play one to the end | 100, or 40 |
 
+Contracts and achievements pay coins too, see below.
+
 Kestrel (2,000), Seraph (1,500) and Lullaby (1,200) are limited: they leave the store after 31 January 2027, and buyers keep them. Anyone who already had Seraph or Lullaby pieces on when the store opened keeps that kit. To change the date, prices or pay, edit `store` in `js/config.js`.
 
-Coins and kits are saved in the browser, like settings and best runs. They don't follow a player to another browser or computer, clearing the site's data removes them, and somebody who knows how could give themselves more.
+Coins, kits and finishes are saved in the browser, like settings and best runs. They don't follow a player to another browser or computer, clearing the site's data removes them, and somebody who knows how could give themselves more.
+
+### The Dead Drop
+
+A crate for 250 coins with one weapon finish in it. The first one is free. There are 15 finishes, five each for the pistol, the rifle and the blade, and they only change how a weapon looks. Put them on in the locker, where you can also try on the ones you don't have. Everyone online sees them.
+
+| Rank | Finishes | Chance | Coins back for a repeat |
+| --- | --- | --- | --- |
+| Drift | 5 | 50% | 75 |
+| Surge | 4 | 28% | 100 |
+| Sever | 3 | 13.5% | 150 |
+| Mach | 2 | 6% | 300 |
+| Terminal | 1 | 2.5% | 750 |
+
+- Nothing comes twice until you have everything of its rank. After that, a repeat pays coins back.
+- At least one crate in every ten is Sever or better.
+- The chances on the screen are the ones the crate is drawn with, and the strip of finishes is never arranged to look like a near miss.
+- The result is decided and saved the moment a crate is opened, so closing the page loses nothing. A click, Space, Enter or Esc skips to it.
+- All 15 take about 50 crates on average. Whoever has them all can't open any more, so nobody pays for nothing.
+
+Coins can only be earned. Think twice before ever selling them: in some countries, crates bought with real money count as gambling.
+
+To change the price or the guarantee, edit `crate` under `store` in `js/config.js`. The chances and the coins back are in `RANKS` at the top of `js/finishes.js`. To add a finish, add a line to `LIST` there and draw it under the same name in `PAINT`. Then make `art/finishes.webp` again with `tools/posters.js`: the cards cut their pictures out of that one sheet, in the order of the list.
+
+## Contracts and achievements
+
+The three icons at the bottom left of the menu open the settings, the contracts and the achievements. Progress counts in Solo waves and online, never in practice. The coins wait until the player presses **Claim**, and a red dot on the icon says there are some. Contracts finished but not claimed when their time is up move to an Unclaimed list, so nothing is lost.
+
+- **Contracts**: four daily ones (75 coins each) and four weekly ones (250 each), with 100 or 400 more for finishing any three. New daily ones come at midnight and new weekly ones on Monday, by the player's own clock. The date decides which ones, so everyone gets the same. One of the four is always online only.
+- **Achievements**: 22, worth 50 to 500 coins each, once.
+
+Progress is kept in the browser, like coins. To change or add any, edit the lists at the top of `js/goals.js`.
 
 ## Characters
 
-Press **Locker** in the menu, or click your character, to build your own. Start from a female or male body and a skin tone, pick a blade colour and a pistol or rifle, then use the arrows beside the figure to change each piece: headwear, hair, face, accessory, mask, neck, jacket, top, arms, gear, bottoms and shoes. Accessories are glasses and earrings. Gear is what hangs from your belt or goes over your shoulders. Most pieces come in other colours, and lit parts match your blade. Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it. It saves as you go, and everyone online sees what you wear.
+Press **Locker** in the menu, or click your character, to build your own. Start from a female or male body and a skin tone, pick a blade colour, a pistol or rifle and a finish for each, then use the arrows beside the figure to change each piece: headwear, hair, face, accessory, mask, neck, jacket, top, arms, gear, bottoms and shoes. Accessories are glasses and earrings. Gear is what hangs from your belt or goes over your shoulders. Most pieces come in other colours, and lit parts match your blade. Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it. It saves as you go, and everyone online sees what you wear.
 
 A kit puts on a whole outfit at once. Mix pieces from any of them:
 
@@ -188,14 +223,18 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/match.js` | Waves, practice and scoring |
 | `js/online.js`, `js/net.js` | Online modes, teams and scoring; connections, codes and public matchmaking |
 | `js/game.js` | Input, menus, main loop |
+| `js/board.js` | The board that Play opens, and the lobby of a private match. Their looks are in `css/board.css`, their pictures in `art`. |
 | `js/wardrobe.js` | The locker screen |
 | `js/store.js` | The store: coins, what you own, and its screen |
+| `js/crate.js`, `js/vault.js` | The Dead Drop: its rules and its screen; the dock it falls into. Their looks are in `css/crate.css`. |
+| `js/finishes.js` | Weapon finishes: the list, the chances of each rank, and what is painted on the weapons |
+| `js/goals.js` | Contracts and achievements: the lists, what counts, and their screens. Their looks are in `css/goals.css`. |
 | `js/figures.js` | How the sculpted characters are put together, and how everyone moves |
 | `js/clothes.js`, `js/heads.js` | The two bodies and most clothes; faces, hair, headwear and masks |
 | `js/crew.js`, `js/nocturne.js` | Six more kits, with their accessories and gear |
 | `js/wings.js` | How wings are made, how they move, and loose feathers |
 | `js/stance.js` | How others look on the move: running any way or along a wall, jumping, dashing, crouching, sliding and staggering |
-| `js/weapons.js` | The pistol, rifles and blade |
+| `js/weapons.js` | The pistol, rifles and blade, and how a finish is wrapped around them |
 | `js/avatars.js`, `js/corpses.js` | Every character with what they carry, and the older blocky set; what is left of anyone defeated |
 | `js/vrm.js` | Loads characters made in VRoid Studio (switched off) |
 | `js/render.js`, `js/hud.js` | Graphics, HUD |
@@ -203,7 +242,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 
 The rules files don't touch the page or the graphics, and run on a fixed 120 Hz step. That keeps the door open for running the same rules on a server, which ranked play would need.
 
-`tools/serve.ps1` is an optional local server for development. `tools/make-songs.ps1` renders the original tracks again if you change `tools/songs.cs`.
+`tools/serve.ps1` is an optional local server for development. `tools/make-songs.ps1` renders the original tracks again if you change `tools/songs.cs`. `tools/posters.js` draws the pictures in `art` again, for when a character changes, or a mode, a kit for the store or a finish is added: how to use it is at the top of the file.
 
 ## If the game stutters or stops
 

@@ -7,7 +7,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=202612260224">
+  <link rel="stylesheet" href="css/style.css?v=202612261601">
+  <link rel="stylesheet" href="css/board.css?v=202612261601">
+  <link rel="stylesheet" href="css/goals.css?v=202612261601">
+  <link rel="stylesheet" href="css/crate.css?v=202612261601">
 </head>
 <body>
   <canvas id="view" tabindex="-1"></canvas>
@@ -22,12 +25,16 @@
     </div>
     <div class="actions more">
       <button id="dress" data-act="wardrobe">Locker</button>
-      <button data-act="store">Store</button>
-      <button data-act="settings">Settings</button>
+      <button id="to-store" data-act="store">Store</button>
       <button data-act="help">How to play</button>
     </div>
     <p id="best" class="quiet"></p>
     <p class="touch-note">You need a mouse and keyboard to play.</p>
+    <nav class="dock" aria-label="More">
+      <button data-act="settings" data-tip="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M10.2 2.5h3.6l.5 2.7 1.9.8 2.3-1.6 2.5 2.6-1.5 2.2.8 1.9 2.7.5v.8l-2.7 1.4-.8 1.8 1.5 2.3-2.5 2.5-2.3-1.5-1.9.8-.5 2.7h-3.6l-.5-2.7-1.9-.8-2.3 1.5L3 17.9l1.5-2.3-.8-1.8L1 13.3v-2.7l2.7-.5.8-1.9L3 6l2.5-2.5 2.3 1.6 1.9-.8z"/></svg></button>
+      <button id="to-contracts" data-act="contracts" data-tip="Contracts" aria-label="Contracts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4.5v17.5h15V4H16M8 2.5h8v3.8H8zM8 11h8M8 14.5h8M8 18h5"/></svg></button>
+      <button id="to-feats" data-act="achievements" data-tip="Achievements" aria-label="Achievements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 14.2L6 22l6-3 6 3-2.200-7.800"/><circle cx="12" cy="8.800" r="6.700"/><path d="M12 5.500l1 2.200 2.400.3-1.800 1.600.5 2.400-2.100-1.200-2.100 1.200.5-2.400L8.600 8l2.400-.3z"/></svg></button>
+    </nav>
   </main>
 
   <section id="wardrobe" class="screen wardrobe" hidden>
@@ -38,59 +45,82 @@
       <button class="primary" data-act="quit">Done</button>
       <button id="shuffle">Shuffle</button>
       <button id="undo">Undo</button>
+      <p id="fit-note" class="note" role="status" hidden></p>
     </div>
-    <p id="fit-note" class="note" role="status" hidden></p>
     <p class="quiet">Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it.</p>
   </section>
 
   <section id="store" class="screen" hidden>
     <h2>Store</h2>
     <p class="lede">Earn coins by playing solo waves or online.</p>
+    <button id="to-crate" data-act="crate"><img src="art/drop.webp" alt=""><strong>Dead Drop</strong><span>A weapon finish in every crate</span><em id="crate-price"></em></button>
     <p id="store-ends" class="note"></p>
     <div id="wares"></div>
-    <p id="store-note" class="note" role="status" hidden></p>
-    <div class="actions leave"><button data-act="wardrobe">Locker</button><button data-act="quit">Main menu</button></div>
+    <div class="actions leave"><p id="store-note" class="note" role="status" hidden></p><button data-act="wardrobe">Locker</button><button data-act="quit">Main menu</button></div>
   </section>
 
-  <section id="online" class="screen" hidden>
-    <h2>Play online</h2>
-    <p id="online-status" class="lede" role="status"></p>
-
-    <div data-online="start">
-      <label class="field">Your name <input data-name type="text" maxlength="14" autocomplete="off" spellcheck="false"></label>
-      <fieldset id="modes" class="chips"><legend>Mode</legend></fieldset>
-      <p id="mode-note" class="quiet"></p>
-
-      <h3>Public match</h3>
-      <p class="quiet">Play against whoever is online. You warm up in the arena while it looks for people.</p>
-      <div class="actions"><button class="primary" data-act="find">Find a match</button></div>
-
-      <h3>Private match</h3>
-      <p class="quiet">Only people with your code can join.</p>
-      <fieldset id="maps" class="chips"><legend>Map</legend></fieldset>
-      <p id="map-note" class="quiet"></p>
-      <div class="actions"><button data-act="host">Create a private match</button></div>
-      <label class="field code-entry">Have a code?
-        <span class="row"><input id="join-code" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"><button data-act="join">Join</button></span>
-      </label>
-
-      <p class="quiet">One player's browser runs the match. If that is you, everyone who joins can see your IP address. If it is someone else, only they can see yours. In public matches these are strangers.</p>
+  <!-- The Dead Drop, where crates are opened. js/crate.js fills it in, and js/vault.js draws what is behind it -->
+  <section id="crate" class="screen board" hidden>
+    <div class="frame">
+      <button class="back" data-act="store"><svg viewBox="0 0 15 30" aria-hidden="true"><path d="M13 2L3 15l10 13"/></svg>Store</button>
+      <header class="top"><h2>Dead Drop</h2><p>One weapon finish in every crate</p></header>
+      <section id="drop-about" aria-live="polite">
+        <p id="drop-kind"></p>
+        <h3 id="drop-name"></h3>
+        <p id="drop-rank"></p>
+        <p id="drop-text"></p>
+        <button id="drop-use" type="button"></button>
+      </section>
+      <div id="drop-free"></div>
+      <section id="drop-deal">
+        <button id="drop-open" class="primary" type="button"></button>
+        <p id="drop-short"></p>
+        <ul id="drop-rules"></ul>
+      </section>
+      <div id="drop-finds"></div>
     </div>
+    <div id="drop-strip" aria-hidden="true"><div></div></div>
+    <section id="drop-prize">
+      <div role="status"><p id="prize-rank"></p><h3 id="prize-name"></h3><p id="prize-note"></p></div>
+      <div class="actions"><button id="prize-use" type="button"></button><button id="prize-again" type="button"></button><button id="prize-back" type="button">See the contents</button></div>
+    </section>
+    <div id="drop-flash" aria-hidden="true"></div>
+  </section>
 
-    <div data-online="busy" hidden><div class="actions"><button data-act="unhost">Cancel</button></div></div>
+  <!-- A private match: getting in with a code, and the lobby. js/board.js fills in the lobby -->
+  <section id="online" class="screen board room" hidden>
+    <div class="frame">
+      <header class="top"><h2>Private match</h2><p id="online-status" role="status"></p></header>
+      <button class="shut" data-act="leave" data-online="start" aria-label="Back"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 4l20 20M24 4L4 24"/></svg></button>
 
-    <div data-online="lobby" hidden>
-      <p id="code" class="code"></p>
-      <div class="actions"><button id="copy" data-act="copy">Copy code</button></div>
-      <div id="players" class="players"></div>
-      <div class="actions">
-        <button id="ready" class="primary" data-act="ready">Ready</button>
-        <button id="swap" data-act="swap">Switch team</button>
-        <button data-act="unhost">Leave</button>
+      <div class="join" data-online="start">
+        <label class="field">Your name <input data-name type="text" maxlength="14" autocomplete="off" spellcheck="false"></label>
+        <label class="field code-entry">Code from your friend <input id="join-code" data-code type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"></label>
+        <button class="primary" data-act="join">Join</button>
+        <button data-act="host">Create a private match instead</button>
       </div>
-    </div>
 
-    <div class="actions"><button data-act="quit">Main menu</button></div>
+      <div class="join" data-online="busy"><button data-act="cancel">Cancel</button></div>
+
+      <div class="banner" data-online="lobby"><img id="banner" alt=""><strong id="room-mode"></strong><span id="room-map"></span></div>
+      <div class="tuners" data-online="lobby">
+        <div class="tuner"><button data-tune="mode" data-by="-1" aria-label="Previous mode"><svg viewBox="0 0 15 30" aria-hidden="true"><path d="M13 2L3 15l10 13"/></svg></button><output id="mode-now"></output><button data-tune="mode" data-by="1" aria-label="Next mode"><svg viewBox="0 0 15 30" aria-hidden="true"><path d="M13 2L3 15l10 13"/></svg></button></div>
+        <div class="tuner"><button data-tune="map" data-by="-1" aria-label="Previous map"><svg viewBox="0 0 15 30" aria-hidden="true"><path d="M13 2L3 15l10 13"/></svg></button><output id="map-now"></output><button data-tune="map" data-by="1" aria-label="Next map"><svg viewBox="0 0 15 30" aria-hidden="true"><path d="M13 2L3 15l10 13"/></svg></button></div>
+        <div class="invite"><p>Code <output id="code" class="code"></output></p><button id="copy" data-act="copy">Copy code</button></div>
+      </div>
+      <div id="players" class="players" data-online="lobby"></div>
+      <div class="stack" data-online="lobby">
+        <button id="ready" class="primary" data-act="ready">Ready</button>
+        <button data-act="wardrobe">Locker</button>
+        <button id="swap" data-act="swap">Switch team</button>
+        <button data-act="leave">Leave</button>
+      </div>
+
+      <footer class="foot">
+        <p>One player's browser runs the match. If that is you, everyone who joins can see your IP address. If it is someone else, only they can see yours.</p>
+        <p class="row" data-online="lobby"><label for="other-code">Got a code?</label><input id="other-code" data-code type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"><button data-act="join">Join</button></p>
+      </footer>
+    </div>
   </section>
   <section id="pause" class="screen" hidden>
     <h2>Paused</h2>
@@ -125,17 +155,31 @@
     </div>
   </section>
 
-  <dialog id="play" class="popup small" aria-labelledby="play-title">
-    <div class="sheet">
-      <header><h2 id="play-title">Play</h2><button data-act="close">Close</button></header>
-      <div class="modes">
-        <button class="primary" data-act="online" autofocus>Online <span>Free for all, 1v1, 2v2 or 3v3. Find a match, or play friends with a code.</span></button>
-        <button data-act="waves">Solo waves <span>Survive wave after wave on your own. A boss comes every fifth wave.</span></button>
-        <button data-act="practice">Practice <span>Train your parries without taking damage.</span></button>
-      </div>
+  <!-- What Play opens. js/board.js fills in the cards -->
+  <dialog id="play" class="board" aria-labelledby="play-title">
+    <div class="frame" tabindex="-1" autofocus>
+      <header class="top"><h2 id="play-title">Play</h2><p id="play-note" role="status"></p></header>
+      <button class="shut" data-act="close" aria-label="Close"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 4l20 20M24 4L4 24"/></svg></button>
+      <div id="groups" class="groups"></div>
+      <section id="about" class="about" aria-label="About this mode">
+        <h3>About</h3>
+        <div>
+          <strong id="about-name"></strong>
+          <span id="about-group"></span>
+          <p id="about-text"></p>
+          <dl id="about-facts"></dl>
+          <p id="about-box"></p>
+        </div>
+      </section>
+      <footer class="foot">
+        <button class="private" data-act="host"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 14h22v14H5zM10 14V9.5a6 6 0 0 1 12 0V14M16 19v4"/></svg>Private match</button>
+        <p class="chosen">Selected <strong id="chosen"></strong></p>
+        <button class="mini" data-act="practice" data-about="practice"><img src="art/practice.webp" alt=""><b>Practice</b></button>
+        <button class="mini" data-act="help" data-about="help"><img src="art/help.webp" alt=""><b>How to play</b></button>
+        <button id="go" class="primary go" data-act="go" disabled></button>
+      </footer>
     </div>
   </dialog>
-
   <dialog id="help" class="popup" aria-labelledby="help-title">
     <div class="sheet" tabindex="-1" autofocus>
       <header><h2 id="help-title">How to play</h2><button data-act="close">Close</button></header>
@@ -172,6 +216,31 @@
     </div>
   </dialog>
 
+  <!-- js/goals.js fills these two in -->
+  <dialog id="contracts" class="popup side" aria-labelledby="contracts-title">
+    <div class="sheet" tabindex="-1" autofocus>
+      <header><h2 id="contracts-title">Contracts</h2><button data-act="close">Close</button></header>
+      <p>Solo waves and online both count. You have <span class="coins" data-coins></span></p>
+      <div id="jobs"></div>
+    </div>
+  </dialog>
+  <dialog id="achievements" class="board" aria-labelledby="feats-title">
+    <div class="frame" tabindex="-1" autofocus>
+      <header class="top"><h2 id="feats-title">Achievements</h2><p>You have <span class="coins" data-coins></span></p></header>
+      <button class="shut" data-act="close" aria-label="Close"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 4l20 20M24 4L4 24"/></svg></button>
+      <p id="feats-sum"></p>
+      <ul id="feats"></ul>
+      <section id="feat" aria-live="polite">
+        <h3 id="feat-name"></h3>
+        <h4>Objective</h4>
+        <p id="feat-text"></p>
+        <div id="feat-bar"></div>
+        <p id="feat-done"></p>
+        <div id="feat-pay"></div>
+      </section>
+    </div>
+  </dialog>
+
   <dialog id="settings" class="popup small" aria-labelledby="settings-title">
     <div class="sheet" tabindex="-1" autofocus>
       <header><h2 id="settings-title">Settings</h2><button data-act="close">Close</button></header>
@@ -187,6 +256,7 @@
     </div>
   </dialog>
 
+  <div id="toasts" role="status"></div>
   <p id="purse" class="coins" hidden><span data-coins>0</span> coins</p>
 
   <section id="load-error" class="screen" hidden>
@@ -218,39 +288,44 @@
     window.THREE = THREE;
     window.THREEX = { GLTFLoader, cloneSkinned, RoundedBoxGeometry, EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass };
   </script>
-  <script defer src="js/config.js?v=202612260224"></script>
-  <script defer src="js/world.js?v=202612260224"></script>
-  <script defer src="js/maps.js?v=202612260224"></script>
-  <script defer src="js/deadfall.js?v=202612260224"></script>
-  <script defer src="js/nav.js?v=202612260224"></script>
-  <script defer src="js/looks.js?v=202612260224"></script>
-  <script defer src="js/store.js?v=202612260224"></script>
-  <script defer src="js/style.js?v=202612260224"></script>
-  <script defer src="js/player.js?v=202612260224"></script>
-  <script defer src="js/bullets.js?v=202612260224"></script>
-  <script defer src="js/vigil.js?v=202612260224"></script>
-  <script defer src="js/bots.js?v=202612260224"></script>
-  <script defer src="js/rival.js?v=202612260224"></script>
-  <script defer src="js/match.js?v=202612260224"></script>
-  <script defer src="js/net.js?v=202612260224"></script>
-  <script defer src="js/online.js?v=202612260224"></script>
-  <script defer src="js/audio.js?v=202612260224"></script>
-  <script defer src="js/music.js?v=202612260224"></script>
-  <script defer src="js/figures.js?v=202612260224"></script>
-  <script defer src="js/clothes.js?v=202612260224"></script>
-  <script defer src="js/heads.js?v=202612260224"></script>
-  <script defer src="js/crew.js?v=202612260224"></script>
-  <script defer src="js/wings.js?v=202612260224"></script>
-  <script defer src="js/nocturne.js?v=202612260224"></script>
-  <script defer src="js/stance.js?v=202612260224"></script>
-  <script defer src="js/weapons.js?v=202612260224"></script>
-  <script defer src="js/vrm.js?v=202612260224"></script>
-  <script defer src="js/avatars.js?v=202612260224"></script>
-  <script defer src="js/corpses.js?v=202612260224"></script>
-  <script defer src="js/winter.js?v=202612260224"></script>
-  <script defer src="js/render.js?v=202612260224"></script>
-  <script defer src="js/hud.js?v=202612260224"></script>
-  <script defer src="js/wardrobe.js?v=202612260224"></script>
-  <script defer src="js/game.js?v=202612260224"></script>
+  <script defer src="js/config.js?v=202612261601"></script>
+  <script defer src="js/world.js?v=202612261601"></script>
+  <script defer src="js/maps.js?v=202612261601"></script>
+  <script defer src="js/deadfall.js?v=202612261601"></script>
+  <script defer src="js/nav.js?v=202612261601"></script>
+  <script defer src="js/finishes.js?v=202612261601"></script>
+  <script defer src="js/looks.js?v=202612261601"></script>
+  <script defer src="js/store.js?v=202612261601"></script>
+  <script defer src="js/goals.js?v=202612261601"></script>
+  <script defer src="js/style.js?v=202612261601"></script>
+  <script defer src="js/player.js?v=202612261601"></script>
+  <script defer src="js/bullets.js?v=202612261601"></script>
+  <script defer src="js/vigil.js?v=202612261601"></script>
+  <script defer src="js/bots.js?v=202612261601"></script>
+  <script defer src="js/rival.js?v=202612261601"></script>
+  <script defer src="js/match.js?v=202612261601"></script>
+  <script defer src="js/net.js?v=202612261601"></script>
+  <script defer src="js/online.js?v=202612261601"></script>
+  <script defer src="js/audio.js?v=202612261601"></script>
+  <script defer src="js/music.js?v=202612261601"></script>
+  <script defer src="js/figures.js?v=202612261601"></script>
+  <script defer src="js/clothes.js?v=202612261601"></script>
+  <script defer src="js/heads.js?v=202612261601"></script>
+  <script defer src="js/crew.js?v=202612261601"></script>
+  <script defer src="js/wings.js?v=202612261601"></script>
+  <script defer src="js/nocturne.js?v=202612261601"></script>
+  <script defer src="js/stance.js?v=202612261601"></script>
+  <script defer src="js/weapons.js?v=202612261601"></script>
+  <script defer src="js/vrm.js?v=202612261601"></script>
+  <script defer src="js/avatars.js?v=202612261601"></script>
+  <script defer src="js/corpses.js?v=202612261601"></script>
+  <script defer src="js/winter.js?v=202612261601"></script>
+  <script defer src="js/vault.js?v=202612261601"></script>
+  <script defer src="js/render.js?v=202612261601"></script>
+  <script defer src="js/hud.js?v=202612261601"></script>
+  <script defer src="js/crate.js?v=202612261601"></script>
+  <script defer src="js/wardrobe.js?v=202612261601"></script>
+  <script defer src="js/board.js?v=202612261601"></script>
+  <script defer src="js/game.js?v=202612261601"></script>
 </body>
 </html>
