@@ -153,9 +153,11 @@ A crate for 250 coins with one weapon finish in it. The first one is free. There
 - The result is decided and saved the moment a crate is opened, so closing the page loses nothing. A click, Space, Enter or Esc skips to it.
 - All 15 take about 50 crates on average. Whoever has them all can't open any more, so nobody pays for nothing.
 
+Long Stare, for the rifle, is alive. Every eye on it blinks on its own, some that are shut look out for a few seconds now and then, and the big one blinks slowly about every ten seconds, which puts its red line out as well. When its owner eliminates somebody, every eye snaps open and glows, then they drift shut again one by one. Everyone else sees that too. With less movement switched on in the system settings the eyes stay still.
+
 Coins can only be earned. Think twice before ever selling them: in some countries, crates bought with real money count as gambling.
 
-To change the price or the guarantee, edit `crate` under `store` in `js/config.js`. The chances and the coins back are in `RANKS` at the top of `js/finishes.js`. To add a finish, add a line to `LIST` there and draw it under the same name in `PAINT`. Then make `art/finishes.webp` again with `tools/posters.js`: the cards cut their pictures out of that one sheet, in the order of the list.
+To change the price or the guarantee, edit `crate` under `store` in `js/config.js`. The chances and the coins back are in `RANKS` at the top of `js/finishes.js`. To add a finish, add a line to `LIST` there and draw it under the same name in `PAINT`. One with eyes needs `eyes: true` and is drawn twice, with all of them open and with all of them shut: `lids()` in the same file and `coatEye` in `js/weapons.js` do the rest. Then make `art/finishes.webp` again with `tools/posters.js`: the cards cut their pictures out of that one sheet, in the order of the list.
 
 ## Contracts and achievements
 
