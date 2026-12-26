@@ -21,7 +21,7 @@ A fast browser FPS. The faster you move, the harder you hit.
 
 In practice mode, B changes which enemy you practise against, including the boss. Leave the arena to practise against the Vigil.
 
-**Waves:** Kestrel, the boss, arrives every fifth wave. Beat Kestrel once and the whole kit is yours in the wardrobe. Your style rank (Drift, Surge, Sever, Mach, Terminal) multiplies your score. Repeating the same trick earns less.
+**Waves:** Kestrel, the boss, arrives every fifth wave. Beat Kestrel once and the whole kit is yours in the locker, or buy it in the store. Your style rank (Drift, Surge, Sever, Mach, Terminal) multiplies your score. Repeating the same trick earns less.
 
 **Ctrl+W:** browsers close the tab on Ctrl+W, which is easy to hit while sliding. With "Play fullscreen" on (the default), Chrome and Edge hand those keys to the game instead. In Firefox the browser asks before closing. Outside fullscreen, Ctrl+Tab also switches browser tabs, so let go of the slide before opening the scoreboard.
 
@@ -59,7 +59,7 @@ In practice mode a shot only sends you back to the middle, so that is the place 
 
 ## Playing online
 
-Press **Play online**, pick a mode, then find a public match or start a private one.
+Press **Play**, choose **Online**, pick a mode, then find a public match or start a private one.
 
 | Mode | Players | How to win |
 | --- | --- | --- |
@@ -115,9 +115,25 @@ Before sharing or hosting the game, check that you have permission to use each s
 | --- | --- | --- |
 | Night Transit, Platform Rain, Concrete Canopy, Dial-Up Heart, Chrome Moth | Terminal Velocity | Original, made for this game by `tools/songs.cs` |
 
+## The store
+
+Solo waves and online matches pay coins; practice doesn't. Coins buy whole kits, and nothing in the store makes anyone stronger. There is no real money in it. Your balance stays in the top right corner of the menus, and is hidden during a game.
+
+| What you do | Coins |
+| --- | --- |
+| Take out an enemy | 5 |
+| Clear a wave | 20 |
+| Beat Kestrel | 150 more |
+| Eliminate a player online | 15 |
+| Win an online match, or play one to the end | 100, or 40 |
+
+Kestrel (2,000), Seraph (1,500) and Lullaby (1,200) are limited: they leave the store after 31 January 2027, and buyers keep them. Anyone who already had Seraph or Lullaby pieces on when the store opened keeps that kit. To change the date, prices or pay, edit `store` in `js/config.js`.
+
+Coins and kits are saved in the browser, like settings and best runs. They don't follow a player to another browser or computer, clearing the site's data removes them, and somebody who knows how could give themselves more.
+
 ## Characters
 
-Press **Wardrobe** in the menu, or click your character, to build your own. Start from a female or male body and a skin tone, then use the arrows beside the figure to change each piece: headwear, hair, face, accessory, mask, neck, jacket, top, arms, gear, bottoms and shoes. Accessories are glasses and earrings. Gear is what hangs from your belt or goes over your shoulders. Most pieces come in other colours, and lit parts match your blade. Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it. It saves as you go, and everyone online sees what you wear.
+Press **Locker** in the menu, or click your character, to build your own. Start from a female or male body and a skin tone, pick a blade colour and a pistol or rifle, then use the arrows beside the figure to change each piece: headwear, hair, face, accessory, mask, neck, jacket, top, arms, gear, bottoms and shoes. Accessories are glasses and earrings. Gear is what hangs from your belt or goes over your shoulders. Most pieces come in other colours, and lit parts match your blade. Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it. It saves as you go, and everyone online sees what you wear.
 
 A kit puts on a whole outfit at once. Mix pieces from any of them:
 
@@ -135,7 +151,7 @@ A kit puts on a whole outfit at once. Mix pieces from any of them:
 | Lullaby | Never quite awake: nightcap with a bobble, plaid pyjamas open over a T-shirt, sleep mask, claw slippers, and a pillow and bear on a strap. It nods off now and then. |
 | Blank | Plain basics to build on |
 | Stray, Marrow, Hush | The clothes of the enemies you fight |
-| Kestrel | Beat Kestrel, the wave 5 boss, to unlock it. You can try it on before then. |
+| Kestrel | Beat Kestrel, the wave 5 boss, or buy it in the store. You can try it on before then. |
 
 To add a piece, name it in `ITEMS` in `js/looks.js`, then shape it under the same name in `js/clothes.js`, or in `js/heads.js` for hair, faces, headwear and masks. `js/crew.js` has Ossuary, Sable, Eulogy and Whiteout from head to toe, and `js/nocturne.js` has Seraph and Lullaby, which makes them good examples of a whole kit.
 
@@ -172,7 +188,8 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/match.js` | Waves, practice and scoring |
 | `js/online.js`, `js/net.js` | Online modes, teams and scoring; connections, codes and public matchmaking |
 | `js/game.js` | Input, menus, main loop |
-| `js/wardrobe.js` | The wardrobe screen |
+| `js/wardrobe.js` | The locker screen |
+| `js/store.js` | The store: coins, what you own, and its screen |
 | `js/figures.js` | How the sculpted characters are put together, and how everyone moves |
 | `js/clothes.js`, `js/heads.js` | The two bodies and most clothes; faces, hair, headwear and masks |
 | `js/crew.js`, `js/nocturne.js` | Six more kits, with their accessories and gear |
@@ -190,7 +207,7 @@ The rules files don't touch the page or the graphics, and run on a fixed 120 Hz 
 
 ## If the game stutters or stops
 
-- Tick **Lighter graphics** in the settings. It draws fewer pixels and a coarser shadow. The game turns it on by itself if the graphics card gives up during play, and the picture normally comes back within a second or two.
+- Tick **Lighter graphics** under **Settings** in the menu. It draws fewer pixels and a coarser shadow. The game turns it on by itself if the graphics card gives up during play, and the picture normally comes back within a second or two.
 - **Copy problem report** shows up in the menus once something has gone wrong. It copies what failed, the browser and the graphics card. It stays on that computer unless the player pastes it somewhere.
 
 One part failing doesn't stop the others: `TV.fault` in `js/world.js` notes it and the game carries on. Shaders are all built in the menu (`warmUp` in `js/render.js`) and never thrown away, so nothing has to be built during a fight. If you add a new kind of material, add a kit that uses it to `RARE` there.

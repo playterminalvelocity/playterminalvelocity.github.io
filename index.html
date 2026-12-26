@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=202612242021">
+  <link rel="stylesheet" href="css/style.css?v=202612260224">
 </head>
 <body>
   <canvas id="view" tabindex="-1"></canvas>
@@ -16,44 +16,22 @@
   <main id="menu" class="screen">
     <h1>Terminal<br>Velocity</h1>
     <p class="lede">The faster you move, the harder you hit.</p>
+    <label class="field">Your name <input data-name type="text" maxlength="14" autocomplete="off" spellcheck="false"></label>
     <div class="actions start">
-      <button class="primary" data-act="waves">Drop in</button>
-      <button data-act="online">Play online</button>
-      <button data-act="practice">Practice</button>
-      <button id="dress" data-act="wardrobe">Wardrobe</button>
+      <button class="primary wide" data-act="play">Play</button>
+    </div>
+    <div class="actions more">
+      <button id="dress" data-act="wardrobe">Locker</button>
+      <button data-act="store">Store</button>
+      <button data-act="settings">Settings</button>
+      <button data-act="help">How to play</button>
     </div>
     <p id="best" class="quiet"></p>
     <p class="touch-note">You need a mouse and keyboard to play.</p>
-
-    <div id="look" class="look"></div>
-
-    <dl class="keys">
-      <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Move</dd>
-      <dt><kbd>Space</kbd></dt><dd>Jump. Hold it against a wall to wall run, let go to kick off.</dd>
-      <dt><kbd>Shift</kbd></dt><dd>Dash, two charges</dd>
-      <dt><kbd>Ctrl</kbd></dt><dd>Hold to slide</dd>
-      <dt><kbd>Left click</kbd></dt><dd>Attack. The pistol fires; the blade slashes in a two-hit combo.</dd>
-      <dt><kbd>Right click</kbd></dt><dd>Hold to grapple</dd>
-      <dt><kbd>F</kbd></dt><dd>Parry. Time it to send bullets back. Parrying a blade leaves them open: slash to finish. Pressing it for nothing makes you unstable.</dd>
-      <dt><kbd>Scroll</kbd><kbd>Q</kbd></dt><dd>Switch between pistol and blade, or press 1 and 2</dd>
-      <dt><kbd>R</kbd></dt><dd>Reload</dd>
-      <dt><kbd>Tab</kbd></dt><dd>Hold to see the scoreboard</dd>
-    </dl>
-    <p class="note"><b>Instability</b> is the bar at the top. Missed parries and sword clashes fill it. Sword hits and good parries take some off, and an elimination clears it. If there is no room for a missed parry, you can&rsquo;t parry for 3 seconds. If your slash is parried, or swords clash while the bar is full, you turn red and can&rsquo;t attack or parry for 5.</p>
-
-    <div class="settings">
-      <label>Mouse sensitivity <output data-out="sens"></output><input type="range" min="0.1" max="3" step="0.05" data-set="sens"></label>
-      <label>Field of view <output data-out="fov"></output><input type="range" min="80" max="120" step="1" data-set="fov"></label>
-      <label>Volume <output data-out="vol"></output><input type="range" min="0" max="1" step="0.05" data-set="vol"></label>
-      <label>Music <output data-out="music"></output><input type="range" min="0" max="1" step="0.05" data-set="music"></label>
-      <label class="check"><input type="checkbox" data-set="fullscreen"> Play fullscreen <span class="quiet">Stops Ctrl+W from closing the tab in Chrome and Edge</span></label>
-      <label class="check"><input type="checkbox" data-set="light"> Lighter graphics <span class="quiet">Try this if the game stutters or stops</span></label>
-      <button data-act="report" hidden>Copy problem report</button>
-    </div>
   </main>
 
   <section id="wardrobe" class="screen wardrobe" hidden>
-    <h2>Wardrobe</h2>
+    <h2>Locker</h2>
     <div id="fit" class="look"></div>
     <div id="slots" class="slots"><button id="turn">Turn around</button></div>
     <div class="actions">
@@ -65,12 +43,21 @@
     <p class="quiet">Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it.</p>
   </section>
 
+  <section id="store" class="screen" hidden>
+    <h2>Store</h2>
+    <p class="lede">Earn coins by playing solo waves or online.</p>
+    <p id="store-ends" class="note"></p>
+    <div id="wares"></div>
+    <p id="store-note" class="note" role="status" hidden></p>
+    <div class="actions leave"><button data-act="wardrobe">Locker</button><button data-act="quit">Main menu</button></div>
+  </section>
+
   <section id="online" class="screen" hidden>
     <h2>Play online</h2>
     <p id="online-status" class="lede" role="status"></p>
 
     <div data-online="start">
-      <label class="field">Your name <input id="player-name" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Nameless"></label>
+      <label class="field">Your name <input data-name type="text" maxlength="14" autocomplete="off" spellcheck="false"></label>
       <fieldset id="modes" class="chips"><legend>Mode</legend></fieldset>
       <p id="mode-note" class="quiet"></p>
 
@@ -112,6 +99,7 @@
     <div class="actions">
       <button class="primary" data-act="resume">Resume</button>
       <button id="restart" data-act="restart">Restart</button>
+      <button data-act="help">How to play</button>
       <button data-act="quit">Main menu</button>
       <button id="reload" data-act="reload" hidden>Reload</button>
     </div>
@@ -131,11 +119,75 @@
     <p id="prize" class="note" hidden></p>
     <dl id="stats" class="stats"></dl>
     <div class="actions">
-      <button id="again" class="primary" data-act="restart">Drop in again</button>
-      <button id="try" data-act="wardrobe" hidden>Wardrobe</button>
+      <button id="again" class="primary" data-act="restart">Play again</button>
+      <button id="try" data-act="wardrobe" hidden>Locker</button>
       <button data-act="quit">Main menu</button>
     </div>
   </section>
+
+  <dialog id="play" class="popup small" aria-labelledby="play-title">
+    <div class="sheet">
+      <header><h2 id="play-title">Play</h2><button data-act="close">Close</button></header>
+      <div class="modes">
+        <button class="primary" data-act="online" autofocus>Online <span>Free for all, 1v1, 2v2 or 3v3. Find a match, or play friends with a code.</span></button>
+        <button data-act="waves">Solo waves <span>Survive wave after wave on your own. A boss comes every fifth wave.</span></button>
+        <button data-act="practice">Practice <span>Train your parries without taking damage.</span></button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="help" class="popup" aria-labelledby="help-title">
+    <div class="sheet" tabindex="-1" autofocus>
+      <header><h2 id="help-title">How to play</h2><button data-act="close">Close</button></header>
+      <div class="columns">
+        <div>
+          <h3>Move</h3>
+          <dl class="keys">
+            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Run</dd>
+            <dt><kbd>Space</kbd></dt><dd>Jump. Hold it against a wall to wall run, let go to kick off.</dd>
+            <dt><kbd>Shift</kbd></dt><dd>Dash, two charges</dd>
+            <dt><kbd>Ctrl</kbd></dt><dd>Hold to slide</dd>
+            <dt><kbd>Right click</kbd></dt><dd>Hold to grapple</dd>
+          </dl>
+        </div>
+        <div>
+          <h3>Fight</h3>
+          <dl class="keys">
+            <dt><kbd>Left click</kbd></dt><dd>Shoot, or slash with the blade</dd>
+            <dt><kbd>F</kbd></dt><dd>Parry. Time it to send bullets back. Parry a blade, then slash to finish.</dd>
+            <dt><kbd>Scroll</kbd><kbd>Q</kbd></dt><dd>Switch weapon, or press 1 and 2</dd>
+            <dt><kbd>R</kbd></dt><dd>Reload</dd>
+            <dt><kbd>Tab</kbd></dt><dd>Hold to see the scoreboard</dd>
+          </dl>
+        </div>
+      </div>
+      <h3>Instability</h3>
+      <p>The bar at the top of the screen. Keep it low.</p>
+      <ul>
+        <li><b>Fills it:</b> missed parries and sword clashes.</li>
+        <li><b>Drains it:</b> time, sword hits and good parries. An elimination clears it.</li>
+        <li><b>No room for a missed parry:</b> you can&rsquo;t parry for 3 seconds.</li>
+        <li><b>Your slash is parried, or swords clash while it is full:</b> you turn red and can&rsquo;t attack or parry for 5 seconds.</li>
+      </ul>
+    </div>
+  </dialog>
+
+  <dialog id="settings" class="popup small" aria-labelledby="settings-title">
+    <div class="sheet" tabindex="-1" autofocus>
+      <header><h2 id="settings-title">Settings</h2><button data-act="close">Close</button></header>
+      <div class="settings">
+        <label>Mouse sensitivity <output data-out="sens"></output><input type="range" min="0.1" max="3" step="0.05" data-set="sens"></label>
+        <label>Field of view <output data-out="fov"></output><input type="range" min="80" max="120" step="1" data-set="fov"></label>
+        <label>Volume <output data-out="vol"></output><input type="range" min="0" max="1" step="0.05" data-set="vol"></label>
+        <label>Music <output data-out="music"></output><input type="range" min="0" max="1" step="0.05" data-set="music"></label>
+        <label class="check"><input type="checkbox" data-set="fullscreen"> Play fullscreen <span class="quiet">Stops Ctrl+W from closing the tab in Chrome and Edge</span></label>
+        <label class="check"><input type="checkbox" data-set="light"> Lighter graphics <span class="quiet">Try this if the game stutters or stops</span></label>
+        <button data-act="report" hidden>Copy problem report</button>
+      </div>
+    </div>
+  </dialog>
+
+  <p id="purse" class="coins" hidden><span data-coins>0</span> coins</p>
 
   <section id="load-error" class="screen" hidden>
     <h2>The 3D engine didn't load</h2>
@@ -166,38 +218,39 @@
     window.THREE = THREE;
     window.THREEX = { GLTFLoader, cloneSkinned, RoundedBoxGeometry, EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass };
   </script>
-  <script defer src="js/config.js?v=202612242021"></script>
-  <script defer src="js/world.js?v=202612242021"></script>
-  <script defer src="js/maps.js?v=202612242021"></script>
-  <script defer src="js/deadfall.js?v=202612242021"></script>
-  <script defer src="js/nav.js?v=202612242021"></script>
-  <script defer src="js/looks.js?v=202612242021"></script>
-  <script defer src="js/style.js?v=202612242021"></script>
-  <script defer src="js/player.js?v=202612242021"></script>
-  <script defer src="js/bullets.js?v=202612242021"></script>
-  <script defer src="js/vigil.js?v=202612242021"></script>
-  <script defer src="js/bots.js?v=202612242021"></script>
-  <script defer src="js/rival.js?v=202612242021"></script>
-  <script defer src="js/match.js?v=202612242021"></script>
-  <script defer src="js/net.js?v=202612242021"></script>
-  <script defer src="js/online.js?v=202612242021"></script>
-  <script defer src="js/audio.js?v=202612242021"></script>
-  <script defer src="js/music.js?v=202612242021"></script>
-  <script defer src="js/figures.js?v=202612242021"></script>
-  <script defer src="js/clothes.js?v=202612242021"></script>
-  <script defer src="js/heads.js?v=202612242021"></script>
-  <script defer src="js/crew.js?v=202612242021"></script>
-  <script defer src="js/wings.js?v=202612242021"></script>
-  <script defer src="js/nocturne.js?v=202612242021"></script>
-  <script defer src="js/stance.js?v=202612242021"></script>
-  <script defer src="js/weapons.js?v=202612242021"></script>
-  <script defer src="js/vrm.js?v=202612242021"></script>
-  <script defer src="js/avatars.js?v=202612242021"></script>
-  <script defer src="js/corpses.js?v=202612242021"></script>
-  <script defer src="js/winter.js?v=202612242021"></script>
-  <script defer src="js/render.js?v=202612242021"></script>
-  <script defer src="js/hud.js?v=202612242021"></script>
-  <script defer src="js/wardrobe.js?v=202612242021"></script>
-  <script defer src="js/game.js?v=202612242021"></script>
+  <script defer src="js/config.js?v=202612260224"></script>
+  <script defer src="js/world.js?v=202612260224"></script>
+  <script defer src="js/maps.js?v=202612260224"></script>
+  <script defer src="js/deadfall.js?v=202612260224"></script>
+  <script defer src="js/nav.js?v=202612260224"></script>
+  <script defer src="js/looks.js?v=202612260224"></script>
+  <script defer src="js/store.js?v=202612260224"></script>
+  <script defer src="js/style.js?v=202612260224"></script>
+  <script defer src="js/player.js?v=202612260224"></script>
+  <script defer src="js/bullets.js?v=202612260224"></script>
+  <script defer src="js/vigil.js?v=202612260224"></script>
+  <script defer src="js/bots.js?v=202612260224"></script>
+  <script defer src="js/rival.js?v=202612260224"></script>
+  <script defer src="js/match.js?v=202612260224"></script>
+  <script defer src="js/net.js?v=202612260224"></script>
+  <script defer src="js/online.js?v=202612260224"></script>
+  <script defer src="js/audio.js?v=202612260224"></script>
+  <script defer src="js/music.js?v=202612260224"></script>
+  <script defer src="js/figures.js?v=202612260224"></script>
+  <script defer src="js/clothes.js?v=202612260224"></script>
+  <script defer src="js/heads.js?v=202612260224"></script>
+  <script defer src="js/crew.js?v=202612260224"></script>
+  <script defer src="js/wings.js?v=202612260224"></script>
+  <script defer src="js/nocturne.js?v=202612260224"></script>
+  <script defer src="js/stance.js?v=202612260224"></script>
+  <script defer src="js/weapons.js?v=202612260224"></script>
+  <script defer src="js/vrm.js?v=202612260224"></script>
+  <script defer src="js/avatars.js?v=202612260224"></script>
+  <script defer src="js/corpses.js?v=202612260224"></script>
+  <script defer src="js/winter.js?v=202612260224"></script>
+  <script defer src="js/render.js?v=202612260224"></script>
+  <script defer src="js/hud.js?v=202612260224"></script>
+  <script defer src="js/wardrobe.js?v=202612260224"></script>
+  <script defer src="js/game.js?v=202612260224"></script>
 </body>
 </html>
