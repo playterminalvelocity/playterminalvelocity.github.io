@@ -174,7 +174,7 @@ Coins, kits and finishes are saved in the browser, like settings and best runs. 
 
 ### The Dead Drop
 
-A crate for 250 coins with one weapon finish in it. The first one is free. There are 20 finishes, five each for the pistol, the rifle, the katana and the dagger, and they only change how a weapon looks. A crate can hold any of them, whichever loadout you play. Put them on in the locker, where you can also try on the ones you don't have. Everyone online sees them.
+A crate for 250 coins with one weapon finish in it. The first one is free. There are 20 finishes, five each for the pistol, the rifle, the katana and the dagger, and they only change how a weapon looks. A crate can hold any of them, whichever loadout you play. Drag a weapon in the Dead Drop to turn it, and scroll up to see it up close. Put them on in the locker, where you can also try on the ones you don't have. Everyone online sees them.
 
 | Rank | Finishes | Chance | Coins back for a repeat |
 | --- | --- | --- | --- |
