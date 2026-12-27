@@ -694,7 +694,7 @@
 
   // The finishes on the weapons in your hands, those of the other loadout included
   function setPaint(l) {
-    for (const w of Object.keys(held)) TV.Weapons.paint(held[w], TV.Looks.finishOf(l, C.blades[w] ? 'blade' : w));
+    for (const w of Object.keys(held)) TV.Weapons.paint(held[w], TV.Looks.finishOf(l, w));
     for (const w of Object.keys(C.blades)) {
       const steel = held[w].children[0];
       if (mine.steel[w]) mine.steel[w].dispose();
@@ -729,7 +729,7 @@
     for (const [blocky, fine] of limbs) { blocky.visible = plain; fine.visible = !plain; fine.children[1].visible = !a.bare; fine.children[2].visible = a.bare; }
     const [gun, sword] = showcase.weapons;
     showcase.root.getObjectByName('handL').add(gun);
-    sword.rotation.x = -2.5; sword.rotateY(Math.PI * (TV.Looks.finishOf(l, 'blade') ? 0.4 : 0.8)); // turn the glowing edge to the camera, or the side if there is something painted on it
+    sword.rotation.x = -2.5; sword.rotateY(Math.PI * (TV.Looks.finishOf(l, TV.Looks.loadoutOf(l).blade) ? 0.4 : 0.8)); // turn the glowing edge to the camera, or the side if there is something painted on it
     if (TV.Looks.loadoutOf(l).gun === 'rifle') gun.rotation.set(-2, 0.5, 0.5); else gun.rotation.x = -2.2; // a rifle points outward, or all you see is its edge
     TV.Figures.stand(showcase);
     hands.add(showcase.root);
@@ -1588,7 +1588,7 @@
     burst(e.x, e.y, e.z, EMBER, e.melee ? 40 : 20, e.melee ? 12 : 9, 0.6, 0.07);
     fall(e);
   });
-  // If there are eyes on the weapon of whoever did it, they all snap open. hand: that person, when it isn't you
+  // If there are eyes on the weapon of whoever did it, they all snap open, and a heart in it races. hand: that person, when it isn't you
   TV.on('slain', (e) => {
     const v = views.get(e.hand), list = e.by === 'you' ? e.who !== 'you' && held && Object.values(held) : v && v.weapons;
     for (const w of list || []) TV.Weapons.alert(w);

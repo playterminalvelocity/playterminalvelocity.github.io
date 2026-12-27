@@ -48,19 +48,18 @@
   const bent = (b, pts, r, color) => K.tube(b, pts.map(([z, y]) => new T.Vector3(0, y, z)), () => r, { seg: 6, color, uv: [0, 0], normal: new T.Vector3(1, 0, 0) });
 
   // Where every corner is on the drawings, which show a weapon from the side. The top, the underside and the ends carry on from
-  // the nearest edge, as if the drawing were folded over: b.past is how far past that edge a corner is. up, back: where the part goes.
-  // along: for a short blade, which height on the drawing one of its own stands for
-  function lay(b, sheet, up, back, along = (y) => y) {
-    const [x0, y0, x1, y1] = TV.Finishes.SHEETS[sheet];
+  // the nearest edge, as if the drawing were folded over: b.past is how far past that edge a corner is. up, back: where the part goes
+  function lay(b, sheet, up, back) {
+    const [x0, y0, x1, y1] = TV.Finishes.SHEETS[sheet], sharp = !!TV.C.blades[sheet];
     for (let i = 0; i < b.p.length / 3; i++) {
-      const over = b.past[i] || [0, 0], y = b.p[i * 3 + 1] + over[1] + up, z = b.p[i * 3 + 2] + over[0] + back, [across, down] = sheet === 'blade' ? [along(y), z] : [-z, -y];
+      const over = b.past[i] || [0, 0], y = b.p[i * 3 + 1] + over[1] + up, z = b.p[i * 3 + 2] + over[0] + back, [across, down] = sharp ? [y, z] : [-z, -y];
       b.u[i * 2] = (across * 1000 - x0) / (x1 - x0); b.u[i * 2 + 1] = 1 - (down * 1000 - y0) / (y1 - y0);
     }
   }
 
   const METAL = () => ({ vertexColors: true, side: T.DoubleSide, specular: 0x30353e, shininess: 30 });
-  function part(key, sheet, draw, up = 0, back = 0, along) {
-    const g = once(key, () => { const b = K.buffer(); b.past = []; draw(b); lay(b, sheet, up, back, along); return K.toGeometry(b); });
+  function part(key, sheet, draw, up = 0, back = 0) {
+    const g = once(key, () => { const b = K.buffer(); b.past = []; draw(b); lay(b, sheet, up, back); return K.toGeometry(b); });
     const m = new T.Mesh(g, metal());
     m.castShadow = true; m.userData.metal = true;
     return m;
@@ -68,13 +67,13 @@
   const metal = () => once('metal', () => new Metal(METAL()));
   // Puts a finish on a weapon. Without one it goes back to bare metal
   function paint(weapon, id) {
-    const coat = () => { const m = new Finish(METAL()); m.coat = TV.Finishes.coat(id); return m; }, eyes = id && (TV.Finishes.LIST[id] || {}).eyes, mat = !id ? metal() : eyes ? coat() : once(`coat-${id}`, coat);
-    if (eyes) mat.wake = { value: new T.Vector2(99, Math.random() * 1000) }; // eyes open for whoever carries them, and no two weapons blink together
+    const coat = () => { const m = new Finish(METAL()); m.coat = TV.Finishes.coat(id); return m; }, { eyes, pulse } = TV.Finishes.LIST[id] || {}, mat = !id ? metal() : eyes || pulse ? coat() : once(`coat-${id}`, coat);
+    if (eyes || pulse) mat.wake = { value: new T.Vector2(99, Math.random() * 1000) }; // eyes open and hearts race for whoever carries them, and no two weapons blink or beat together
     weapon.traverse((o) => { if (o.userData.metal) o.material = mat; });
     return weapon;
   }
   // Whoever carries this has just eliminated somebody
-  function alert(weapon) { const { wake } = weapon.children[0].material; if (wake) TV.Finishes.wake(wake); }
+  function alert(weapon) { const { wake, coat } = weapon.children[0].material; if (wake) TV.Finishes.wake(wake, coat.coatPulse.value.w); }
   function light(key, mat, draw) {
     const m = new T.Mesh(once(key, () => { const b = K.buffer(); draw(b); return K.toGeometry(b); }), mat);
     m.castShadow = false;
@@ -182,7 +181,7 @@
 
   function katana(edge) {
     const g = new T.Group(), top = 0.98, tip = 1.09;
-    g.add(part('katana', 'blade', (b) => {
+    g.add(part('katana', 'katana', (b) => {
       cord(b, [[-0.11, 0.0195, 0.023], [0, 0.018, 0.0215], [0.108, 0.02, 0.0235]], 14, 26);
       K.loft(b, [[-0.13, 0.002, 0.002], [-0.13, 0.017, 0.02], [-0.122, 0.0225, 0.026], [-0.104, 0.0225, 0.026], [-0.1, 0.019, 0.022]], { seg: 16, sub: 1, color: STEEL, uv: [0, 0] });
       K.loft(b, [[0.106, 0.012, 0.016], [0.106, 0.03, 0.047], [0.11, 0.034, 0.052], [0.122, 0.034, 0.052], [0.126, 0.03, 0.047], [0.126, 0.01, 0.014]], { seg: 24, sub: 1, box: 3.4, color: 0x5c616b, uv: [0, 0] }); // guard
@@ -193,11 +192,10 @@
     return g;
   }
 
-  // What a gunner carries: the same steel cut short, with teeth along the back and a ring to spin it by. The painted ones get the far
-  // end of the drawing, where most of them are at their best
+  // What a gunner carries: the same steel cut short, with teeth along the back and a ring to spin it by
   function dagger(edge) {
     const g = new T.Group(), root = 0.072, top = 0.3, tip = 0.4;
-    g.add(part('dagger', 'blade', (b) => {
+    g.add(part('dagger', 'dagger', (b) => {
       const V = (x, y, z) => new T.Vector3(x, y, z), black = new T.Color(0x08080a);
       cord(b, [[-0.056, 0.0185, 0.022], [0, 0.0175, 0.021], [0.056, 0.019, 0.0225]], 8, 14);
       K.loft(b, [[-0.07, 0.002, 0.002], [-0.07, 0.0135, 0.0165], [-0.064, 0.0205, 0.0245], [-0.054, 0.0205, 0.0245], [-0.05, 0.0175, 0.021]], { seg: 16, sub: 1, color: STEEL, uv: [0, 0] });
@@ -206,7 +204,7 @@
       steel(b, root, top, tip, 0.9);
       for (let i = 0; i < 4; i++) plate(b, [[0.0235, 0.09 + i * 0.02], [0.0315, 0.099 + i * 0.02], [0.0315, 0.104 + i * 0.02], [0.0235, 0.107 + i * 0.02]], 0.0076, STEEL, 0.0012);
       for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const y = 0.2 + i * 0.03; flat(b, [V(s * 0.0066, y, 0.003), V(s * 0.0066, y + 0.015, 0.003), V(s * 0.0055, y + 0.023, 0.017), V(s * 0.0055, y + 0.008, 0.017)], V(s, 0, 0), black, 1); }
-    }, 0, 0, (y) => (y > root ? 1.09 - (tip - y) * 1.6 : y > 0.05 ? y + 0.053 : y)), shine('dagger-line', edge, 0.088, top, tip, 0.9));
+    }), shine('dagger-line', edge, 0.088, top, tip, 0.9));
     g.userData.span = [0.26, tip];
     return g;
   }
@@ -233,7 +231,7 @@
         Object.assign(s.uniforms, this.coat || TV.Finishes.coat('blank'), { coatWake: this.wake || BLIND });
         s.vertexShader = `varying vec2 vCoat;\n${s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCoat = uv;')}`;
         s.fragmentShader = `
-          uniform sampler2D coatMap, coatLight, coatShut, coatLids; uniform vec3 coatFx; uniform vec4 coatFlow; uniform float coatTime; uniform vec2 coatWake; varying vec2 vCoat;
+          uniform sampler2D coatMap, coatLight, coatShut, coatLids; uniform vec3 coatFx; uniform vec4 coatFlow, coatPulse; uniform float coatTime; uniform vec2 coatWake; varying vec2 vCoat;
           float coatRnd(vec2 v) { return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453); }
           float coatNoise(vec2 v) { vec2 i = floor(v), f = fract(v); f = f * f * (3. - 2. * f); return mix(mix(coatRnd(i), coatRnd(i + vec2(1, 0)), f.x), mix(coatRnd(i + vec2(0, 1)), coatRnd(i + vec2(1, 1)), f.x), f.y); }
           float coatWink(float x) { return smoothstep(0., .07, x) * (1. - smoothstep(.1, .24, x)); }
@@ -251,10 +249,19 @@
             float up = smoothstep(0., .06, coatWake.x) * (1. - smoothstep(0., .4, coatWake.x - 1. - a));
             return vec2(lid * (1. - up), up);
           }
+          float coatThump(float x) { return smoothstep(0., .05, x) * exp(-7. * max(0., x)); }
+          // How brightly it glows with a heart in it. A beat sets out from the hand and gets to the tip a little later. The beats that
+          // wake() adds after an elimination are a whole number of them, so it ends up in step again
+          float coatHeart(float along) {
+            if (coatTime == 0.) return .45;
+            float rush = exp(-coatWake.x / 1.6), x = fract(coatTime * coatPulse.x + coatWake.y + coatPulse.w * (1. - rush) - along * coatPulse.y);
+            return (coatPulse.z + coatThump(x) + .62 * coatThump(x - .23)) * (1. + .5 * rush);
+          }
           ${s.fragmentShader}`.replace('#include <color_fragment>', `
           vec3 paint = texture2D(coatMap, vCoat).rgb, stare = vec3(0.);
           float seen = 1.; // how much of the light gets past the lids
-          if (coatWake.x >= 0.) {
+          if (coatPulse.x > 0.) seen = coatHeart(vCoat.x);
+          else if (coatWake.x >= 0.) {
             vec4 spot = texture2D(coatLids, vCoat);
             float n = floor(spot.g * 255. + .5), edge = .07;
             vec2 big = coatEye(0.), eye = n < .5 ? big : coatEye(n); // worked out once: the same sum done twice can come out differently, and chance makes much of that

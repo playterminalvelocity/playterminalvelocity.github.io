@@ -1,4 +1,4 @@
-// Weapon finishes: what is painted on the pistol, the rifle and the blade. They come out of the Dead Drop, see crate.js.
+// Weapon finishes: what is painted on the pistol, the rifle, the katana and the dagger. They come out of the Dead Drop, see crate.js.
 // Each one is drawn on a flat side view of its weapon, in millimetres, with the barrel or the blade pointing right.
 // weapons.js wraps the drawing around the real thing. A second drawing, on black, is what glows.
 (() => {
@@ -7,29 +7,36 @@
     drift: { name: 'Drift', css: '#aeb9ca', odds: 50, back: 75 }, surge: { name: 'Surge', css: '#58c4ff', odds: 28, back: 100 }, sever: { name: 'Sever', css: '#b26bff', odds: 13.5, back: 150 },
     mach: { name: 'Mach', css: '#f2b33d', odds: 6, back: 300 }, terminal: { name: 'Terminal', css: '#ff3a4d', odds: 2.5, back: 750 },
   };
-  const WEAPONS = { pistol: 'Pistol', rifle: 'Rifle', blade: 'Blade' };
+  const WEAPONS = { pistol: 'Pistol', rifle: 'Rifle', katana: 'Katana', dagger: 'Dagger' };
   // The part of the drawing that is used: left, top, right, bottom, and dots for every millimetre
-  const SHEETS = { pistol: [-72, -95, 188, 137, 4], rifle: [-344, -142, 730, 220, 1.9], blade: [-140, -70, 1100, 70, 1.65] };
+  const SHEETS = { pistol: [-72, -95, 188, 137, 4], rifle: [-344, -142, 730, 220, 1.9], katana: [-140, -70, 1100, 70, 1.65], dagger: [-116, -48, 404, 48, 4] };
 
   // fx: how much it mirrors what is around it, how much its colour turns with the light like oil on water, how strong the glow is.
   // flow: how far the glow is pushed about, how fast that runs, how fine it is along and across. Below 0 along: it jumps in rows,
-  // like a bad signal. beat: the glow over time. eyes: it is covered in them, and they blink, see lids()
+  // like a bad signal. beat: the glow over time. eyes: it is covered in them, and they blink, see lids(). pulse: the glow is a
+  // heartbeat, as beats per second, how far the tip lags behind the hand in beats, what is left between them, and how many more it
+  // squeezes in after an elimination, see coatHeart() in weapons.js
   const LIST = {
     hazard: { weapon: 'pistol', rank: 'drift', name: 'Mind the Drop', text: 'Warning paint from The Shaft. Nobody has read it in years.', fx: [0.12, 0, 0] },
     plaid: { weapon: 'pistol', rank: 'drift', name: 'Past Bedtime', text: 'Flannel, a moon and a few stars. Somebody should be asleep.', fx: [0, 0, 0.9] },
     tarmac: { weapon: 'rifle', rank: 'drift', name: 'Hard Shoulder', text: 'Tarmac and lane paint, lifted off the Black Mile.', fx: [0, 0, 1.6] },
     snow: { weapon: 'rifle', rank: 'drift', name: 'First Snow', text: 'Deadfall, before anybody has run through it.', fx: [0, 0, 0] },
-    gauze: { weapon: 'blade', rank: 'drift', name: 'Field Dressing', text: 'Hush\'s bandages. They have been used before.', fx: [0.25, 0, 0] },
+    gauze: { weapon: 'katana', rank: 'drift', name: 'Field Dressing', text: 'Hush\'s bandages. They have been used before.', fx: [0.25, 0, 0] },
+    tally: { weapon: 'dagger', rank: 'drift', name: 'Headcount', text: 'Stray scratches one in for everybody. There is still room near the tip.', fx: [0.12, 0, 0] },
+    lines: { weapon: 'dagger', rank: 'drift', name: 'End of the Line', text: 'The map from Last Stop. Every line ends at the point.', fx: [0.12, 0, 0.6] },
     carpet: { weapon: 'pistol', rank: 'surge', name: 'Closing Time', text: 'The carpet of the Dead Mall, as loud as the day it shut.', fx: [0, 0, 0.55] },
     signal: { weapon: 'rifle', rank: 'surge', name: 'No Signal', text: 'The last thing the screen showed.', fx: [0.1, 0, 1.1], flow: [0.09, 9, -1, 60], beat: (t) => (Math.sin(t * 1.7) * Math.sin(t * 4.3) > 0.9 ? 0.25 : 0.85 + 0.15 * Math.sin(t * 31)) },
-    windows: { weapon: 'blade', rank: 'surge', name: 'Insomnia', text: 'Every window on the Skyline with somebody still awake.', fx: [0.18, 0, 1.7] },
-    petrol: { weapon: 'blade', rank: 'surge', name: 'Petrol', text: 'Rain on spilt fuel. The colour depends on where you stand.', fx: [0.85, 1, 0] },
+    windows: { weapon: 'katana', rank: 'surge', name: 'Insomnia', text: 'Every window on the Skyline with somebody still awake.', fx: [0.18, 0, 1.7] },
+    petrol: { weapon: 'katana', rank: 'surge', name: 'Petrol', text: 'Rain on spilt fuel. The colour depends on where you stand.', fx: [0.85, 1, 0] },
+    splinter: { weapon: 'dagger', rank: 'surge', name: 'Splinter', text: 'Black glass off the mountains round Deadfall, wired to a piece of somebody.', fx: [0.62, 0, 0] },
     bones: { weapon: 'pistol', rank: 'sever', name: 'Bare Bones', text: 'Marrow painted this one. The fingers fit over yours.', fx: [0.05, 0, 0] },
     feathers: { weapon: 'rifle', rank: 'sever', name: 'Bird of Prey', text: 'Barred like a kestrel, from the beak to the tail.', fx: [0.16, 0, 0] },
-    glass: { weapon: 'blade', rank: 'sever', name: 'Stained', text: 'The windows of Requiem, leaded back together.', fx: [0.35, 0, 1.7], flow: [0.004, 0.25, 9, 3], beat: (t) => 0.82 + 0.18 * Math.sin(t * 0.9) },
+    glass: { weapon: 'katana', rank: 'sever', name: 'Stained', text: 'The windows of Requiem, leaded back together.', fx: [0.35, 0, 1.7], flow: [0.004, 0.25, 9, 3], beat: (t) => 0.82 + 0.18 * Math.sin(t * 0.9) },
+    china: { weapon: 'dagger', rank: 'sever', name: 'Heirloom', text: 'Vesper broke it on somebody, and had it mended with gold.', fx: [0.45, 0, 0.7] },
     storm: { weapon: 'pistol', rank: 'mach', name: 'Thunderhead', text: 'A storm front, with the lightning still in it.', fx: [0.1, 0, 1.5], beat: (t) => { const n = Math.floor(t / 1.9), at = t - n * 1.9 - (n * 7919 % 100) / 130, hit = (s) => (at > s ? Math.exp(-(at - s) * 9) : 0); return 0.2 + 0.8 * Math.max(hit(0), hit(0.11), hit(0.42) * 0.7); } },
     vigil: { weapon: 'rifle', rank: 'mach', name: 'Long Stare', text: 'The Vigil have been watching this one. Now it watches back.', fx: [0.12, 0, 2.1], beat: (t) => 0.62 + 0.38 * Math.sin(t * 1.6), eyes: true },
-    reentry: { weapon: 'blade', rank: 'terminal', name: 'Re-entry', text: 'What a blade looks like after falling all the way down.', fx: [0.12, 0, 3], flow: [0.17, 1.9, 7, 1.6], beat: (t) => 0.93 + 0.07 * Math.sin(t * 17) * Math.sin(t * 7.3) },
+    pulse: { weapon: 'dagger', rank: 'mach', name: 'Still Beating', text: 'Nobody knows what it was cut out of. It races when you take somebody out.', fx: [0.3, 0, 2.7], pulse: [0.8, 0.35, 0.02, 5] },
+    reentry: { weapon: 'katana', rank: 'terminal', name: 'Re-entry', text: 'What a blade looks like after falling all the way down.', fx: [0.12, 0, 3], flow: [0.17, 1.9, 7, 1.6], beat: (t) => 0.93 + 0.07 * Math.sin(t * 17) * Math.sin(t * 7.3) },
   };
   const has = (weapon, id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(LIST, id) && LIST[id].weapon === weapon;
   const of = (weapon) => Object.keys(LIST).filter((id) => LIST[id].weapon === weapon);
@@ -396,8 +403,173 @@
       }
       fill2(g, -140, 128, '#1c1a1b'); fill2(l, -140, 128, '#000');
     },
+
+    // The dagger: a ring and the grip up to x 54, the guard up to 72, then the blade, with its cutting edge at y -27 and its back at 25.
+    // From x 300 the edge slopes down to the tip at 400. See slots()
+    tally(g, l, R) {
+      fill(g, '#666b3d'); cover(g, 'clouds', 52, 'multiply', 0.5); cover(g, 'clouds', 14, 'overlay', 0.4); cover(g, 'grain', 34, 'overlay', 0.22);
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      const bare = [[72, -50]]; for (let x = 72; x <= 410; x += 3) bare.push([x, max(-18, -19 + (x - 300) * 0.486) + (R() - 0.5) * 2.4 + sin(x * 0.11) * 1.2]); bare.push([410, -50]); // the grindstone has had the paint off the cutting edge
+      shape(g, bare, '#7d828c'); g.save(); g.beginPath(); bare.forEach(([x, y]) => g.lineTo(x, y)); g.clip(); for (let i = 0; i < 420; i++) { const x = 70 + R() * 335; line(g, [[x, -30], [x - 4, 30]], 0.2 + R() * 0.3, R() < 0.5 ? 'rgba(20,22,26,.35)' : 'rgba(240,244,250,.3)'); } g.restore();
+      line(g, bare.slice(1, -1), 0.7, 'rgba(24,25,14,.8)');
+      const scratch = (x0, y0, x1, y1, w) => { // down to the steel, with the paint pushed up beside it
+        const pts = Array.from({ length: 7 }, (_, i) => [x0 + (x1 - x0) * i / 6 + (R() - 0.5) * 1.1, y0 + (y1 - y0) * i / 6 + (R() - 0.5) * 0.5]);
+        line(g, pts.map(([x, y]) => [x + 1, y + 0.2]), w * 1.6, 'rgba(16,17,9,.85)'); line(g, pts, w, '#b9bfca'); line(g, pts.map(([x, y]) => [x - w * 0.22, y]), w * 0.36, '#f6f9fd');
+      };
+      for (let i = 0; i < 6; i++) { // in fives. The last lot isn't full yet
+        const x = 82 + i * 42.5, n = i === 5 ? 2 : 4, y = i === 5 ? 6 : 0;
+        for (let k = 0; k < n; k++) scratch(x + k * 8.4 + R() * 1.6, -12.5 + y + R() * 2.5, x + k * 8.4 + R() * 2.4 - 1.2, 18 + R() * 3, 2.3 + R() * 0.7);
+        if (n === 4) scratch(x - 5, 12 + R() * 4, x + 31, -8 + R() * 4, 2.5);
+      }
+      slots(g, '#1b1c12');
+      chips(g, R, 30, 72, 300, 24.5); chips(g, R, 14, 88, 168, 30); chips(g, R, 16, 54, 72, -41, '#9aa0ab'); chips(g, R, 16, 54, 72, 41, '#9aa0ab'); chips(g, R, 14, 54, 72, 0); chips(g, R, 20, -112, -50, -22); chips(g, R, 20, -112, -50, 22);
+      // Cloth tape round the grip
+      g.fillStyle = '#1d1d1b'; g.fillRect(-52, -40, 104, 80);
+      for (let x = -62; x < 60; x += 11.5) { const a = [[x, 34], [x + 9, -34]]; line(g, a.map(([p, q]) => [p + 1.1, q]), 1.6, 'rgba(0,0,0,.75)'); line(g, a, 0.8, '#5d5c52'); for (let i = 0; i < 7; i++) { const t = R(); line(g, [[x + 9 * t, 34 - 68 * t], [x + 9 * t + 2 + R() * 3, 34 - 68 * t + R() * 2]], 0.3, '#77766a'); } }
+      scuffs(g, R, 46, [70, -20, 390, 26]);
+    },
+
+    lines(g, l, R) {
+      fill(g, '#0b1120'); cover(g, 'clouds', 90, 'overlay', 0.45);
+      line(g, [[60, 14], [96, 14], [122, -12], [196, -12], [222, 14], [300, 14], [330, 40]], 13, '#13294f'); // the river
+      for (let v = -120; v < 410; v += 8) line(g, [[v, -50], [v, 50]], 0.22, 'rgba(130,160,210,.16)'); for (let v = -45; v < 50; v += 8) line(g, [[70, v], [410, v]], 0.22, 'rgba(130,160,210,.16)');
+      // Every line: its colour, where it starts, and where it changes to another height. They turn by 45 degrees, cross, and never share a height
+      const END = [354, 12], ROUTES = [
+        ['#dfe4ec', 19, [[176, 11], [230, 19]]], ['#9a6cf0', 11, [[130, 3], [200, -5], [262, 3], [308, 9]]], ['#e4572b', 3, [[104, -5], [200, 3], [246, 11], [310, 14]]],
+        ['#1fb9a8', -13, [[150, -21], [290, -13], [304, -1]]], ['#f2b51d', -21, [[150, -13], [274, -5], [306, 4]]],
+      ];
+      g.lineCap = l.lineCap = 'round'; g.lineJoin = l.lineJoin = 'round';
+      const at = (from, turns, x) => { let y = from; for (const [q, to] of turns) if (x >= q) y = x < q + Math.abs(to - y) ? y + Math.sign(to - y) * (x - q) : to; const left = END[0] - x; return Math.abs(y - END[1]) > left ? END[1] + Math.sign(y - END[1]) * left : y; };
+      for (const [color, from, turns] of ROUTES) {
+        const pts = Array.from({ length: 295 }, (_, i) => [60 + i, at(from, turns, 60 + i)]);
+        line(g, pts, 5.6, '#060911'); line(g, pts, 3.9, color); line(l, pts, 5.6, '#000'); l.globalAlpha = 0.5; line(l, pts, 3.2, color); l.globalAlpha = 1;
+      }
+      const stop = (x, y, r = 2.5) => { dot(g, x, y, r + 1.3, '#060911'); dot(g, x, y, r, '#f3f5f8'); dot(l, x, y, r, '#9fa8b8'); };
+      // Where you can change
+      const CHANGE = [[92, -21, -13], [120, -13, -5], [148, 11, 19], [188, 3, 11], [222, -13, -5], [240, -21, -13], [284, 11, 19], [328, -1, 19]];
+      for (const [, from, turns] of ROUTES) for (let x = 78 + R() * 12; x < 300; x += 21 + R() * 15) if ([-5, 5].every((d) => at(from, turns, x) === at(from, turns, x + d)) && CHANGE.every(([q]) => Math.abs(q - x) > 8)) stop(x, at(from, turns, x));
+      for (const [x, y0, y1] of CHANGE) { const pill = [[x, y0], [x, y1]]; line(g, pill, 8.6, '#060911'); line(g, pill, 5.8, '#f3f5f8'); line(g, pill, 2.4, '#060911'); line(l, pill, 5.2, '#8d96a6'); line(l, pill, 2.4, '#000'); }
+      dot(g, ...END, 8, '#060911'); dot(g, ...END, 6.6, '#f3f5f8'); dot(g, ...END, 3.3, '#d4182c'); dot(l, ...END, 6.6, '#9fa8b8'); dot(l, ...END, 3.3, '#e01c30');
+      slots(g);
+      // The wall of the station round the grip, and the edge of the platform on the guard
+      const wall = (c, x0, x1) => { g.fillStyle = '#23252a'; g.fillRect(x0, -50, x1 - x0, 100); for (let y = -48, r = 0; y < 50; y += 6.2, r++) for (let x = x0 - 12 + (r % 2) * 6.2; x < x1; x += 12.4) { const v = 0.8 + R() * 0.24, w = min(x + 11.6, x1), p = max(x0, x); g.fillStyle = `rgb(${c.map((q) => Math.round(q * v)).join()})`; g.fillRect(p, y, w - p, 5.5); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(p, y, w - p, 0.7); if (R() < 0.12) line(g, [[x + 2 + R() * 6, y], [x + 3 + R() * 6, y + 5.5]], 0.35, '#23252a'); } };
+      wall([158, 163, 168], -116, 54); wall([128, 22, 34], 30, 42);
+      g.fillStyle = '#d39d12'; g.fillRect(54, -50, 18, 100); for (let y = -46; y < 48; y += 5) for (let i = 0; i < 3; i++) { dot(g, 58 + i * 5, y + (i % 2) * 2.5, 1.7, '#7d5a08'); dot(g, 57.6 + i * 5, y + (i % 2) * 2.5 - 0.4, 1.2, '#f7cf58'); }
+      g.save(); g.beginPath(); g.rect(-116, -48, 188, 96); g.clip(); cover(g, 'clouds', 40, 'multiply', 0.6); g.restore();
+      l.fillStyle = '#000'; l.fillRect(-116, -48, 188, 96); cover(g, 'grain', 36, 'overlay', 0.12);
+    },
+
+    splinter(g, l, R) {
+      fill(g, '#07080c'); g.lineCap = 'round'; g.lineJoin = 'round';
+      const top = (x) => max(-27, -27 + (x - 300) * 0.486), mix = (b, t) => `rgb(${[5, 6, 10].map((v, i) => Math.round(v + (b[i] - v) * t)).join()})`, GLASS = [[160, 180, 220], [150, 140, 205], [120, 175, 185]];
+      // Flakes were struck off it until it was sharp. Every face is the part of the blade that is nearest to one of these points, and
+      // takes the light in its own way
+      const at = [], faces = []; for (let x = 66, i = 0; x < 414; x += 9.5 + R() * 5, i++) at.push([x + (R() - 0.5) * 5, top(x) + (25 - top(x)) * ([0.16, 0.8, 0.46][i % 3] + (R() - 0.5) * 0.22)]);
+      for (const [x, y] of at) {
+        let face = [[x - 60, y - 60], [x + 60, y - 60], [x + 60, y + 60], [x - 60, y + 60]];
+        for (const [a, b] of at) if (a !== x) {
+          const next = [], off = ([p, q]) => (p - (a + x) / 2) * (a - x) + (q - (b + y) / 2) * (b - y);
+          face.forEach((p, i) => { const q = face[(i + 1) % face.length], s = off(p), t = off(q); if (s <= 0) next.push(p); if (s * t < 0) next.push([p[0] + (q[0] - p[0]) * s / (s - t), p[1] + (q[1] - p[1]) * s / (s - t)]); });
+          face = next;
+        }
+        faces.push([...face, face[0]]);
+        const turn = R() * 2 * PI, bright = R() < 0.36 ? 0.55 + R() * 0.45 : R() * 0.26, color = GLASS[floor(R() * 3)], q = g.createLinearGradient(x + cos(turn) * 13, y + sin(turn) * 13, x - cos(turn) * 13, y - sin(turn) * 13), hit = face.reduce((m, p) => (Math.abs(p[1]) > Math.abs(m[1]) ? p : m));
+        q.addColorStop(0, mix(color, bright)); q.addColorStop(0.45, mix(color, bright * 0.5)); q.addColorStop(1, mix(color, bright * 0.12));
+        g.save(); g.beginPath(); face.forEach(([a, b]) => g.lineTo(a, b)); g.closePath(); g.clip(); g.fillStyle = q; g.fillRect(x - 60, y - 60, 120, 120);
+        for (let r = 5 + R() * 5; r < 70; r += 2.5 + R() * 4) { g.beginPath(); g.arc(hit[0], hit[1], r, 0, 7); g.lineWidth = 0.4 + R() * 0.9; g.strokeStyle = R() < 0.5 ? `rgba(190,205,240,${0.05 + bright * 0.16})` : 'rgba(0,0,0,.3)'; g.stroke(); } // ripples, from where it was struck
+        g.restore();
+      }
+      for (const f of faces) line(g, f.map(([x, y]) => [x + 0.5, y + 0.5]), 1.1, 'rgba(0,0,0,.7)');
+      for (const f of faces) for (let i = 1; i < f.length; i++) { const [a, b] = [f[i - 1], f[i]], gleam = cos(Math.atan2(b[1] - a[1], b[0] - a[0]) + 0.75) ** 2; line(g, [a, b], 0.35 + gleam * 0.55, `rgba(215,228,255,${0.06 + gleam ** 2 * 0.62})`); } // only some ridges catch the light
+      for (const s of [1, -1]) for (let x = 72; x < 398; x += 3 + R() * R() * 16) { // small ones off both edges
+        const y = s > 0 ? top(x) - 1 : 26, w = 2 + R() * 4, d = 3 + R() * R() * 8, chip = [[x - w, y], [x - w * 0.5, y + s * d * 0.8], [x + (R() - 0.5) * w, y + s * d], [x + w * 0.7, y + s * d * 0.6], [x + w, y]], q = g.createLinearGradient(0, y, 0, y + s * d);
+        q.addColorStop(0, '#05060a'); q.addColorStop(1, mix(GLASS[0], 0.2 + R() * 0.6)); g.fillStyle = q; g.beginPath(); chip.forEach(([a, b]) => g.lineTo(a, b)); g.fill(); line(g, chip, 0.45, 'rgba(215,226,250,.75)');
+      }
+      const thin = g.createLinearGradient(0, -28, 0, -12); thin.addColorStop(0, 'rgba(150,170,140,.4)'); thin.addColorStop(1, 'rgba(150,170,140,0)'); g.fillStyle = thin; g.fillRect(72, -28, 232, 16); // light gets through where it is thinnest
+      slots(g);
+      // The handle: a piece of long bone, then rusty wire round it, and hide where the two halves meet
+      g.fillStyle = down(g, -26, 26, '#8f7f60', '#cdbf9f', '#bfae89', '#7c6a4b'); g.fillRect(-116, -50, 170, 100);
+      for (let i = 0; i < 60; i++) { const x = -116 + R() * 170, y = -26 + R() * 52, w = 4 + R() * 34; line(g, [[x, y], [x + w * 0.5, y + (R() - 0.5) * 1.4], [x + w, y + (R() - 0.5) * 2]], 0.2 + R() * 0.5, `rgba(74,52,30,${0.2 + R() * 0.45})`); }
+      for (let i = 0; i < 130; i++) dot(g, -114 + R() * 166, -26 + R() * 52, 0.2 + R() * R() * 0.9, 'rgba(58,40,24,.55)');
+      for (const x of [-52, -108]) { const q = g.createLinearGradient(x - 9, 0, x + 9, 0); q.addColorStop(0, 'rgba(60,42,26,0)'); q.addColorStop(0.5, 'rgba(60,42,26,.65)'); q.addColorStop(1, 'rgba(60,42,26,0)'); g.fillStyle = q; g.fillRect(x - 9, -50, 18, 100); }
+      const wire = (x0, x1, lean) => { g.fillStyle = 'rgba(20,10,6,.85)'; g.fillRect(x0 - 1.4, -50, x1 - x0 + 2.8, 100); for (let x = x0; x <= x1; x += 2.35) { const d = (R() - 0.5) * 0.7; for (const [o, w, c] of [[0, 1.9, '#5b2f1a'], [-0.25, 1.1, R() < 0.3 ? '#8c8f96' : '#a4592c'], [-0.45, 0.4, '#f0b27c']]) line(g, [[x + o + d - lean, 40], [x + o + d + lean, -40]], w, c); } };
+      for (const [a, b] of [[[-17, -30], [16, 30]], [[-17, 30], [16, -30]]]) for (const [w, c] of [[2.6, 'rgba(20,10,6,.8)'], [1.6, '#8a4a26'], [0.5, '#eaa870']]) line(g, [a, b], w, c);
+      wire(-46, -19, 1.2); wire(17, 50, -1.2);
+      g.fillStyle = '#170f0b'; g.fillRect(54, -50, 18, 100); for (let x = 54; x < 73; x += 2.6) { line(g, [[x, 50], [x + 2.4, -50]], 2.2, '#4a3222'); line(g, [[x - 0.5, 50], [x + 1.9, -50]], 0.5, '#8d6746'); }
+      cover(g, 'grain', 30, 'overlay', 0.1);
+    },
+
+    china(g, l, R) {
+      fill(g, '#a7a39b'); cover(g, 'clouds', 120, 'soft-light', 0.6); g.lineCap = l.lineCap = 'round'; g.lineJoin = l.lineJoin = 'round';
+      const BLUE = '#23428a', DEEP = '#122456', PALE = 'rgba(62,96,170,.55)', top = (x) => max(-27, -27 + (x - 300) * 0.486);
+      // Under the glaze, in blue: a rose that winds along the blade, between two borders
+      const run = (x) => sin((x - 72) * 0.066) * 9.5 * min(1, (392 - x) / 90) + 1 + max(0, x - 290) * 0.13;
+      for (const [o, w] of [[4, 1.3], [6.4, 0.5]]) { line(g, Array.from({ length: 80 }, (_, i) => { const x = 72 + i * 4; return [x, top(x) + o]; }), w, BLUE); line(g, [[72, 24.7 - o], [380, 24.7 - o]], w, BLUE); }
+      line(g, Array.from({ length: 160 }, (_, i) => [72 + i * 2, run(72 + i * 2)]), 1.5, BLUE);
+      for (let x = 78, i = 0; x < 380; x += 7.5, i++) { // thorns and leaves
+        const y = run(x), s = i % 2 ? 1 : -1;
+        shape(g, [[x - 1.6, y], [x + 2.4, y + s * 4.2], [x + 1.6, y]], DEEP);
+        if (i % 3 === 0 && x < 350) { g.save(); g.translate(x + 2, y); g.rotate(s * 0.8); g.fillStyle = PALE; g.strokeStyle = BLUE; g.lineWidth = 0.6; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(5, -4.5, 12, 0); g.quadraticCurveTo(5, 4.5, 0, 0); g.fill(); g.stroke(); line(g, [[0, 0], [11, 0]], 0.5, DEEP); g.restore(); }
+      }
+      for (const [x, r] of [[96, 9.5], [144, 9], [191, 9.5], [239, 9.5], [286, 8.5], [333, 6.5]]) {
+        g.save(); g.translate(x, run(x)); g.rotate(R() * 6);
+        for (let k = 0; k < 7; k++) { const a = k / 7 * 2 * PI; g.beginPath(); g.ellipse(cos(a) * r * 0.62, sin(a) * r * 0.62, r * 0.5, r * 0.42, a, 0, 7); g.fillStyle = k % 2 ? '#3a5ca8' : '#2b4a96'; g.fill(); g.lineWidth = 0.5; g.strokeStyle = DEEP; g.stroke(); }
+        dot(g, 0, 0, r * 0.6, BLUE); g.lineWidth = 0.8; g.strokeStyle = '#a9b8da'; g.beginPath(); for (let a = 0; a < 15; a += 0.3) g.lineTo(cos(a) * a * r * 0.038, sin(a) * a * r * 0.038); g.stroke(); g.restore();
+      }
+      for (let i = 0; i < 190; i++) { let x = 72 + R() * 330, y = -30 + R() * 58, a = R() * 6.3; const pts = [[x, y]]; for (let k = 0; k < 4; k++) { a += (R() - 0.5) * 1.6; x += cos(a) * 5; y += sin(a) * 5; pts.push([x, y]); } line(g, pts, 0.22, 'rgba(66,58,48,.4)'); } // the glaze has crazed
+      slots(g);
+      // Broken, and put back together
+      const seams = [], split = (x, y, a, long, w, arms = 1) => {
+        const pts = [[x, y]], more = [];
+        for (let left = long; left > 0;) { const s = 7 + R() * 11, q = a + (R() - 0.5) * 1.05; x += cos(q) * s; y += sin(q) * s; left -= s; pts.push([x, y]); if (more.length < arms && R() < 0.6) more.push([x, y, a + (R() < 0.5 ? -1 : 1) * (0.8 + R() * 0.45), left * 0.5 + 12, w * 0.66, 0]); }
+        seams.push([pts, w]); for (const arm of more) split(...arm);
+      };
+      split(80, 30, -0.75, 82, 2.6, 2); split(166, -30, 0.85, 84, 2.8, 2); split(226, 30, -0.7, 88, 2.7, 2); split(296, -30, 1.0, 72, 2.4, 1); split(352, 30, -1.9, 44, 1.8); split(61, -50, 1.45, 104, 2.4, 0);
+      const shard = [[118, -32], [121, -16], [130, -6], [145, -4], [158, -15], [162, -32]]; // one piece was never found
+      shape(g, shard, '#a8741c'); shape(l, shard, '#50340a'); g.save(); g.beginPath(); shard.forEach(([a, b]) => g.lineTo(a, b)); g.clip(); cover(g, 'clouds', 16, 'overlay', 0.8); g.restore(); seams.push([shard, 1.8]);
+      for (const [pts, w] of seams) line(g, pts, w + 1.5, '#2f1f08');
+      for (const [pts, w] of seams) { line(g, pts, w, '#b98222'); line(l, pts, w * 0.9, '#6b4510'); for (const [x, y] of pts) dot(g, x, y, w * 0.62, '#b98222'); }
+      for (const [pts, w] of seams) line(g, pts.map(([x, y]) => [x - w * 0.12, y - w * 0.2]), w * 0.34, '#ffe7a6');
+      // Black lacquer and gold leaf for the hand
+      for (const c of [g, l]) { c.fillStyle = c === g ? '#0d0c10' : '#000'; c.fillRect(-116, -50, 170, 100); }
+      for (const [x, w] of [[-49, 5], [-43, 1], [45, 1], [48.5, 4.5]]) { g.fillStyle = '#b98222'; g.fillRect(x - w / 2, -50, w, 100); g.fillStyle = '#ffe7a6'; g.fillRect(x - w * 0.3, -50, w * 0.25, 100); l.fillStyle = '#50340a'; l.fillRect(x - w / 2, -50, w, 100); }
+      g.fillStyle = '#a8741c'; g.fillRect(-116, -50, 45, 100); l.fillStyle = '#3c2708'; l.fillRect(-116, -50, 45, 100);
+      for (const x of [55.5, 70.5]) line(g, [[x, -50], [x, 50]], 1.6, BLUE);
+      cover(g, 'grain', 30, 'overlay', 0.08);
+    },
+
+    pulse(g, l, R) {
+      g.fillStyle = down(g, -28, 26, '#4c1016', '#2c080d', '#17060a', '#0e0508'); g.fillRect(-120, -50, 530, 100); cover(g, 'clouds', 70, 'overlay', 0.6, 2.4);
+      g.lineCap = l.lineCap = 'round'; g.lineJoin = l.lineJoin = 'round';
+      for (let i = 0; i < 900; i++) { const x = -116 + R() * 510, y = -30 + R() * 60, w = 12 + R() * 46; line(g, [[x, y], [x + w * 0.5, y + (R() - 0.5) * 1.6], [x + w, y + (R() - 0.5) * 2.6]], 0.25 + R() * 0.8, ['rgba(170,58,58,.2)', 'rgba(8,0,3,.4)', 'rgba(214,120,108,.12)'][i % 3]); } // fibres
+      // Three of them run from the hand to the tip, and thinner ones leave them on both sides
+      const veins = [], vein = (x, y, to, w, wave, arms) => {
+        const pts = [], n = Math.ceil((to[0] - x) / 6), more = [], f = 0.03 + R() * 0.02, q = R() * 6;
+        for (let i = 0; i <= n; i++) { const t = i / n, p = [x + (to[0] - x) * t, y + (to[1] - y) * t + (sin(i * 6 * f + q) - sin(q)) * wave * min(1, t * 5) * min(1, (1 - t) * 3) + (R() - 0.5) * 1.5]; pts.push(p); if (arms && i > 1 && i % arms === 0) more.push([p, (more.length % 2 ? 1 : -1) * (0.5 + R() * 0.4), (16 + R() * 26) * (1.15 - t * 0.6), w * (1 - t * 0.5) * 0.52]); }
+        veins.push([pts, w]); for (const arm of more) twig(...arm);
+      };
+      const twig = ([x, y], a, long, w) => { const pts = [[x, y]], turn = -Math.sign(a) * 0.05; let next = null; for (let left = long; left > 0; left -= 4) { a += turn + (R() - 0.5) * 0.5; x += cos(a) * 4; y += sin(a) * 4; pts.push([x, y]); if (!next && w > 0.9 && left < long * 0.6) next = [[x, y], a + (R() < 0.5 ? -0.8 : 0.8), long * 0.42, w * 0.6]; } veins.push([pts, w]); if (next) twig(...next); };
+      vein(-46, 4, [62, 6], 3.4, 4, 4); vein(60, 7, [392, 20.5], 4.6, 7, 4); vein(60, -9, [340, 0], 3.2, 6, 5); vein(60, 20, [300, 21], 2.4, 3, 7);
+      const wander = (pts) => { g.beginPath(); l.beginPath(); for (const c of [g, l]) { c.moveTo(...pts[0]); for (let i = 1; i < pts.length - 1; i++) c.quadraticCurveTo(...pts[i], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2); c.lineTo(...pts[pts.length - 1]); } };
+      const stroke = (c, w, color) => { c.lineWidth = w; c.strokeStyle = color; c.stroke(); };
+      for (const [pts, w] of veins) { wander(pts); stroke(g, w + 1.8, 'rgba(10,1,3,.8)'); }
+      for (const [pts, w] of veins) { wander(pts); stroke(g, w, '#480d15'); l.save(); l.shadowColor = '#ff0a24'; l.shadowBlur = 5 + w * 3; stroke(l, w * 0.9, '#c40d20'); l.restore(); stroke(l, w * 0.5, '#ff3a44'); if (w > 1.6) stroke(l, w * 0.18, '#ffb3a8'); wander(pts.map(([x, y]) => [x, y - w * 0.22])); stroke(g, w * 0.28, '#8e3d45'); }
+      slots(g);
+      // Cartilage for a guard, and sinew round the grip
+      g.fillStyle = '#7d6a5c'; g.fillRect(54, -50, 18, 100); l.fillStyle = 'rgba(0,0,0,.85)'; l.fillRect(54, -50, 18, 100); for (let i = 0; i < 26; i++) { const y = -48 + i * 3.8; line(g, [[54, y], [63, y + 1.6], [72, y]], 1.1, i % 2 ? '#4a332c' : '#a8917e'); }
+      g.globalAlpha = 0.86; for (let x = -50; x < 52; x += 4.2) { const q = (R() - 0.5) * 2; line(g, [[x - 3, 32], [x + q, 0], [x + 3, -32]], 2.6, R() < 0.5 ? '#3b1a1b' : '#4a2422'); line(g, [[x - 3.7, 32], [x + q - 0.7, 0], [x + 2.3, -32]], 0.5, '#9c6a5e'); } g.globalAlpha = 1;
+      l.fillStyle = 'rgba(0,0,0,.6)'; l.fillRect(-116, -50, 170, 100);
+      g.fillStyle = '#17090b'; g.fillRect(-116, -50, 64, 100); cover(g, 'grain', 34, 'overlay', 0.12);
+    },
   };
-  function fill2(g, x0, x1, color) { g.fillStyle = color; g.fillRect(x0, -80, x1 - x0, 160); } // the grip and guard of a blade
+  function fill2(g, x0, x1, color) { g.fillStyle = color; g.fillRect(x0, -80, x1 - x0, 160); } // the grip and guard of a katana
+  // The three slots that are cut into the dagger. They come out much darker than the steel around them. Without a colour the paint is
+  // made that much lighter, so nothing is to be seen of them
+  function slots(g, color) {
+    g.save(); if (!color) { g.globalCompositeOperation = 'color-dodge'; color = '#666'; }
+    for (const x of [200, 230, 260]) shape(g, [[x, 3], [x + 15, 3], [x + 23, 17], [x + 8, 17]], color);
+    g.restore();
+  }
 
   // ---------- Eyes ----------
   // What the shader has to know about every millimetre of a drawing with eyes. Red: how far the lids have to come down before they
@@ -420,10 +592,15 @@
     }
     return out;
   }
-  // When whoever carries it eliminates somebody, every eye on it is wide open for a moment. w: the seconds since then, for that weapon
+  // When whoever carries it eliminates somebody, every eye on it is wide open for a moment, or its heart races. w: the seconds since
+  // then, for that weapon. beats: how many more the heart gets in. If it is still racing it starts over without missing one
   const startled = new Set();
   let before = 0, quiet = false;
-  function wake(w) { if (!quiet) { w.value.x = w.value.x < 2.5 ? 0.06 : 0; startled.add(w); } }
+  function wake(w, beats) {
+    if (quiet) return;
+    w.value.x = beats ? -1.6 * Math.log(1 - beats * (1 - Math.exp(-w.value.x / 1.6)) % 1 / beats) : w.value.x < 2.5 ? 0.06 : 0;
+    startled.add(w);
+  }
 
   // ---------- Ready to use ----------
   const made = new Map(), time = { value: 0 };
@@ -436,17 +613,17 @@
   // What the shader in weapons.js needs. Painted the first time somebody uses it. Without a name it is an empty one, to get the shader ready with
   function coat(id) {
     if (made.has(id)) return made.get(id);
-    const T = window.THREE, [paint, light, shut, map] = LIST[id] ? draw(id) : [canvas(4, 4), canvas(4, 4)], { weapon, fx, flow = [0, 0, 1, 1] } = LIST[id] || { fx: [0, 0, 0] };
+    const T = window.THREE, [paint, light, shut, map] = LIST[id] ? draw(id) : [canvas(4, 4), canvas(4, 4)], { weapon, fx, flow = [0, 0, 1, 1], pulse = [0, 0, 0, 0] } = LIST[id] || { fx: [0, 0, 0] };
     const sheet = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
     const numbers = (data, [x0, y0, x1, y1]) => { const t = new T.DataTexture(data, x1 - x0, y1 - y0); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; };
-    const c = { coatMap: { value: sheet(paint) }, coatLight: { value: sheet(light) }, coatShut: { value: shut ? sheet(shut) : null }, coatLids: { value: map ? numbers(map, SHEETS[weapon]) : null }, coatFx: { value: new T.Vector3(...fx) }, coatFlow: { value: new T.Vector4(...flow) }, coatTime: time };
+    const c = { coatMap: { value: sheet(paint) }, coatLight: { value: sheet(light) }, coatShut: { value: shut ? sheet(shut) : null }, coatLids: { value: map ? numbers(map, SHEETS[weapon]) : null }, coatFx: { value: new T.Vector3(...fx) }, coatFlow: { value: new T.Vector4(...flow) }, coatPulse: { value: new T.Vector4(...pulse) }, coatTime: time };
     made.set(id, c);
     return c;
   }
   // Once for every picture. still: for anyone who prefers no movement
   function tick(t, still) {
     time.value = still ? 0 : t % 1000 || 0.001; // 0 stands for no movement at all
-    for (const w of startled) if (still || (w.value.x += max(0, t - before)) > 3) { w.value.x = 99; startled.delete(w); }
+    for (const w of startled) if (still || (w.value.x += max(0, t - before)) > 12) { w.value.x = 99; startled.delete(w); }
     before = t; quiet = still;
     for (const [id, c] of made) if (LIST[id]) c.coatFx.value.z = LIST[id].fx[2] * (still || !LIST[id].beat ? 1 : LIST[id].beat(t));
   }

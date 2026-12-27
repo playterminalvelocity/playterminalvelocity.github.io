@@ -9,7 +9,7 @@
   const HANG = 1.58, FROM = 15, FALL = 0.42; // how high a weapon floats, where the crate comes from and how long it takes, in seconds
   const W = 1.9, D = 0.95, MOTES = 150, SPARKS = 150, PUFFS = 14;
   // How each weapon is held up: size, then where its middle is
-  const HOLD = { pistol: [5.4, -0.058, 0.021], rifle: [2.3, -0.19, 0.039], blade: [2.15, -0.48, 0] };
+  const HOLD = { pistol: [5.4, -0.058, 0.021], rifle: [2.3, -0.19, 0.039], katana: [2.15, -0.48, 0], dagger: [4.2, -0.144, 0] };
   // The light of each rank, stronger in colour than its name on the screen, because bright light fades to white
   const LIGHT = { drift: 0xb4c4ec, surge: 0x1c90ff, sever: 0x7420ff, mach: 0xff8a0a, terminal: 0xff0818 };
 
@@ -137,12 +137,12 @@
   function put(id) {
     if (weapon) { turn.remove(weapon); weapon = null; }
     if (!id) return;
-    const kind = TV.Finishes.LIST[id].weapon, [size, x, y] = HOLD[kind], w = kind === 'blade' ? TV.Avatars.blade(TV.Looks.EDGES[TV.settings.look.edge].rgb.map((v) => v * 0.45), id) : kind === 'rifle' ? TV.Avatars.rifle(false, id) : TV.Avatars.pistol(id);
+    const kind = TV.Finishes.LIST[id].weapon, [size, x, y] = HOLD[kind], sharp = !!TV.C.blades[kind], w = sharp ? TV.Avatars.blade(TV.Looks.EDGES[TV.settings.look.edge].rgb.map((v) => v * 0.45), id, kind) : kind === 'rifle' ? TV.Avatars.rifle(false, id) : TV.Avatars.pistol(id);
     weapon = new T.Group(); weapon.id2 = id; // the edge of a blade shines less than in a match: in here it is about the paint
-    if (kind === 'blade') { const flat = new T.Group(); w.rotation.z = -PI / 2; w.position.x = x; flat.add(w); flat.rotation.x = PI / 2; weapon.rotation.z = 0.17; weapon.add(flat); } else { w.rotation.y = -PI / 2; w.position.set(x, y, 0); weapon.rotation.z = kind === 'rifle' ? 0.1 : 0.05; weapon.add(w); }
+    if (sharp) { const flat = new T.Group(); w.rotation.z = -PI / 2; w.position.x = x; flat.add(w); flat.rotation.x = PI / 2; weapon.rotation.z = 0.17; weapon.add(flat); } else { w.rotation.y = -PI / 2; w.position.set(x, y, 0); weapon.rotation.z = kind === 'rifle' ? 0.1 : 0.05; weapon.add(w); }
     weapon.scale.setScalar(size); turn.add(weapon);
     w.traverse((o) => { if (o.isMesh) o.castShadow = o.name !== 'edge'; });
-    TV.Weapons.alert(w); // if there are eyes on it, it shows what they do after an elimination
+    TV.Weapons.alert(w); // if there are eyes on it or a heart in it, it shows what they do after an elimination
   }
   function tint(rank, now) { tone.to.setHex(LIGHT[rank]); if (now) tone.now.copy(tone.to); }
   const go = (p) => { phase = p; t = 0; };

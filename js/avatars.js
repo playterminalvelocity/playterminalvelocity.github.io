@@ -365,7 +365,7 @@
       }
       const on = (w) => TV.Looks.finishOf(look, w);
       for (const has of Object.values(TV.C.loadouts)) {
-        const gun = has.gun === 'rifle' ? rifle(false, on('rifle')) : pistol(on('pistol')), sword = blade(TV.Looks.EDGES[look.edge].rgb, on('blade'), has.blade);
+        const gun = has.gun === 'rifle' ? rifle(false, on('rifle')) : pistol(on('pistol')), sword = blade(TV.Looks.EDGES[look.edge].rgb, on(has.blade), has.blade);
         if (has.gun !== 'rifle') gun.scale.setScalar(1.5); else { gun.scale.setScalar(0.9); gun.position.set(0, -0.063, -0.063); } // its grip is behind the middle of it
         for (const w of [gun, sword]) { w.rotation.x = -Math.PI / 2; root.getObjectByName('handR').add(w); }
         kits.set(has, [gun, sword]);
@@ -381,22 +381,20 @@
     });
     const mats = owned.map((p) => p[1]), eyes = root.getObjectByName('eyes'), flash = mats.filter((m) => m !== eyes.material);
     // Blades that can parry have metal and an edge of their own, so they can turn white without the others
-    const blades = look ? [...kits.values()].map(([, q]) => q) : type === 'rival' ? root.getObjectByName('handR').children.filter((c) => c.name === 'weapon') : [];
-    let sword = null;
-    if (blades.length) {
-      const metal = blades[0].children[0].material.clone(), edge = blades[0].getObjectByName('edge').material.clone();
-      for (const q of blades) { q.children[0].material = metal; q.getObjectByName('edge').material = edge; }
-      sword = { metal, edge, tone: edge.color.toArray() };
+    const apart = (q) => {
+      const steel = q.children[0], line = q.getObjectByName('edge'), metal = steel.material = steel.material.clone(), edge = line.material = line.material.clone();
       mats.push(metal, edge);
-    }
+      return { metal, edge, tone: edge.color.toArray() };
+    };
+    const swords = new Map([...kits].map(([has, [, q]]) => [has, apart(q)])), sword = !look && type === 'rival' ? apart(root.getObjectByName('handR').children.find((c) => c.name === 'weapon')) : null;
     for (const [gun] of kits.values()) if (gun.children[0].material.wake) mats.push(gun.children[0].material); // a gun with eyes has one of its own as well, see paint() in weapons.js
-    const made = { ...v, root, eyes, kits, weapons: null, sword, head: root.getObjectByName('head'), flash, owned: mats };
+    const made = { ...v, root, eyes, kits, swords, weapons: null, sword, head: root.getObjectByName('head'), flash, owned: mats };
     if (look) hold(made, TV.Looks.loadoutOf(look));
     return made;
   }
   // Puts one of the loadouts in a player's hands. They have both on them, because they can change in the middle of a match
   function hold(v, loadout) {
-    v.loadout = loadout; v.weapons = v.kits.get(loadout);
+    v.loadout = loadout; v.weapons = v.kits.get(loadout); v.sword = v.swords.get(loadout);
     for (const pair of v.kits.values()) for (const w of pair) w.visible = pair === v.weapons;
   }
 

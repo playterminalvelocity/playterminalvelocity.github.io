@@ -42,7 +42,7 @@
   const percent = (p) => `${+(p * 100).toFixed(1)}%`, coins = (v) => make('span', { className: 'coins', textContent: n(v) });
   // Its picture. They are all on one sheet, five in a row, in the order of the list. See tools/posters.js
   function picture(id) {
-    const i = IDS.indexOf(id), rows = Math.ceil(IDS.length / 5), e = make('i', { className: 'finish' });
+    const i = IDS.indexOf(id), rows = Math.ceil(IDS.length / 5), e = make('i', { className: `finish ${LIST[id].weapon}` });
     e.style.backgroundSize = `500% ${rows * 100}%`; e.style.backgroundPosition = `${i % 5 * 25}% ${Math.floor(i / 5) / Math.max(1, rows - 1) * 100}%`;
     return e;
   }
@@ -63,16 +63,15 @@
 
   const worn = (id) => L.finishOf(game.look(), LIST[id].weapon) === id;
   function use(id) {
-    const { weapon } = LIST[id], look = game.look();
-    game.wear({ ...look, finish: { ...look.finish, [weapon]: id } });
+    game.wear(L.painted(game.look(), LIST[id].weapon, id));
     TV.Render.setLook(game.look()); TV.emit('wear', {});
   }
   // The button that puts it on
   function paintUse(b, id) {
-    const on = worn(id), { weapon } = LIST[id];
+    const on = worn(id), { weapon } = LIST[id], has = L.carrier(weapon);
     b.disabled = on; b.textContent = on ? 'In use' : 'Use it';
     b.setAttribute('aria-label', `${b.textContent}: ${LIST[id].name}`);
-    return on && weapon !== 'blade' && game.look().gun !== weapon ? `Only a ${Object.values(TV.C.loadouts).find((k) => k.gun === weapon).name} carries the ${weapon}. Press Q in a match to change your loadout.` : '';
+    return on && L.loadoutOf(game.look()) !== has ? `Only a ${has.name} carries the ${weapon}. Press Q in a match to change your loadout.` : '';
   }
   // The button that opens a crate, with what it costs. word: what it says
   function paintOpen(b, word) {
@@ -99,7 +98,7 @@
       const all = odds.filter(([id]) => rankOf(id) === r);
       return toned(make('section', {}, make('header', {}, make('h3', { textContent: R[r].name }), make('p', { textContent: full(bag) ? (all.length > 1 ? `All ${all.length}` : 'Yours') : percent(all.reduce((a, [, p]) => a + p, 0)) })), make('div', {}, ...all.map(([id, p]) => {
         const mine = bag.finishes.includes(id), b = make('button', { type: 'button', className: `find${mine ? ' mine' : ''}` }, picture(id), make('span', { textContent: mine ? 'Yours' : percent(p) }));
-        b.dataset.id = id; b.setAttribute('aria-label', `${LIST[id].name}, ${LIST[id].weapon}, ${mine ? 'yours' : `${percent(p)} chance`}`);
+        b.dataset.id = id; b.setAttribute('aria-label', `${LIST[id].name}, ${F.WEAPONS[LIST[id].weapon].toLowerCase()}, ${mine ? 'yours' : `${percent(p)} chance`}`);
         b.addEventListener('click', () => { if (chosen !== id) TV.emit('browse', {}); describe(id); });
         return b;
       }))), r);

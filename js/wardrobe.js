@@ -91,9 +91,9 @@
     return all;
   }
 
-  // What is painted on a weapon, see finishes.js. A gun they aren't holding goes into their hand, so you can see it
+  // What is painted on a weapon, see finishes.js. One they aren't holding goes into their hand, so you can see it
   function finishes(weapon, title) {
-    const { LIST, RANKS, of } = TV.Finishes, all = group(title, [['', 'Plain', '', make('i', { className: 'bare' })], ...of(weapon).map((id) => [id, `${LIST[id].name}, ${RANKS[LIST[id].rank].name}`, '', TV.Crate.picture(id)])], () => L.finishOf(shown, weapon), (id) => put({ ...shown, gun: weapon === 'blade' ? shown.gun : weapon, finish: { ...shown.finish, [weapon]: id } }), `finishes ${weapon}`);
+    const { LIST, RANKS, of } = TV.Finishes, all = group(title, [['', 'Plain', '', make('i', { className: 'bare' })], ...of(weapon).map((id) => [id, `${LIST[id].name}, ${RANKS[LIST[id].rank].name}`, '', TV.Crate.picture(id)])], () => L.finishOf(shown, weapon), (id) => put({ ...L.painted(shown, weapon, id), gun: L.carrier(weapon).gun }), `finishes ${weapon}`);
     const row = all[0].box.parentElement, now = make('b');
     row.querySelector('legend').append(now);
     for (const o of all) if (o.value) { o.t.style.setProperty('--rank', RANKS[LIST[o.value].rank].css); o.t.insertAdjacentHTML('beforeend', LOCK); }

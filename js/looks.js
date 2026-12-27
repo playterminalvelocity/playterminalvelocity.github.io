@@ -63,11 +63,14 @@
     violet: { name: 'Violet', rgb: [1.9, 0.35, 4.2], css: '#a45cff' },
     ice:    { name: 'Ice', rgb: [0.4, 2.3, 4], css: '#5cc8ff' },
   };
-  // What a finish can go on, see finishes.js. Bare metal isn't written down
-  const finishOf = (l, weapon) => (l.finish || {})[weapon] || '';
+  // What a finish can go on, see finishes.js. Bare metal isn't written down. Looks are saved and sent with the katana's under the
+  // name blade, which it had before the dagger got finishes of its own
+  const keyOf = (weapon) => (weapon === 'katana' ? 'blade' : weapon);
+  const finishOf = (l, weapon) => (l.finish || {})[keyOf(weapon)] || '', painted = (l, weapon, id) => ({ ...l, finish: { ...l.finish, [keyOf(weapon)]: id } });
   // What somebody fights with, see config.js. Each gun belongs to one of the loadouts, so that is all a look has to say
   const loadoutOf = (l) => Object.values(TV.C.loadouts).find((q) => q.gun === l.gun) || TV.C.loadouts.blader;
-  const finishes = (f) => { const out = {}; if (f && typeof f === 'object') for (const w of Object.keys(TV.Finishes.WEAPONS)) if (TV.Finishes.has(w, f[w])) out[w] = f[w]; return out; };
+  const carrier = (weapon) => Object.values(TV.C.loadouts).find((q) => q.gun === weapon || q.blade === weapon);
+  const finishes = (f) => { const out = {}; if (f && typeof f === 'object') for (const w of Object.keys(TV.Finishes.WEAPONS)) if (TV.Finishes.has(w, f[keyOf(w)])) out[keyOf(w)] = f[keyOf(w)]; return out; };
   const own = (table, key) => Object.prototype.hasOwnProperty.call(table, key), has = (table, key) => (typeof key === 'string' && own(table, key) ? key : null);
 
   // Everything in a kit, slot by slot
@@ -109,5 +112,5 @@
     return clean(out);
   }
 
-  TV.Looks = { SLOTS, ITEMS, KITS, LOCKED, FOES, BUILDS, TONES, EDGES, dyes, wearing, closest, clean, enemy, wear, kitOf, earned, finishOf, loadoutOf };
+  TV.Looks = { SLOTS, ITEMS, KITS, LOCKED, FOES, BUILDS, TONES, EDGES, dyes, wearing, closest, clean, enemy, wear, kitOf, earned, finishOf, painted, loadoutOf, carrier };
 })();
