@@ -16,7 +16,8 @@ A fast browser FPS. The faster you move, the harder you hit.
 | Left click on a staggered or destabilized enemy, blade out | Finisher: rush in and execute |
 | Right click (hold) | Grapple, fired from the left hand |
 | F | Parry. Sends bullets back and refills ammo. Parrying a blade staggers its owner. Missing makes you unstable, see below. |
-| Scroll, Q, 1, 2 | Switch weapon. 1 is your first, 2 your second. |
+| Scroll, 1, 2 | Switch weapon. 1 is your first, 2 your second. |
+| Q | Change your loadout: Blader or Gunner |
 | R | Reload |
 | Tab (hold) | Scoreboard: kills and your five best runs, or everyone in an online match |
 | Esc | Pause |
@@ -29,7 +30,14 @@ In practice mode, B changes which enemy you practise against, including the boss
 
 ## Loadouts
 
-Choose one on the board that Play opens, in the Locker, or in the lobby of a private match. It stays the same for a whole match. Everyone online sees what you carry, and the lobby shows it under each name.
+When a match begins, two cards come up and everyone has 10 seconds to choose. On your own it starts as soon as you have chosen. Online it starts for everyone at the same moment, and nobody can move before that. If you don't choose, you play the one you used last.
+
+To change in the middle of a match, press **Q**, then click, or press 1 or 2. Q again closes the cards. You can keep running while they are up.
+
+- Changing takes 0.6 seconds. It has to wait while you parry, finish somebody or are destabilized.
+- Each gun keeps the bullets it had, so changing is not a free reload.
+- While you are down you can change as well, and come back with the other one.
+- Everyone online sees what you carry. Whoever drops in on a running match chooses first, and only then turns up among the others.
 
 | | Blader | Gunner |
 | --- | --- | --- |
@@ -41,7 +49,7 @@ Choose one on the board that Play opens, in the Locker, or in the lobby of a pri
 | A parry works for | 0.2 seconds, perfect in the first 0.09 | 0.1 seconds, perfect in the first 0.045 |
 | When katana and dagger clash at the same speed | The instability bar goes up 11% | It goes up 27% |
 
-You always parry with your blade, so a Gunner has 0.1 seconds with the rifle in hand as well. A finisher still executes anything but Kestrel and other players in one blow. To change any of this, edit `loadouts` and `blades` in `js/config.js`.
+You always parry with your blade, so a Gunner has 0.1 seconds with the rifle in hand as well. A finisher still executes anything but Kestrel and other players in one blow. To change any of this, edit `loadouts` and `blades` in `js/config.js`. The time to choose is `pick` in the same file, and 0 starts a match at once with the loadout used last. How long a change takes is `swap`, under `weapons`.
 
 ## Recoil
 
@@ -100,7 +108,7 @@ Press **Play**. To meet strangers, pick a mode and press **Find a match**. To pl
 
 - **Public:** you warm up in an arena while the game looks for people. Battlegrounds starts with two players and others can drop in. Team modes start when they are full.
 - **Private:** you get a lobby with a six-character code. Send it to your friends: they press **Private match** too and type it in under **Got a code?** Whoever made the lobby sets the mode and the map with the arrows, until somebody presses **Ready**. The match starts when everyone has. Teams can be uneven, such as 1 against 2. If you host the folder on a website, the button copies an invite link instead.
-- When a match ends the next one starts by itself. In public, and in private with the map set to Random, it moves to another map.
+- When a match ends the next one starts by itself, and everyone chooses a loadout again. In public, and in private with the map set to Random, it moves to another map.
 
 Good to know:
 
@@ -199,7 +207,7 @@ Progress is kept in the browser, like coins. To change or add any, edit the list
 
 ## Characters
 
-Press **Locker** in the menu, or click your character, to build your own. Pick a loadout, start from a female or male body and a skin tone, choose a blade colour and a finish for each weapon, then use the arrows beside the figure to change each piece: headwear, hair, face, accessory, mask, neck, jacket, top, arms, gear, bottoms and shoes. Accessories are glasses and earrings. Gear is what hangs from your belt or goes over your shoulders. Most pieces come in other colours, and lit parts match your blade. Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it. It saves as you go, and everyone online sees what you wear.
+Press **Locker** in the menu, or click your character, to build your own. Start from a female or male body and a skin tone, choose a blade colour and a finish for each weapon, then use the arrows beside the figure to change each piece: headwear, hair, face, accessory, mask, neck, jacket, top, arms, gear, bottoms and shoes. Accessories are glasses and earrings. Gear is what hangs from your belt or goes over your shoulders. Most pieces come in other colours, and lit parts match your blade. Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it. It saves as you go, and everyone online sees what you wear.
 
 A kit puts on a whole outfit at once. Mix pieces from any of them:
 
@@ -255,6 +263,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/online.js`, `js/net.js` | Online modes, teams and scoring; connections, codes and public matchmaking |
 | `js/game.js` | Input, menus, main loop |
 | `js/board.js` | The board that Play opens, and the lobby of a private match. Their looks are in `css/board.css`, their pictures in `art`. |
+| `js/pick.js` | The two cards for choosing a loadout, at the start of a match and with Q. Their looks are in `css/pick.css`, their pictures in `art`. |
 | `js/wardrobe.js` | The locker screen |
 | `js/store.js` | The store: coins, what you own, and its screen |
 | `js/crate.js`, `js/vault.js` | The Dead Drop: its rules and its screen; the dock it falls into. Their looks are in `css/crate.css`. |
@@ -264,7 +273,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/clothes.js`, `js/heads.js` | The two bodies and most clothes; faces, hair, headwear and masks |
 | `js/crew.js`, `js/nocturne.js` | Six more kits, with their accessories and gear |
 | `js/wings.js` | How wings are made, how they move, and loose feathers |
-| `js/stance.js` | How others look on the move: running any way or along a wall, jumping, dashing, crouching, sliding and staggering |
+| `js/stance.js` | How others look on the move: running any way or along a wall, jumping, dashing, crouching, sliding and staggering, and how they hold a rifle |
 | `js/weapons.js` | The pistol, rifles, katana and dagger, and how a finish is wrapped around them |
 | `js/avatars.js`, `js/corpses.js` | Every character with what they carry, and the older blocky set; what is left of anyone defeated |
 | `js/vrm.js` | Loads characters made in VRoid Studio (switched off) |
@@ -273,7 +282,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 
 The rules files don't touch the page or the graphics, and run on a fixed 120 Hz step. That keeps the door open for running the same rules on a server, which ranked play would need.
 
-`tools/serve.ps1` is an optional local server for development. `tools/make-songs.ps1` renders the original tracks again if you change `tools/songs.cs`. `tools/posters.js` draws the pictures in `art` again, for when a character changes, or a mode, a kit for the store or a finish is added: how to use it is at the top of the file.
+`tools/serve.ps1` is an optional local server for development. `tools/make-songs.ps1` renders the original tracks again if you change `tools/songs.cs`. `tools/posters.js` draws the pictures in `art` again, for when a character changes, or a mode, a loadout, a kit for the store or a finish is added: how to use it is at the top of the file.
 
 ## If the game stutters or stops
 
