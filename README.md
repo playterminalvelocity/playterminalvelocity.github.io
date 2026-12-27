@@ -16,7 +16,7 @@ A fast browser FPS. The faster you move, the harder you hit.
 | Left click on a staggered or destabilized enemy, blade out | Finisher: rush in and execute |
 | Right click (hold) | Grapple, fired from the left hand |
 | F | Parry. Sends bullets back and refills ammo. Parrying a blade staggers its owner. Missing makes you unstable, see below. |
-| Scroll, Q, 1, 2 | Switch between gun and blade |
+| Scroll, Q, 1, 2 | Switch weapon. 1 is your first, 2 your second. |
 | R | Reload |
 | Tab (hold) | Scoreboard: kills and your five best runs, or everyone in an online match |
 | Esc | Pause |
@@ -26,6 +26,22 @@ In practice mode, B changes which enemy you practise against, including the boss
 **Waves:** Kestrel, the boss, arrives every fifth wave. Beat Kestrel once and the whole kit is yours in the locker, or buy it in the store. Your style rank (Drift, Surge, Sever, Mach, Terminal) multiplies your score. Repeating the same trick earns less.
 
 **Ctrl+W:** browsers close the tab on Ctrl+W, which is easy to hit while sliding. With "Play fullscreen" on (the default), Chrome and Edge hand those keys to the game instead. In Firefox the browser asks before closing. Outside fullscreen, Ctrl+Tab also switches browser tabs, so let go of the slide before opening the scoreboard.
+
+## Loadouts
+
+Choose one on the board that Play opens, in the Locker, or in the lobby of a private match. It stays the same for a whole match. Everyone online sees what you carry, and the lobby shows it under each name.
+
+| | Blader | Gunner |
+| --- | --- | --- |
+| First weapon, in your hand at the start | Katana | Rifle |
+| Second weapon | Pistol | Dagger |
+| The two slashes | 30 and 38 damage, one every 0.33 seconds | 18 and 22 damage, one every 0.28 seconds |
+| Reach | 5 metres | 3.2 metres |
+| Finisher | From up to 7 metres away | From up to 5.5 metres away, with 70% of the damage |
+| A parry works for | 0.2 seconds, perfect in the first 0.09 | 0.1 seconds, perfect in the first 0.045 |
+| When katana and dagger clash at the same speed | The instability bar goes up 11% | It goes up 27% |
+
+You always parry with your blade, so a Gunner has 0.1 seconds with the rifle in hand as well. A finisher still executes anything but Kestrel and other players in one blow. To change any of this, edit `loadouts` and `blades` in `js/config.js`.
 
 ## Recoil
 
@@ -47,14 +63,14 @@ The bar at the top of the screen shows how close you are to losing your balance.
 | What happens | The bar |
 | --- | --- |
 | A parry that catches nothing | Up 20%, and more for each one after it in a row |
-| Two swords meet: a clash | Up 10 to 27% for both of you, and more for whoever is slower |
+| Two blades meet: a clash | Up 10 to 27% for both of you, and more for whoever is slower or holds the dagger |
 | Your sword hits | Down 15% |
 | A good parry | Down 25%, and the next miss costs 20% again |
 | An elimination | Empty at once. It also ends both of the states below |
 
 **Parry fatigue:** when there is no room left for a missed parry, you can't parry for 3 seconds. You can still attack. The diamond under the crosshair is red whenever the next miss would do this.
 
-**Destabilized:** when someone parries your slash, or swords clash while your bar is full or you are fatigued, you can't attack or parry for 5 seconds. You can still run, slide, dash and grapple, so get away: others see you in red and can finish you off. Surviving a finisher ends it early.
+**Destabilized:** when someone parries your slash, or blades clash while your bar is full or you are fatigued, you can't attack or parry for 5 seconds. You can still run, slide, dash and grapple, so get away: others see you in red and can finish you off. Surviving a finisher ends it early.
 
 Duelists and Kestrel have a bar too. Clashes fill it, and so does every slash of Kestrel's that you parry. Once it is full they are destabilized as well. Parry a duelist and you only stagger it: it reels, open to a finisher, but keeps its own colours. Red always means destabilized.
 
@@ -92,7 +108,7 @@ Good to know:
 - One player's browser runs the match and passes messages on. That player can see the IP address of everyone who joins, and everyone who joins can see theirs. Players who only join can't see each other's. In public matches these are strangers.
 - If that player leaves, the match ends. In public matches the game then looks for another.
 - The free public [PeerJS](https://peerjs.com) service introduces the browsers and keeps the list of open matches. If it is down, nobody can connect. Some office, school and mobile networks block direct connections.
-- Your hits are judged on your screen, and parries on the defender's screen. A sword clash counts for both of you as soon as either screen shows it. There is no cheat protection, ranking or reporting.
+- Your hits are judged on your screen, and parries on the defender's screen. A clash counts for both of you as soon as either screen shows it. There is no cheat protection, ranking or reporting.
 
 ### Maps
 
@@ -150,7 +166,7 @@ Coins, kits and finishes are saved in the browser, like settings and best runs. 
 
 ### The Dead Drop
 
-A crate for 250 coins with one weapon finish in it. The first one is free. There are 15 finishes, five each for the pistol, the rifle and the blade, and they only change how a weapon looks. Put them on in the locker, where you can also try on the ones you don't have. Everyone online sees them.
+A crate for 250 coins with one weapon finish in it. The first one is free. There are 15 finishes, five each for the pistol, the rifle and the blade, and they only change how a weapon looks. A blade finish goes on the katana and the dagger. Put them on in the locker, where you can also try on the ones you don't have. Everyone online sees them.
 
 | Rank | Finishes | Chance | Coins back for a repeat |
 | --- | --- | --- | --- |
@@ -183,7 +199,7 @@ Progress is kept in the browser, like coins. To change or add any, edit the list
 
 ## Characters
 
-Press **Locker** in the menu, or click your character, to build your own. Start from a female or male body and a skin tone, pick a blade colour, a pistol or rifle and a finish for each, then use the arrows beside the figure to change each piece: headwear, hair, face, accessory, mask, neck, jacket, top, arms, gear, bottoms and shoes. Accessories are glasses and earrings. Gear is what hangs from your belt or goes over your shoulders. Most pieces come in other colours, and lit parts match your blade. Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it. It saves as you go, and everyone online sees what you wear.
+Press **Locker** in the menu, or click your character, to build your own. Pick a loadout, start from a female or male body and a skin tone, choose a blade colour and a finish for each weapon, then use the arrows beside the figure to change each piece: headwear, hair, face, accessory, mask, neck, jacket, top, arms, gear, bottoms and shoes. Accessories are glasses and earrings. Gear is what hangs from your belt or goes over your shoulders. Most pieces come in other colours, and lit parts match your blade. Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it. It saves as you go, and everyone online sees what you wear.
 
 A kit puts on a whole outfit at once. Mix pieces from any of them:
 
@@ -249,7 +265,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/crew.js`, `js/nocturne.js` | Six more kits, with their accessories and gear |
 | `js/wings.js` | How wings are made, how they move, and loose feathers |
 | `js/stance.js` | How others look on the move: running any way or along a wall, jumping, dashing, crouching, sliding and staggering |
-| `js/weapons.js` | The pistol, rifles and blade, and how a finish is wrapped around them |
+| `js/weapons.js` | The pistol, rifles, katana and dagger, and how a finish is wrapped around them |
 | `js/avatars.js`, `js/corpses.js` | Every character with what they carry, and the older blocky set; what is left of anyone defeated |
 | `js/vrm.js` | Loads characters made in VRoid Studio (switched off) |
 | `js/render.js`, `js/hud.js` | Graphics, HUD |
