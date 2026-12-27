@@ -6,7 +6,7 @@
 // The host is the referee: who is in, on which team, when rounds start and who won.
 // Everything received is range-checked.
 (() => {
-  const C = TV.C, D = C.online, W = TV.World, VERSION = `7-${D.mapScale}`;
+  const C = TV.C, D = C.online, W = TV.World, VERSION = `8-${D.mapScale}`;
   const num = (v, lo, hi, or = 0) => (Number.isFinite(v) ? TV.clamp(v, lo, hi) : or);
   const whole = (v, lo, hi) => Math.floor(num(v, lo, hi, lo));
   const vec = (a, lim) => {
@@ -469,7 +469,7 @@
         | (r ? 32 | FACING.findIndex(([x, z]) => x === r.nx && z === r.nz) << 6 : 0); // older versions skip this one
       this.room.state([
         this.sent++, this.life, cut(this.time, 1000), cut(p.pos.x), cut(p.pos.y), cut(p.pos.z), cut(p.vel.x, 10), cut(p.vel.y, 10), cut(p.vel.z, 10),
-        cut(p.yaw, 1000), cut(p.pitch, 1000), f, p.weapon, p.slash, cut(Math.min(9, p.slashAge)), cut(Math.min(9, p.parryAge)), cut(p.guardEnd), Math.ceil(p.hp),
+        cut(p.viewYaw, 1000), cut(p.viewPitch, 1000), f, p.weapon, p.slash, cut(Math.min(9, p.slashAge)), cut(Math.min(9, p.parryAge)), cut(p.guardEnd), Math.ceil(p.hp),
         ...(g ? [cut(g.x, 10), cut(g.y, 10), cut(g.z, 10)] : []),
       ]);
     }

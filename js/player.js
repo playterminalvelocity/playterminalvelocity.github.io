@@ -24,7 +24,11 @@
       this.dashCharges = C.dash.charges; this.dashRe = 0;
       this.grapple = null; this.grappleCd = 0; this.swungT = 9; // time since the grapple let go
       this.weapon = GUN; this.switchT = 0;
-      this.ammo = this.gun.mag; this.fireCd = 0; this.reloadT = 0;
+      this.ammo = this.gun.mag; this.fireCd = 0; this.reloadT = 0; this.shotBuf = 0;
+      this.spray = 0; this.side = 1;    // shots in a row, and the side this spray swings to first
+      this.aim = { x: 0, y: 0 };        // where recoil sends the bullets, off from where you point, in radians
+      this.climb = { x: 0, y: 0 };      // and how far it has moved the camera
+      this.unsteady = 0;                // 1 in the air
       this.slash = 0; this.slashStep = 0; this.slashAge = 9; this.slashCd = 0; this.slashBuf = 0; this.comboT = 0; this.struck = true;
       this.swungAge = 9; // since the last slash began. slashAge forgets when you switch weapons
       this.parryAge = 9; this.parryT = 0; this.parryCd = 0; this.guardEnd = 0;
@@ -43,9 +47,13 @@
     get mult() { return force(this.speed); }
     // While the parry window is open you can't attack. The pose itself lingers a little longer.
     get guarding() { return this.parryT > 0; }
-    look() {
-      const c = Math.cos(this.pitch);
-      return { x: -Math.sin(this.yaw) * c, y: Math.sin(this.pitch), z: -Math.cos(this.yaw) * c };
+    // The middle of the screen
+    get viewYaw() { return this.yaw + this.climb.x; }
+    get viewPitch() { return TV.clamp(this.pitch + this.climb.y, -1.55, 1.55); }
+    look() { return this.along(this.viewYaw, this.viewPitch); }
+    along(yaw, pitch) {
+      const c = Math.cos(pitch);
+      return { x: -Math.sin(yaw) * c, y: Math.sin(pitch), z: -Math.cos(yaw) * c };
     }
     eyePos() { return { x: this.pos.x, y: this.pos.y + this.eye, z: this.pos.z }; }
     chest() { return { x: this.pos.x, y: this.pos.y + this.h * 0.65, z: this.pos.z }; }
@@ -381,9 +389,42 @@
 
     get ready() { return this.switchT <= 0 && !this.guarding && this.stunT <= 0 && !this.finish; }
 
+    // How far off the next shot can land by chance, in degrees
+    get stray() { const r = this.gun.recoil; return r.air * this.unsteady + (this.spray >= r.steady ? r.loose : 0); }
+
+    updateRecoil(dt) {
+      const r = this.gun.recoil, R = C.recoil, a = this.aim, v = this.climb;
+      const flying = !!this.grapple || !this.grounded && this.coyote <= 0;
+      this.unsteady = flying ? 1 : Math.max(0, this.unsteady - dt / R.land);
+      if (this.fireCd < this.gun.interval - r.rest) { // no shot for a while
+        const k = Math.exp(-dt * R.settle);
+        this.spray = Math.max(0, this.spray - r.back * dt);
+        a.x *= k; a.y *= k;
+      }
+      const k = 1 - Math.exp(-dt * R.follow);
+      v.x += (a.x * R.view - v.x) * k; v.y += (a.y * R.view - v.y) * k;
+    }
+
+    // Which way the next shot goes: straight, then up, then up and from side to side
+    recoil() {
+      const r = this.gun.recoil, deg = Math.PI / 180, n = Math.floor(this.spray) - r.steady + 1;
+      if (this.spray < 1) this.side = Math.random() < 0.5 ? -1 : 1;
+      if (n > 0) {
+        const swing = Math.max(0, n - 3);
+        this.aim.y = r.top * (1 - Math.exp(-r.climb * n / r.top)) * deg;
+        this.aim.x = this.side * r.sway * Math.sin(swing / r.every * 2 * Math.PI) * deg;
+      }
+      const off = this.stray * Math.sqrt(Math.random()) * deg, way = Math.random() * 2 * Math.PI;
+      this.spray++;
+      const pitch = TV.clamp(this.pitch + this.aim.y + Math.sin(way) * off, -1.55, 1.55);
+      return this.along(this.yaw + this.aim.x + Math.cos(way) * off / Math.max(0.2, Math.cos(pitch)), pitch);
+    }
+
     updateGun(input, dt, game) {
-      this.fireCd -= dt;
-      if (this.weapon !== GUN) return;
+      this.fireCd -= dt; this.shotBuf -= dt;
+      this.updateRecoil(dt);
+      if (this.weapon !== GUN) { this.shotBuf = 0; return; }
+      if (input.fireP) this.shotBuf = 0.12; // a click a moment too early still counts
       if (this.reloadT > 0) {
         this.reloadT -= dt;
         if (this.reloadT <= 0) { this.ammo = this.gun.mag; TV.emit('reloaded'); }
@@ -392,11 +433,11 @@
         this.reloadT = this.gun.reload;
         TV.emit('reload');
       }
-      if (!(input.fire || input.fireP) || !this.ready || this.fireCd > 0 || this.reloadT > 0 || this.ammo <= 0) return;
       const G = this.gun;
-      this.fireCd = G.interval;
+      if (!(this.shotBuf > 0 || input.fire && !G.tap) || !this.ready || this.fireCd > 0 || this.reloadT > 0 || this.ammo <= 0) return;
+      this.fireCd = G.interval; this.shotBuf = 0;
       this.ammo--;
-      game.onShot(game.bullets.spawn(this.eyePos(), this.look(), game.bulletSpeed || G.speed, G.damage * this.mult, 'player', null, G.head));
+      game.onShot(game.bullets.spawn(this.eyePos(), this.recoil(), game.bulletSpeed || G.speed, G.damage * this.mult, 'player', null, G.head));
       TV.emit('shot', { player: true });
     }
 

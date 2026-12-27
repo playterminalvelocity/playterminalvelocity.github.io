@@ -106,21 +106,23 @@
     const x = w / 2, y = h / 2, stunned = p.stunT > 0, tired = p.fatigueT > 0;
     if (stunned) shattered(p, x, y);
     else if (p.weapon === 0) {
-      const gap = 6 + Math.max(0, p.fireCd) * 40;
+      // As wide as the next shot could stray
+      const gap = 6 + Math.max(0, p.fireCd) * 40 + Math.tan(p.stray * Math.PI / 180) * h * (8 / 9) / Math.tan(TV.settings.fov * Math.PI / 360);
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) line(x + dx * gap, y + dy * gap, x + dx * (gap + 7), y + dy * (gap + 7));
     } else { // blade: a short arc showing reach
       arc(x, y, 12, Math.PI * 0.15, Math.PI * 0.85, INK, 2);
     }
     g.fillStyle = INK; g.fillRect(x - 1, y - 1, 2, 2);
 
-    // Brackets: the grapple will reach what you are looking at
+    // Brackets: the grapple will reach what you are looking at. That is nearly always so, and often it is somebody you are shooting at,
+    // so they are only a hint: thin, see-through and without the dark edge everything else has
     if (p.grapple || (p.grappleCd <= 0 && p.grappleTarget(match))) {
-      const r = p.grapple ? 17 : 22, c = p.grapple ? RED : INK;
-      for (const s of [-1, 1]) {
-        line(x + s * r, y - 7, x + s * r, y + 7, c);
-        line(x + s * r, y - 7, x + s * (r - 5), y - 7, c);
-        line(x + s * r, y + 7, x + s * (r - 5), y + 7, c);
-      }
+      const r = p.grapple ? 17 : 22;
+      g.save();
+      g.globalAlpha = p.grapple ? 0.5 : 0.28; g.strokeStyle = p.grapple ? RED : INK; g.lineWidth = 1.5;
+      g.beginPath();
+      for (const s of [-1, 1]) { g.moveTo(x + s * (r - 5), y - 7); g.lineTo(x + s * r, y - 7); g.lineTo(x + s * r, y + 7); g.lineTo(x + s * (r - 5), y + 7); }
+      g.stroke(); g.restore();
     } else if (missT > 0) text('OUT OF RANGE', x, y + 78 + under(p), 12, DIM, 'center');
 
     // Parry window ring. Thick while the timing would still be perfect.

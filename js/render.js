@@ -1403,7 +1403,7 @@
       roll = lerp(roll, quiet ? 0 : want, Math.min(1, dt * 9));
       shake = Math.max(0, shake - dt * 3.2);
       const sh = quiet ? 0 : shake * shake * 0.035;
-      cam.rotation.set(p.pitch + Math.sin(clock * 71) * sh, p.yaw + Math.sin(clock * 83) * sh, roll, 'YXZ');
+      cam.rotation.set(p.viewPitch + Math.sin(clock * 71) * sh, p.viewYaw + Math.sin(clock * 83) * sh, roll, 'YXZ');
       const wantFov = TV.settings.fov + (quiet ? 0 : TV.clamp((p.speed - 10) * 0.6, 0, 13));
       fovNow = lerp(fovNow, wantFov, Math.min(1, dt * 8));
       if (match.watch) follow(match.watch.bot, a);

@@ -22,10 +22,21 @@ TV.C = {
   speedDamage: { from: 9.5, to: 30, max: 2.5 },
 
   weapons: { switch: 0.28 },
+  // tap: one shot for each click. The rest of what recoil does, in degrees:
+  //   steady        this many shots in a row go exactly where you aim, with your feet on the ground
+  //   climb, top    after those, how much the next one rises, and where it levels off
+  //   sway, every   then it swings from side to side: how far, and how many shots there and back
+  //   loose, air    how far a shot can stray by chance: once it climbs, and in the air or on the grapple, from the first shot on
+  //   rest, back    seconds without a shot before it settles, and how many shots a second it forgets then
   guns: {
-    pistol: { name: 'PISTOL', damage: 18, speed: 150, interval: 0.17, mag: 10, reload: 0.8, head: 1.6 }, // fewer, heavier shots
-    rifle:  { name: 'RIFLE', damage: 11, speed: 150, interval: 0.1, mag: 24, reload: 1.25, head: 1.4 },  // steady fire, slow reload
+    pistol: { name: 'PISTOL', damage: 18, speed: 150, interval: 0.15, mag: 10, reload: 0.8, head: 1.6, tap: true, // fewer, heavier shots
+      recoil: { steady: 3, climb: 1.4, top: 6.5, sway: 1.4, every: 7, loose: 0.4, air: 4, rest: 0.24, back: 9 } },
+    rifle:  { name: 'RIFLE', damage: 11, speed: 150, interval: 0.1, mag: 24, reload: 1.25, head: 1.4, // steady fire, slow reload
+      recoil: { steady: 10, climb: 1.3, top: 6.5, sway: 2.4, every: 9, loose: 0.35, air: 5, rest: 0.16, back: 25 } },
   },
+  // view: how much of the climb the camera shows, the bullets go all the way. follow, settle: how fast it gets there and back.
+  // land: how long after landing until shots are steady again
+  recoil: { view: 0.5, follow: 26, settle: 9, land: 0.12 },
   // Two slashes that loop: left to right, then back again
   sword: { damage: [30, 38], range: 5, cone: 0.35, slash: 0.32, comboGap: 0.45, strikeAt: 0.07, lunge: 3 },
   // A slash at a staggered enemy pulls you in for a finishing blow
