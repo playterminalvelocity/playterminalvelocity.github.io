@@ -7,10 +7,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=202612261722">
-  <link rel="stylesheet" href="css/board.css?v=202612261722">
-  <link rel="stylesheet" href="css/goals.css?v=202612261722">
-  <link rel="stylesheet" href="css/crate.css?v=202612261722">
+  <link rel="stylesheet" href="css/style.css?v=202612261923">
+  <link rel="stylesheet" href="css/board.css?v=202612261923">
+  <link rel="stylesheet" href="css/goals.css?v=202612261923">
+  <link rel="stylesheet" href="css/crate.css?v=202612261923">
 </head>
 <body>
   <canvas id="view" tabindex="-1"></canvas>
@@ -197,7 +197,7 @@
         <div>
           <h3>Fight</h3>
           <dl class="keys">
-            <dt><kbd>Left click</kbd></dt><dd>Shoot, or slash with the blade</dd>
+            <dt><kbd>Left click</kbd></dt><dd>Shoot, or slash with the blade. Hold for the rifle, click for each pistol shot.</dd>
             <dt><kbd>F</kbd></dt><dd>Parry. Time it to send bullets back. Parry a blade, then slash to finish.</dd>
             <dt><kbd>Scroll</kbd><kbd>Q</kbd></dt><dd>Switch weapon, or press 1 and 2</dd>
             <dt><kbd>R</kbd></dt><dd>Reload</dd>
@@ -205,6 +205,12 @@
           </dl>
         </div>
       </div>
+      <h3>Recoil</h3>
+      <ul>
+        <li><b>On the ground:</b> the first second of rifle fire is steady, even while you run. Then it climbs and swings from side to side. Pull down, or let go for a moment.</li>
+        <li><b>In the air or on the grapple:</b> shots stray from the first one on. The crosshair shows how far.</li>
+        <li><b>Pistol:</b> three quick shots are steady, more than that climb.</li>
+      </ul>
       <h3>Instability</h3>
       <p>The bar at the top of the screen. Keep it low.</p>
       <ul>
@@ -288,44 +294,44 @@
     window.THREE = THREE;
     window.THREEX = { GLTFLoader, cloneSkinned, RoundedBoxGeometry, EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass };
   </script>
-  <script defer src="js/config.js?v=202612261722"></script>
-  <script defer src="js/world.js?v=202612261722"></script>
-  <script defer src="js/maps.js?v=202612261722"></script>
-  <script defer src="js/deadfall.js?v=202612261722"></script>
-  <script defer src="js/nav.js?v=202612261722"></script>
-  <script defer src="js/finishes.js?v=202612261722"></script>
-  <script defer src="js/looks.js?v=202612261722"></script>
-  <script defer src="js/store.js?v=202612261722"></script>
-  <script defer src="js/goals.js?v=202612261722"></script>
-  <script defer src="js/style.js?v=202612261722"></script>
-  <script defer src="js/player.js?v=202612261722"></script>
-  <script defer src="js/bullets.js?v=202612261722"></script>
-  <script defer src="js/vigil.js?v=202612261722"></script>
-  <script defer src="js/bots.js?v=202612261722"></script>
-  <script defer src="js/rival.js?v=202612261722"></script>
-  <script defer src="js/match.js?v=202612261722"></script>
-  <script defer src="js/net.js?v=202612261722"></script>
-  <script defer src="js/online.js?v=202612261722"></script>
-  <script defer src="js/audio.js?v=202612261722"></script>
-  <script defer src="js/music.js?v=202612261722"></script>
-  <script defer src="js/figures.js?v=202612261722"></script>
-  <script defer src="js/clothes.js?v=202612261722"></script>
-  <script defer src="js/heads.js?v=202612261722"></script>
-  <script defer src="js/crew.js?v=202612261722"></script>
-  <script defer src="js/wings.js?v=202612261722"></script>
-  <script defer src="js/nocturne.js?v=202612261722"></script>
-  <script defer src="js/stance.js?v=202612261722"></script>
-  <script defer src="js/weapons.js?v=202612261722"></script>
-  <script defer src="js/vrm.js?v=202612261722"></script>
-  <script defer src="js/avatars.js?v=202612261722"></script>
-  <script defer src="js/corpses.js?v=202612261722"></script>
-  <script defer src="js/winter.js?v=202612261722"></script>
-  <script defer src="js/vault.js?v=202612261722"></script>
-  <script defer src="js/render.js?v=202612261722"></script>
-  <script defer src="js/hud.js?v=202612261722"></script>
-  <script defer src="js/crate.js?v=202612261722"></script>
-  <script defer src="js/wardrobe.js?v=202612261722"></script>
-  <script defer src="js/board.js?v=202612261722"></script>
-  <script defer src="js/game.js?v=202612261722"></script>
+  <script defer src="js/config.js?v=202612261923"></script>
+  <script defer src="js/world.js?v=202612261923"></script>
+  <script defer src="js/maps.js?v=202612261923"></script>
+  <script defer src="js/deadfall.js?v=202612261923"></script>
+  <script defer src="js/nav.js?v=202612261923"></script>
+  <script defer src="js/finishes.js?v=202612261923"></script>
+  <script defer src="js/looks.js?v=202612261923"></script>
+  <script defer src="js/store.js?v=202612261923"></script>
+  <script defer src="js/goals.js?v=202612261923"></script>
+  <script defer src="js/style.js?v=202612261923"></script>
+  <script defer src="js/player.js?v=202612261923"></script>
+  <script defer src="js/bullets.js?v=202612261923"></script>
+  <script defer src="js/vigil.js?v=202612261923"></script>
+  <script defer src="js/bots.js?v=202612261923"></script>
+  <script defer src="js/rival.js?v=202612261923"></script>
+  <script defer src="js/match.js?v=202612261923"></script>
+  <script defer src="js/net.js?v=202612261923"></script>
+  <script defer src="js/online.js?v=202612261923"></script>
+  <script defer src="js/audio.js?v=202612261923"></script>
+  <script defer src="js/music.js?v=202612261923"></script>
+  <script defer src="js/figures.js?v=202612261923"></script>
+  <script defer src="js/clothes.js?v=202612261923"></script>
+  <script defer src="js/heads.js?v=202612261923"></script>
+  <script defer src="js/crew.js?v=202612261923"></script>
+  <script defer src="js/wings.js?v=202612261923"></script>
+  <script defer src="js/nocturne.js?v=202612261923"></script>
+  <script defer src="js/stance.js?v=202612261923"></script>
+  <script defer src="js/weapons.js?v=202612261923"></script>
+  <script defer src="js/vrm.js?v=202612261923"></script>
+  <script defer src="js/avatars.js?v=202612261923"></script>
+  <script defer src="js/corpses.js?v=202612261923"></script>
+  <script defer src="js/winter.js?v=202612261923"></script>
+  <script defer src="js/vault.js?v=202612261923"></script>
+  <script defer src="js/render.js?v=202612261923"></script>
+  <script defer src="js/hud.js?v=202612261923"></script>
+  <script defer src="js/crate.js?v=202612261923"></script>
+  <script defer src="js/wardrobe.js?v=202612261923"></script>
+  <script defer src="js/board.js?v=202612261923"></script>
+  <script defer src="js/game.js?v=202612261923"></script>
 </body>
 </html>

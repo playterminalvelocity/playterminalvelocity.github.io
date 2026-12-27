@@ -12,7 +12,7 @@ A fast browser FPS. The faster you move, the harder you hit.
 | Space | Jump. Hold it against a wall to wall run; let go to kick off. |
 | Shift | Dash (two charges) |
 | Ctrl (hold) | Slide, or crouch when you are slow or still. C works too. |
-| Left click | Attack: the gun fires, the blade slashes in a two-hit combo |
+| Left click | Attack: the rifle fires while you hold it, the pistol once for each click, the blade slashes in a two-hit combo |
 | Left click on a staggered or destabilized enemy, blade out | Finisher: rush in and execute |
 | Right click (hold) | Grapple, fired from the left hand |
 | F | Parry. Sends bullets back and refills ammo. Parrying a blade staggers its owner. Missing makes you unstable, see below. |
@@ -26,6 +26,19 @@ In practice mode, B changes which enemy you practise against, including the boss
 **Waves:** Kestrel, the boss, arrives every fifth wave. Beat Kestrel once and the whole kit is yours in the locker, or buy it in the store. Your style rank (Drift, Surge, Sever, Mach, Terminal) multiplies your score. Repeating the same trick earns less.
 
 **Ctrl+W:** browsers close the tab on Ctrl+W, which is easy to hit while sliding. With "Play fullscreen" on (the default), Chrome and Edge hand those keys to the game instead. In Firefox the browser asks before closing. Outside fullscreen, Ctrl+Tab also switches browser tabs, so let go of the slide before opening the scoreboard.
+
+## Recoil
+
+| | Rifle | Pistol |
+| --- | --- | --- |
+| Steady, with your feet on the ground, even running or sliding | The first 10 shots, about a second | The first 3 quick shots |
+| After that | Climbs about 5 degrees, then swings from side to side, first left or first right by chance | Climbs with every quick shot, and swings a little |
+| Steady again after a full spray | Under a second without firing | About a second |
+| In the air, on a wall or on the grapple | Up to 5 degrees off, from the first shot | Up to 4 degrees off, from the first shot |
+
+The camera shows half of the climb and the bullets go all the way, so pull down further than it looks. The crosshair opens as wide as the next shot could stray. Shots are steady again a moment after landing. Enemies in solo waves aim as before.
+
+To change any of this, edit `recoil` in `js/config.js`, once for each gun and once for how the camera moves.
 
 ## Instability
 
