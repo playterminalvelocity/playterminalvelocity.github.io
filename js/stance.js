@@ -203,6 +203,8 @@
     if (fingers) back.addScaledVector(y, -back.dot(y)).normalize(); else y.addScaledVector(back, -y.dot(back)).normalize();
     return { arm, elbow, hand: arm.clone().multiply(elbow).invert().multiply(turned(y.clone().cross(back), y)) };
   }
+  // Where the thumb of an open hand points, from its fingers (6 to 8) and the way its palm faces (9 to 11)
+  const facing = (q, n) => { const k = n === 'L' ? 1 : -1, [x, y, z] = [q[6], q[7], q[8]], [u, v, w] = [q[9], q[10], q[11]]; return [k * (v * z - w * y), k * (w * x - u * z), k * (u * y - v * x)]; };
   const KEEP = ['rig', 'chest', 'head', 'armL', 'armR', 'elbowL', 'elbowR', 'handL', 'handR', 'legL', 'legR', 'kneeL', 'kneeR', 'footL', 'footR'];
 
   // Leaning towards (x, z) by the length of that, after turning left by `turn`
@@ -283,7 +285,9 @@
     inverse.copy(chest).invert(); // from here on, into the chest's space
 
     // The head stays level, and the neck takes half the bend
-    j.head.quaternion.copy(inverse).multiply(headWas.slerp(spare.setFromAxisAngle(X, (b.pitch || 0) * 0.7 - low.nose), w));
+    headWas.slerp(spare.setFromAxisAngle(X, (b.pitch || 0) * 0.7 - low.nose), w);
+    if (low.jig > 0.001) { const { yaw, chin, tip } = low.dance; headWas.slerp(line.setFromAxisAngle(UP, yaw).multiply(spare.setFromAxisAngle(X, chin)).multiply(spare.setFromAxisAngle(d.set(0, 0, 1), -tip)), low.jig); }
+    j.head.quaternion.copy(inverse).multiply(headWas);
     const up = j.head.position.y;
     j.head.position.lerp(d.set(0, 0.22, 0).applyQuaternion(spare.identity().slerp(j.head.quaternion, 0.5)).add(e.set(0, up - 0.22, 0)), w);
 
@@ -306,6 +310,12 @@
       const A = ARMS[n], w = low.flung, lift = k * (0.32 * low.kick + 0.065 * Math.sin(low.rock * 2.3 + k)); // flies up, and sinks back
       j[`arm${n}`].quaternion.slerp(line.copy(inverse).multiply(spare.setFromAxisAngle(d.set(0, 0, 1), lift)).multiply(A.arm), w);
       j[`elbow${n}`].quaternion.slerp(A.elbow, w); j[`hand${n}`].quaternion.slerp(low.grips[n] ? spare.identity() : A.hand, w); // a gun stays in line with the arm
+    }
+    if (low.jig > 0.001) for (const n of ['R', 'L']) { // dancing: see emotes.js
+      if (n === 'L' && b.rope) continue;
+      const q = low.dance[n], A = armOf(q.slice(0, 3), q.slice(3, 6), q.slice(6, 9), facing(q, n));
+      j[`arm${n}`].quaternion.slerp(line.copy(inverse).multiply(A.arm), low.jig);
+      j[`elbow${n}`].quaternion.slerp(A.elbow, low.jig); j[`hand${n}`].quaternion.slerp(A.hand, low.jig);
     }
     low.hips.copy(hips); low.pelvis.copy(pelvis); low.chest.copy(chest);
     a.copy(DOWN).applyQuaternion(chest).applyQuaternion(spare.copy(headWas).invert()); // the line of the back, as the head sees it
@@ -340,7 +350,7 @@
   }
   // What they are doing with it, worked out before the pose
   function carry(s, v, b, dt) {
-    const on = b.type === 'remote' && !!v.loadout && v.loadout.gun === 'rifle' && b.weapon === 0 && !(b.parryAge < b.guardEnd) && b.state !== 'stagger' && !b.reeling;
+    const on = b.type === 'remote' && !!v.loadout && v.loadout.gun === 'rifle' && b.weapon === 0 && !(b.parryAge < b.guardEnd) && b.state !== 'stagger' && !b.reeling && !b.emote;
     if (!on && s.both < 0.001) { s.both = s.fore = s.bow = s.clip = s.mag = s.pull = s.sag = 0; return false; }
     const up = Math.min(b.pitch || 0, b.rope ? 0.15 : 2) - s.nose; // looking up a rope doesn't drag it up too
     s.aim = on && s.both > 0.01 ? ease(s.aim, up, 30, dt) : up;
@@ -356,7 +366,7 @@
   // What cloth and feathers could sink into: the floor, and the wall they are on. Planes in their own space: which way each faces, and how far it is from between their feet
   function solid(s) {
     s.planes.length = 0;
-    if (s.fly < 0.5 && (s.w > 0.02 || s.flung > 0.02 || Math.abs(s.rx) + Math.abs(s.rz) > 0.2)) s.planes.push([-s.rx, 1, -s.rz, -0.015]);
+    if (s.fly < 0.5 && (s.w > 0.02 || s.flung > 0.02 || s.jig > 0.02 || Math.abs(s.rx) + Math.abs(s.rz) > 0.2)) s.planes.push([-s.rx, 1, -s.rz, -0.015]);
     if (s.wall > 0.3) s.planes.push([-s.wx, 0, -s.wz, GAP - 0.03]);
   }
   // The same planes, as something hanging on one of their joints sees them
@@ -385,6 +395,9 @@
     return { x, z: Math.asin(clamp(d.x, -1, 1)), sx, sz };
   }
 
+  // How short the tails of a coat have to be to stay off the floor when somebody dips on their feet
+  const gathered = (v, g) => clamp((v.low.hips.y - 0.02) / length(g), 0.85, 1);
+
   // Angles that let something hang straight down when the hips lean, or the chest
   function plumb(v, from = v.low.pelvis) {
     d.copy(DOWN).applyQuaternion(spare.copy(from).invert());
@@ -392,20 +405,24 @@
   }
 
   // ---------- Every frame ----------
+  function unbend(s, j) {
+    if (!s.kept) return;
+    for (const n of KEEP) j[n].rotation.copy(s.kept[n]);
+    j.rig.position.set(0, s.kept.y, 0); j.head.position.copy(s.kept.at);
+    s.kept = null;
+  }
+  // Forget what somebody was up to, for a figure nobody sees for a while
+  function rest(v) { unbend(v.low, v.joints); v.low = null; }
   // Before the standing pose: put back what it left last time, and see what they are up to now
   function track(v, b, dt) {
     if (!T) init();
     const s = v.low || (v.low = {
-      w: 0, slide: 0, air: 0, wall: 0, nx: 1, nz: 0, wx: -1, wz: 0, climb: 0, at: [0, 0, 0, 0, 0, 0, 0, 0], go: 0, way: 0, lead: -1, side: -1, step: 0, free: 1, kept: null, nape: 0, knee: { L: 0, R: 0 }, hips: new T.Vector3(), pelvis: new T.Quaternion(), chest: new T.Quaternion(),
+      w: 0, slide: 0, air: 0, wall: 0, nx: 1, nz: 0, wx: -1, wz: 0, climb: 0, at: [0, 0, 0, 0, 0, 0, 0, 0, 0], go: 0, way: 0, lead: -1, side: -1, step: 0, free: 1, kept: null, nape: 0, knee: { L: 0, R: 0 }, hips: new T.Vector3(), pelvis: new T.Quaternion(), chest: new T.Quaternion(),
       run: 0, plant: 1, fly: 0, dash: 0, fall: 0, dip: 0, vy: 0, hop: 1, brace: 0, speed: 0, tx: 0, tz: 0, far: 0, x: 0, z: -1, rev: 0, back: 0, turn: 0, sx: 0, sz: 0, px: 0, pz: 0,
-      reel: 0, flung: 0, kick: 0, rock: 0, grips: {}, planes: [], rope: false, gx: 0, gz: 0, rx: 0, rz: 0, lie: 0, nose: 0,
+      reel: 0, flung: 0, kick: 0, rock: 0, jig: 0, emote: null, beat: 0, dance: null, grips: {}, planes: [], rope: false, gx: 0, gz: 0, rx: 0, rz: 0, lie: 0, nose: 0,
       both: 0, fore: 0, aim: 0, bow: 0, clip: 0, mag: 0, pull: 0, sag: 0,
     }), j = v.joints;
-    if (s.kept) {
-      for (const n of KEEP) j[n].rotation.copy(s.kept[n]);
-      j.rig.position.set(0, s.kept.y, 0); j.head.position.copy(s.kept.at);
-      s.kept = null;
-    }
+    unbend(s, j);
     const down = b.h < 1.5, vx = b.vel.x, vz = b.vel.z, sp = Math.hypot(vx, vz), cos = Math.cos(b.yaw), sin = Math.sin(b.yaw);
     const fresh = s.w < 0.03, still = s.run < 0.03;
     if (fresh && still) s.knee.L = s.knee.R = 0;
@@ -452,6 +469,8 @@
     s.fly = ramp(3, !b.grounded, b.grounded ? 0.12 : 0.14, still); s.dash = ramp(4, b.grounded && sp > 18, 0.09, still);
     if (reel) { if (!s.at[7]) { s.kick = b.brokenT > 0.3 ? 0 : 1; s.rock = 0; } s.kick *= Math.exp(-dt / 0.17); }
     s.rock += dt; s.reel = ramp(7, reel, reel ? 0.1 : 0.24);
+    if (b.emote) { s.emote = b.emote.id; s.beat = b.emote.t; } else s.beat += dt; // it goes on in time while they are getting out of it
+    s.jig = ramp(8, b.emote, b.emote ? 0.22 : 0.2);
     const want = b.state === 'lunge' || reel ? 0 : b.grounded ? Math.max(smooth(s.speed / 1.3), smooth(s.dip * 20)) : 1;
     s.at[5] += clamp(want - s.at[5], -dt / 0.16, dt / 0.13); s.run = smooth(s.at[5]);
     // Leaning into it as they speed up, and back as they stop
@@ -469,26 +488,27 @@
 
   // After it: bend that into whatever they are doing
   function pose(v, b) {
-    const s = v.low, j = v.joints, feet = s.w + (1 - s.w) * s.run, all = 1 - (1 - feet) * (1 - (s.flung = s.reel * (1 - s.w)));
+    const s = v.low, j = v.joints, feet = s.w + (1 - s.w) * s.run, up = 1 - (1 - feet) * (1 - (s.flung = s.reel * (1 - s.w))), all = 1 - (1 - up) * (1 - s.jig);
     solid(s);
     if (all < 0.001) { s.pelvis.identity(); s.chest.identity(); }
     if (all < 0.001 && s.both < 0.001) return;
     s.kept = { y: j.rig.position.y, at: j.head.position.clone() };
     for (const n of KEEP) s.kept[n] = j[n].rotation.clone();
-    if (all >= 0.001) whole(v, b, all, feet);
+    if (all >= 0.001) whole(v, b, all, up, feet);
     if (s.both >= 0.001) shoulder(v, s.aim, s.both, Math.min(s.both, s.fore), s.mag, s.pull, s.sag);
   }
-  function whole(v, b, all, feet) {
+  function whole(v, b, all, up, feet) {
     const s = v.low, j = v.joints;
-    const up = s.w > 0.999 || s.run < 0.001 ? null : upright(s, j.legL.position.y, legs(j));
-    let P = s.w < 0.001 ? up : s.slide > 0.995 ? null : crouching(s.way, s.go, s.step);
+    const run = s.w > 0.999 || s.run < 0.001 ? null : upright(s, j.legL.position.y, legs(j));
+    let P = s.w < 0.001 ? run : s.slide > 0.995 ? null : crouching(s.way, s.go, s.step);
     if (s.w >= 0.001) {
       if (P && s.air > 0.005) P = blend(P, tucked(s.way, s.go, s.lead), s.air);
       if (s.slide > 0.005) { const S = sliding(s.way, s.lead); P = P ? blend(P, S, s.slide) : S; }
-      if (up) P = { ...blend(up, P, s.w / feet), hand: P.hand };
+      if (run) P = { ...blend(run, P, s.w / feet), hand: P.hand };
     }
     if (s.wall > 0.005) { const W = walling(s, j.legL.position.y, legs(j)); P = !P || s.wall > 0.995 ? W : { ...blend(P, W, s.wall), hand: P.hand ? blend(P.hand, W.hand, s.wall) : W.hand }; }
-    if (!P || s.flung > 0.001) { const R = reeling(s, j.legL.position.y, legs(j)); P = P ? { ...blend(R, P, 1 - s.flung / all), hand: P.hand } : R; }
+    if (!P && s.jig <= 0.001 || s.flung > 0.001) { const R = reeling(s, j.legL.position.y, legs(j)); P = P ? { ...blend(R, P, 1 - s.flung / up), hand: P.hand } : R; }
+    if (s.jig > 0.001) { const D = s.dance = TV.Emotes.pose(s.emote, s.beat, j.legL.position.y, legs(j)); P = P ? { ...blend(D.body, P, 1 - s.jig / all), hand: P.hand } : D.body; }
     fit(v, b, P, all, P.hand ? s.free * Math.max(s.w, s.wall) : 0); // on their feet the free hand has nowhere to be
   }
   function upright(s, tall, size) {
@@ -498,5 +518,5 @@
     return P;
   }
 
-  TV.Stance = { track, pose, shoulder, hang, plumb, against };
+  TV.Stance = { track, rest, pose, shoulder, hang, gathered, plumb, against };
 })();

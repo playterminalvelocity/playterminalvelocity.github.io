@@ -1,6 +1,6 @@
 // Player movement and weapons. Driven only by an input object and a timestep.
 (() => {
-  const C = TV.C, W = TV.World, M = C.move, WR = C.wallRun, P = C.parry, F = C.finisher, K = C.clash, I = C.instability;
+  const C = TV.C, W = TV.World, M = C.move, WR = C.wallRun, P = C.parry, F = C.finisher, K = C.clash, I = C.instability, E = C.emote;
   const GUN = 0, BLADE = 1;
   // What speed is worth: 1 when slow, up to speedDamage.max
   const force = (speed) => { const s = C.speedDamage; return 1 + TV.clamp((speed - s.from) / (s.to - s.from), 0, 1) * (s.max - 1); };
@@ -39,6 +39,8 @@
       this.fatigueT = 0;                  // can't parry
       this.stunT = -9;                    // destabilized: can't attack or parry
       this.clashAge = 9;                  // since something threw your blade back
+      this.emote = null;                  // dancing: { id, t: for how long, yaw: which way your body faces, from, to: how far round you the camera goes by itself, held: until the mouse turned it }
+      this.emoteBuf = 0; this.spin = 0;   // G was pressed a moment ago, and how far your body still has to turn to where you look, after a dance
     }
 
     get first() { return this.loadout.first === 'gun' ? GUN : BLADE; }
@@ -54,6 +56,8 @@
     // The middle of the screen
     get viewYaw() { return this.yaw + this.climb.x; }
     get viewPitch() { return TV.clamp(this.pitch + this.climb.y, -1.55, 1.55); }
+    // Which way the others see you facing
+    get bodyYaw() { return this.emote ? this.emote.yaw : this.viewYaw + this.spin; }
     look() { return this.along(this.viewYaw, this.viewPitch); }
     along(yaw, pitch) {
       const c = Math.cos(pitch);
@@ -84,6 +88,7 @@
       this.swungT += dt; this.safeT -= dt;
       this.updateBalance(input, dt);
       if (this.grounded) this.coyote = M.coyote;
+      this.updateEmote(input, dt);
       if (input.jumpP) this.jumpBuf = M.jumpBuffer;
       if (this.dashCharges < C.dash.charges) {
         this.dashRe += dt;
@@ -359,7 +364,7 @@
 
     // why: 'clash', or 'parried' when somebody turned your slash
     destabilize(why) {
-      this.calm();
+      this.calm(); this.endEmote();
       this.stunT = I.broken; if (why === 'parried') this.clashAge = 0;
       this.parryT = 0; this.caught = true; this.guardEnd = Math.min(this.guardEnd, this.parryAge);
       this.finish = null; this.safeT = 0; this.slashBuf = 0; this.struck = true;
@@ -374,6 +379,49 @@
       this.grounded = false; this.coyote = 0;
       this.dashT = 0; this.endWallRun();
       if (this.grapple && this.grapple.bot) this.endGrapple(false);
+    }
+
+    // ---------- Emotes ----------
+    // G starts one and G ends it, and so does anything else you do, or anyone does to you. You have to stand still, with nothing in
+    // progress. If you are still running, it waits a moment for you to stop
+    updateEmote(input, dt) {
+      const e = this.emote, acts = ['f', 's', 'jump', 'jumpP', 'slide', 'dashP', 'grapple', 'grappleP', 'fire', 'fireP', 'parryP', 'reloadP', 'cycle'].some((k) => input[k]) || input.slot >= 0 || !!this.wish;
+      const able = this.coyote > 0 && !this.crouched && this.stunT <= 0 && !this.finish && !this.grapple && this.dashT <= 0;
+      this.emoteBuf -= dt; this.spin *= Math.exp(-dt * 18);
+      if (e) {
+        e.t += dt; this.switchT = C.weapons.switch; // both hands are empty, and your weapon comes up again afterwards
+        if (!input.emoteP && !acts && able) return;
+        this.endEmote();
+        if (input.fireP) this.slashBuf = this.shotBuf = C.weapons.switch + 0.06; // that click still counts
+        return;
+      }
+      if (input.emoteP) this.emoteBuf = E.wait;
+      if (this.emoteBuf <= 0 || acts || !able || this.flatSpeed > E.speed || this.guarding || this.slashAge < 0.3) return;
+      this.emoteBuf = 0; this.reloadT = 0; this.comboT = 0; this.struck = true;
+      this.emote = { id: 'jiggy', t: 0, yaw: this.viewYaw, from: 0, to: 0, held: false }; this.planRound();
+      TV.emit('emote', { id: this.emote.id });
+    }
+
+    // The camera goes from behind you round to your front, on the side where it gets further without losing sight of you. If there is
+    // no room behind you, it starts where there is
+    planRound() {
+      const e = this.emote, eye = this.eyePos(), at = { x: eye.x, y: eye.y - E.drop, z: eye.z };
+      const sees = (k) => W.backOff(at, this.viewYaw + E.front * k, this.viewPitch + (E.level - this.viewPitch) * Math.abs(k) - E.tilt, E.away) >= E.room;
+      let best = 0;
+      for (const side of [1, -1]) {
+        let from = 0; while (from <= 1 && !sees(side * from)) from += 0.05;
+        let to = from; while (to < 1 && sees(side * (to + 0.05))) to += 0.05;
+        if (from <= 1 && to - from / 2 > best + 0.1) { best = to - from / 2; e.from = side * from; e.to = side * to; }
+      }
+    }
+    // How far round it is now, and which way
+    get round() { const e = this.emote; if (!e || e.held) return 0; const k = TV.clamp((e.t - E.behind) / E.glide, 0, 1); return e.from + (e.to - e.from) * k * k * (3 - 2 * k); }
+    // From now on you turn it, starting from wherever it is
+    hold() { const k = this.round; this.yaw += E.front * k; this.pitch += (E.level - this.pitch) * Math.abs(k); this.emote.held = true; }
+    endEmote() {
+      if (!this.emote) return;
+      const turn = this.emote.yaw - this.viewYaw;
+      this.spin = Math.atan2(Math.sin(turn), Math.cos(turn)); this.emote = null; this.emoteBuf = 0;
     }
 
     // ---------- Weapons ----------
@@ -446,7 +494,7 @@
       this.fireCd -= dt; this.shotBuf -= dt;
       this.updateRecoil(dt);
       if (this.weapon !== GUN) { this.shotBuf = 0; return; }
-      if (input.fireP) this.shotBuf = 0.12; // a click a moment too early still counts
+      if (input.fireP) this.shotBuf = Math.max(this.shotBuf, 0.12); // a click a moment too early still counts
       if (this.reloadT > 0) {
         this.reloadT -= dt;
         if (this.reloadT <= 0) { this.ammo = this.gun.mag; TV.emit('reloaded'); }
@@ -505,7 +553,7 @@
       this.slashAge += dt; this.swungAge += dt; this.slashCd -= dt; this.slashBuf -= dt; this.comboT -= dt;
       if (this.weapon !== BLADE) return;
       const S = this.blade, kind = this.loadout.blade;
-      if (input.fireP) this.slashBuf = 0.15;
+      if (input.fireP) this.slashBuf = Math.max(this.slashBuf, 0.15);
       if ((this.slashBuf > 0 || input.fire) && this.slashCd <= 0 && this.ready) {
         const open = this.finishTarget(game);
         if (open) { this.startFinish(open); return; }

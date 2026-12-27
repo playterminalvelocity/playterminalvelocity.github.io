@@ -1,7 +1,7 @@
 // Rules of a match: waves, bosses, scoring, damage. No input, menus or graphics in here.
 (() => {
   const C = TV.C, W = TV.World, VIGIL = { name: 'The Vigil' };
-  const IDLE = { f: 0, s: 0, jump: false, jumpP: false, slide: false, dashP: false, grapple: false, grappleP: false, fire: false, fireP: false, parryP: false }; // hands off
+  const IDLE = { f: 0, s: 0, jump: false, jumpP: false, slide: false, dashP: false, grapple: false, grappleP: false, fire: false, fireP: false, parryP: false, emoteP: false }; // hands off
 
   class Match {
     constructor(mode, look = {}, map = 'runway') {
@@ -186,7 +186,7 @@
     hurtPlayer(damage, from, source = { way: 'fall' }) {
       const p = this.player;
       if (p.dead || p.safeT > 0) return;
-      TV.emit('hurt', { damage, from });
+      p.endEmote(); TV.emit('hurt', { damage, from });
       if (this.mode === 'practice') return;
       this.style.hurt();
       p.hp = Math.max(0, p.hp - damage);
@@ -204,7 +204,7 @@
     // Back to the start
     sendBack(why) {
       const p = this.player, s = this.home || W.spawns[0];
-      p.endGrapple(false); p.finish = null; p.safeT = 0;
+      p.endGrapple(false); p.endEmote(); p.finish = null; p.safeT = 0;
       p.pos = { x: s.x, y: s.y, z: s.z }; p.prev = { ...p.pos };
       p.vel = { x: 0, y: 0, z: 0 }; p.dashT = 0; p.yaw = s.yaw; p.pitch = 0;
       if (why) TV.emit('callout', { text: why, tone: 'warn' });

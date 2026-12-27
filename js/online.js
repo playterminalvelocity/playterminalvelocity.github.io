@@ -6,7 +6,7 @@
 // The host is the referee: who is in, on which team, when rounds start and who won.
 // Everything received is range-checked.
 (() => {
-  const C = TV.C, D = C.online, W = TV.World, VERSION = `10-${D.mapScale}`;
+  const C = TV.C, D = C.online, W = TV.World, VERSION = `11-${D.mapScale}`;
   const num = (v, lo, hi, or = 0) => (Number.isFinite(v) ? TV.clamp(v, lo, hi) : or);
   const whole = (v, lo, hi) => Math.floor(num(v, lo, hi, lo));
   const vec = (a, lim) => {
@@ -20,7 +20,7 @@
   const arr = (v) => [v.x, v.y, v.z].map((n) => Math.round(n * 1000) / 1000);
   const cut = (n, k = 100) => Math.round(n * k) / k;
   const cleanName = (s) => (typeof s === 'string' ? s : '').normalize('NFC').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Nameless';
-  const { IDLE } = TV.Match, KITS = Object.values(C.loadouts);
+  const { IDLE } = TV.Match, KITS = Object.values(C.loadouts), EMOTES = Object.keys(TV.Emotes.LIST);
   const OPEN = ['wait', 'soon', 'over']; // phases when you can join in without waiting for the next round
   const FACING = [[1, 0], [-1, 0], [0, 1], [0, -1]]; // the ways a wall can face
   const NOBODY = { host: true, me: 0, links: new Map(), event() {}, send() {}, state() {}, drop() {}, close() {} };
@@ -38,6 +38,7 @@
       this.weapon = 0; this.slash = 0; this.slashAge = 9; this.parryAge = 9; this.guardEnd = 0; this.shotAge = 9; this.rope = null;
       this.wall = null; // the way the wall they are running along faces
       this.brokenT = 9; this.slowest = 9; this.running = false; // destabilized: for how long, the slowest they have gone since, and whether they are on the move
+      this.emote = null; this.dance = null; // dancing: { id, t: for how long }, and the same with from, when it began by their own clock
       this.buf = []; this.off = null; this.last = -1; this.aim = { x: 0, y: 0, z: -1 };
     }
     get blade() { return C.blades[this.loadout.blade]; }
@@ -79,6 +80,8 @@
       this.parryAge = num(d[15], 0, 9, 9); this.guardEnd = num(d[16], 0, 9);
       this.hp = num(d[17], 0, D.hp);
       this.rope = d.length > 20 ? vec(d.slice(18, 21), 200) : null;
+      const id = d.length === 20 ? EMOTES[whole(d[18], 0, EMOTES.length - 1)] : null, from = t - num(d[19], 0, 1e5);
+      if (!id) this.dance = null; else if (!this.dance || this.dance.id !== id || Math.abs(this.dance.from - from) > 0.1) this.dance = { id, from };
     }
 
     tick(dt, game) {
@@ -104,6 +107,7 @@
       const turn = c.yaw - a.yaw;
       this.yaw = a.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
       this.pitch = a.pitch + (c.pitch - a.pitch) * k;
+      this.emote = this.dance && at >= this.dance.from ? { id: this.dance.id, t: at - this.dance.from } : null;
       if (Math.hypot(this.pos.x - this.prev.x, this.pos.y - this.prev.y, this.pos.z - this.prev.z) > 4) this.prev = { ...this.pos }; // respawned
     }
   }
@@ -468,7 +472,7 @@
         if (!this.teams && this.me.in && this.fighting && this.downT >= this.rules.respawn) { this.me.alive = true; this.place(); }
       }
       this.bots = this.enemies.filter((q) => !q.bot.dead).map((q) => q.bot);
-      super.tick(still ? { ...input, ...IDLE } : input, dt);
+      super.tick(still ? { ...input, ...IDLE, emoteP: input.emoteP } : input, dt); // nothing to be won by dancing, so that is always allowed
       if (outside && !this.askT) this.place(); // out of time
       if (this.sendT <= 0) { this.sendT = D.sendRate; if (this.me.in && !this.player.dead && !this.outside) this.sendState(); }
       if (this.pingT <= 0) {
@@ -480,13 +484,13 @@
     }
 
     sendState() {
-      const p = this.player, g = p.grapple, r = p.wallRun;
+      const p = this.player, g = p.grapple, r = p.wallRun, e = p.emote;
       const f = (p.grounded ? 1 : 0) | (p.sliding ? 2 : 0) | (p.crouched ? 4 : 0) | (p.stunT > 0 ? 8 : 0) | (p.reloadT > 0 ? 16 : 0)
         | (r ? 32 | FACING.findIndex(([x, z]) => x === r.nx && z === r.nz) << 6 : 0) | KITS.indexOf(p.loadout) << 8;
       this.room.state([
         this.sent++, this.life, cut(this.time, 1000), cut(p.pos.x), cut(p.pos.y), cut(p.pos.z), cut(p.vel.x, 10), cut(p.vel.y, 10), cut(p.vel.z, 10),
-        cut(p.viewYaw, 1000), cut(p.viewPitch, 1000), f, p.weapon, p.slash, cut(Math.min(9, p.slashAge)), cut(Math.min(9, p.parryAge)), cut(p.guardEnd), Math.ceil(p.hp),
-        ...(g ? [cut(g.x, 10), cut(g.y, 10), cut(g.z, 10)] : []),
+        cut(p.bodyYaw, 1000), e ? 0 : cut(p.viewPitch, 1000), f, p.weapon, p.slash, cut(Math.min(9, p.slashAge)), cut(Math.min(9, p.parryAge)), cut(p.guardEnd), Math.ceil(p.hp),
+        ...(g ? [cut(g.x, 10), cut(g.y, 10), cut(g.z, 10)] : e ? [EMOTES.indexOf(e.id), cut(e.t, 1000)] : []), // never both
       ]);
     }
 
@@ -553,7 +557,7 @@
     hurtPlayer(damage, from, how = {}, by = null) {
       const p = this.player;
       if (p.dead || p.safeT > 0 || this.phase === 'over') return;
-      TV.emit('hurt', { damage, from });
+      p.endEmote(); TV.emit('hurt', { damage, from });
       if (!this.fighting) return; // warm-up
       p.hp = Math.max(0, p.hp - damage);
       if (p.hp > 0) {

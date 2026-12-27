@@ -158,10 +158,10 @@
     tube(b, [at(0.012, 0.016, 0.034), at(-0.012, 0.028, 0.026), at(-0.026, 0.034, 0.004), at(-0.026, 0.034, -0.02)], (t) => (t > 0.9 ? 0.006 : 0.0118 - t * 0.002) * k, { seg: 6, color, uv: [0, 0], m, normal: V(0, 1, 0) });
   }
 
-  // The left one open with its fingers spread, as when someone is thrown off balance. They point down the arm (-Y), the thumb
-  // is in front (-Z) and the back of it outwards
-  function spread(b, color, k = 1, palm = color) {
-    const at = (q, y, z) => V(-q * k, y * k, z * k), finger = (pts, r) => { const last = pts.length - 1; tube(b, pts, (t) => { const i = Math.round(t * last); return r * k * (i === last ? 0.1 : i === last - 1 ? 0.72 : 1.06 - t * 0.22); }, { seg: 7, color, uv: [0, 0], normal: V(1, 0, 0) }); };
+  // An open one with its fingers spread, as when someone is thrown off balance, or dances. They point down the arm (-Y), the thumb
+  // is in front (-Z) and the back of it outwards. side: -1 for the left hand, 1 for the right
+  function spread(b, side, color, k = 1, palm = color) {
+    const at = (q, y, z) => V(side * q * k, y * k, z * k), finger = (pts, r) => { const last = pts.length - 1; tube(b, pts, (t) => { const i = Math.round(t * last); return r * k * (i === last ? 0.1 : i === last - 1 ? 0.72 : 1.06 - t * 0.22); }, { seg: 7, color, uv: [0, 0], normal: V(1, 0, 0) }); };
     loft(b, [[0.014, 0.017, 0.019, 0], [-0.012, 0.0175, 0.025, 0.001], [-0.045, 0.0165, 0.035, 0], [-0.075, 0.0135, 0.036, -0.001], [-0.09, 0.009, 0.031, -0.001], [-0.097, 0.001, 0.018, -0.001]].map(([y, w, d, z]) => [y * k, w * k, d * k, 0, z * k]), { color: palm, seg: 14, sub: 2, box: 2.3, uv: [0, 0] });
     for (let i = 0; i < 4; i++) {
       const out = [-0.3, -0.09, 0.12, 0.36][i], long = [0.076, 0.086, 0.079, 0.061][i], pts = [];
@@ -793,8 +793,8 @@
     for (const [q, s] of SIDES) {
       loft(f.on(`elbow${q}`), [[-0.2, 0.026 * B.arm, 0.024 * B.arm], [-0.25, 0.024 * B.arm, 0.022 * B.arm], [-0.28, 0.02 * B.arm, 0.02 * B.arm]], { ...bare, color: x.glove === null ? x.skin : x.glove, seg: 10 });
       const hand = [x.glove === null ? x.skin : x.glove, B.hand, x.palm === null ? undefined : x.palm], mat = x.glove === null ? 'body' : 'gloss', own = (n) => { f.joint(n, `hand${q}`, 0, 0, 0); return f.on(n, mat); };
-      fist(q === 'L' ? own('fistL') : f.on('handR', mat), new T.Matrix4().makeRotationX(-PI / 2).scale(V(s, 1, 1)), ...hand);
-      if (q === 'L') { spread(own('palmL'), ...hand); f.joints.palmL.visible = false; } // shown instead of the fist, see move() in figures.js
+      fist(own(`fist${q}`), new T.Matrix4().makeRotationX(-PI / 2).scale(V(s, 1, 1)), ...hand);
+      spread(own(`palm${q}`), s, ...hand); f.joints[`palm${q}`].visible = false; // shown instead of the fist, see move() in figures.js
     }
     f.root.userData.arms = { skin: x.skin, sleeve: x.palm === null ? x.sleeve : x.palm, bare: x.bare && x.palm === null, glove: x.glove }; // for your own hands, see setLook in render.js
     return f.done();

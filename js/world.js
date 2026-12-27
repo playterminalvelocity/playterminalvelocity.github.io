@@ -267,6 +267,13 @@
     return !raycast(a, d, l);
   }
 
+  // How far a camera that looks at `p` can back away from it: `max`, or until something is in the way, or beside it and in the picture
+  function backOff(p, yaw, pitch, max) {
+    const c = Math.cos(pitch), d = { x: Math.sin(yaw) * c, y: -Math.sin(pitch), z: Math.cos(yaw) * c };
+    for (const s of [0, -0.3, 0.3]) { const hit = raycast({ x: p.x + Math.cos(yaw) * s, y: p.y, z: p.z - Math.sin(yaw) * s }, d, max + 0.3); if (hit) max = Math.max(0, hit.t - 0.3); }
+    return max;
+  }
+
   // Past the edge of the map, where the Vigil shoots. edge: how far it reaches each way from the middle, and how high
   // past: for an edge that isn't square, whether a spot is beyond it
   function outside(p) {
@@ -314,7 +321,7 @@
   }
 
   TV.World = {
-    boxes, decor, signs, props, holds, land, maps, add, load, move, overlap, rayBox, raycast, reach, canSee, groundBelow, groundAt, slope, icy, outside,
+    boxes, decor, signs, props, holds, land, maps, add, load, move, overlap, rayBox, raycast, reach, canSee, backOff, groundBelow, groundAt, slope, icy, outside,
     entityBox: (e) => ({
       x0: e.pos.x - e.hw, x1: e.pos.x + e.hw, y0: e.pos.y, y1: e.pos.y + e.h, z0: e.pos.z - e.hw, z1: e.pos.z + e.hw,
     }),

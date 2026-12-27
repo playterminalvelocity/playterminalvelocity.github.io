@@ -374,6 +374,27 @@
   function addSpare(id, ...who) { const v = TV.Avatars.make(...who); getReady(v, scene, cam); spare.set(id, v); }
   function dropSpare(id) { const v = spare.get(id); for (const m of v.owned) m.dispose(); TV.Vrm.free(v.root); spare.delete(id); }
 
+  // You, as the others see you, for when the camera comes out: while you dance. A figure like any other, made ahead of time and out of
+  // sight until then
+  const ME = 'me', NOTHING = { type: 'remote', id: ME, k: {}, hurtT: 0, t: 0, shotAge: 9, brokenT: 9, dead: false };
+  let self = null, out = 0, room = 0, round = 0; // out: how far the camera has come, 0 to 1. room: how far it can go. round: how far it has gone round you, and which way, see player.js
+  function mirror(p) {
+    const w = p.wallRun;
+    return Object.assign(self || (self = { ...NOTHING }), {
+      look, loadout: p.loadout, blade: p.blade, pos: p.pos, prev: p.prev, vel: p.vel, yaw: p.bodyYaw, pitch: p.emote ? 0 : p.viewPitch, h: p.h, grounded: p.grounded, sliding: p.sliding,
+      weapon: p.weapon, reloading: p.reloadT > 0, slash: p.slash, slashAge: p.slashAge, parryAge: p.parryAge, guardEnd: p.guardEnd, state: p.stunT > 0 ? 'stagger' : 'move', rope: null, wall: w ? [w.nx, w.nz] : null, emote: p.emote,
+    });
+  }
+  // Away from you, as far as there is room. Apart from going round, it looks the way you do, so nothing jumps when it returns
+  function stepBack(p, dt) {
+    const E = C.emote, k = smooth(out), at = cam.position;
+    cam.rotation.x = TV.clamp(lerp(cam.rotation.x, E.level, Math.abs(round) * k) - E.tilt * k, -1.55, 1.55); cam.rotation.y += E.front * round * k; cam.rotation.z *= 1 - k;
+    const c = Math.cos(cam.rotation.x), back = { x: Math.sin(cam.rotation.y) * c, y: -Math.sin(cam.rotation.x), z: Math.cos(cam.rotation.y) * c };
+    const from = { x: at.x, y: at.y - E.drop * k, z: at.z }, far = TV.World.backOff(from, cam.rotation.y, cam.rotation.x, E.away);
+    room = far < room || out < 0.1 ? far : lerp(room, far, Math.min(1, dt * 5)); // in at once, and out again gently
+    at.set(from.x + back.x * room * k, from.y + back.y * room * k, from.z + back.z * room * k);
+  }
+
   function dropView(id, v) {
     scene.remove(v.root);
     if (v.rope) { scene.remove(v.rope); v.rope.geometry.dispose(); v.rope.material.dispose(); }
@@ -433,12 +454,14 @@
     return far > 3 && x * e[8] + y * e[9] + z * e[10] > 0 ? 4 : far < 11 ? 1 : 2;
   }
 
-  function syncBots(match, a, dt) {
-    const seen = new Set(), cast = match.cast || [], next = cast.find((b) => !spare.has(b.id));
+  function syncBots(match, a, dt, live) {
+    const me = live ? mirror(match.player) : null, seen = new Set(me ? [ME] : []), cast = me ? [...(match.cast || []), me] : match.cast || [], next = cast.find((b) => !spare.has(b.id));
     if (next) addSpare(next.id, next.look.skin, next.look); // one at a time
+    else if (me && !views.has(ME)) { const v = buildBot(me); v.root.visible = false; views.set(ME, v); }
     for (const id of spare.keys()) if (!TV.Looks.FOES[id] && !cast.some((b) => b.id === id)) dropSpare(id);
-    for (const b of match.everyone) {
+    for (const b of me && views.has(ME) ? [...match.everyone, me] : match.everyone) {
       if (b.dead) continue;
+      if (b === me) { const v = views.get(ME); v.root.visible = room * smooth(out) > 0.7; if (!out) { if (v.low) { TV.Stance.rest(v); v.path = []; } continue; } }
       seen.add(b.id);
       let v = views.get(b.id);
       if (!v) views.set(b.id, (v = buildBot(b)));
@@ -464,13 +487,15 @@
       if (b.type === 'remote') {
         const guard = b.parryAge < guardOf(b).end, blade = b.weapon === 1 || guard, H = HOLD[b.loadout.blade];
         if (v.loadout !== b.loadout) TV.Avatars.hold(v, b.loadout);
-        v.weapons[0].visible = !blade; v.weapons[1].visible = blade;
+        const empty = v.low.jig > 0.3; // dancing, with both hands open
+        v.weapons[0].visible = !blade && !empty; v.weapons[1].visible = blade && !empty;
         if (guard) { cut = H.ward; lx = 0.7; lz = 0.35; }
         else if (blade && b.slashAge < (b.slash === 2 ? C.finisher.length : SEEN)) cut = cutPose(H, b.slash, b.slashAge);
         if (blade) { [rx, rz, wx, wz] = cut || H.carry; rz = -rz; if (cut) fast = 45; whiten(v.sword, whiteOf(b), 0.5, cut && !guard ? lerp(1, DIM, TV.clamp((b.slashAge - 0.22) * 5, 0, 1)) : DIM); }
         else if (b.reloading) { rx = 0.9; rz = 0.4; lx = 0.9; lz = 0.5; }
         else { rx = Math.PI / 2 + (b.rope ? Math.min(b.pitch, 0.15) : b.pitch) - v.low.nose; rz = 0; } // looking up a rope doesn't drag the gun up too
         swings = blade && !guard && (b.slash === 2 ? b.slashAge > 0.09 && b.slashAge < 0.24 : b.slashAge > 0.03 && b.slashAge < 0.19);
+        if (b === me) swings = false; // your own is in front of your eyes
         if (b.rope) [lx, lz] = ropeArm(b, v.root.position, 1.35 - low * 0.65);
         if (b.reeling) { cut = null; swings = false; } // the pose is in stance.js
         else if (b.state === 'stagger') { // they can still run, but that is all
@@ -1440,7 +1465,7 @@
 
   function reset() {
     parts.length = 0; shown = blend = met = null;
-    slack = daze = shake = kick = roll = landDip = hurtTint = cut = punch = hookW = lift = 0; fovNow = TV.settings.fov;
+    slack = daze = shake = kick = roll = landDip = hurtTint = cut = punch = hookW = lift = out = room = round = 0; fovNow = TV.settings.fov;
     TV.Corpses.clear(); TV.Wings.clear();
     showMap();
     for (const [id, v] of [...views]) dropView(id, v);
@@ -1484,10 +1509,14 @@
       const sh = quiet ? 0 : shake * shake * 0.035;
       cam.rotation.set(p.viewPitch + Math.sin(clock * 71) * sh, p.viewYaw + Math.sin(clock * 83) * sh, roll, 'YXZ');
       const wantFov = TV.settings.fov + (quiet ? 0 : TV.clamp((p.speed - 10) * 0.6, 0, 13));
-      fovNow = lerp(fovNow, wantFov, Math.min(1, dt * 8));
-      if (match.watch) follow(match.watch.bot, a);
+      const dances = !!p.emote && !p.dead;
+      if (dances) { if (quiet) p.emote.to = p.emote.from; round = p.round; } else if (Math.abs(round) > 0.15) out = round = 0; // too far to come back from: straight to your own eyes
+      out = quiet ? +dances : p.dead ? 0 : TV.clamp(out + (dances ? dt / 0.45 : -dt / 0.24), 0, 1);
+      fovNow = lerp(fovNow, lerp(wantFov, Math.min(wantFov, 84), out), Math.min(1, dt * 8));
+      if (match.watch) follow(match.watch.bot, a); else if (out) stepBack(p, quiet ? 1 : dt);
       if (p.grapple) beam(rope, ropeStart(x, y, z, right, p), p.grapple, 0.018);
     } else { // slow fly-round behind the menu
+      out = 0;
       if (!quiet) orbit += dt * 0.04;
       cam.position.set(Math.sin(orbit + 0.6) * mood.view[0], mood.view[1], Math.cos(orbit + 0.6) * mood.view[0]);
       cam.lookAt(0, mood.view[2], 0);
@@ -1502,13 +1531,13 @@
     clouds.position.x = cam.position.x * 0.5; clouds.position.z = cam.position.z * 0.5;
 
     weather(dt);
-    syncBots(match, a, wdt); syncSmears();
+    syncBots(match, a, wdt, live); syncSmears();
     kickUp(match, wdt); syncEffects(match, a, wdt);
     syncRings(dt); // these keep going through a freeze frame
     syncVigil(match, dt, live);
     TV.Corpses.tick(wdt); TV.Wings.tick(wdt);
     if (!live) rope.visible = false;
-    const showHands = live && !p.dead;
+    const showHands = live && !p.dead && room * smooth(out) < 0.35;
     if (showHands) { showcase.root.visible = false; poseHands(p, dt); }
     handPass.enabled = showHands || (!live && poseShowcase(dt));
     hurtTint = Math.max(0, hurtTint - dt * 2.5);

@@ -33,7 +33,7 @@
   // ---------- Input ----------
   const input = {};
   const held = new Set();
-  const EDGES = ['jumpP', 'dashP', 'grappleP', 'fireP', 'parryP', 'reloadP', 'cycle'];
+  const EDGES = ['jumpP', 'dashP', 'grappleP', 'fireP', 'parryP', 'reloadP', 'cycle', 'emoteP'];
   function clearInput() {
     Object.assign(input, { f: 0, s: 0, jump: false, slide: false, grapple: false, fire: false, slot: -1 });
     for (const k of EDGES) input[k] = false;
@@ -61,6 +61,7 @@
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.dashP = true;
     if (e.code === 'KeyF') input.parryP = true;
     if (e.code === 'KeyR') input.reloadP = true;
+    if (e.code === 'KeyG' && !TV.Pick.open) input.emoteP = true;
     if (e.code === 'KeyQ') { TV.Pick.toggle(match); input.fire = false; }
     const n = ['Digit1', 'Digit2'].indexOf(e.code);
     if (n >= 0) { if (TV.Pick.open) TV.Pick.take(n); else input.slot = n; }
@@ -78,7 +79,7 @@
     if (e.button === 0) input.fire = false;
     if (e.button === 2) input.grapple = false;
   });
-  let wheelAt = 0;
+  let wheelAt = 0, nudge = 0, nudgeAt = 0;
   addEventListener('wheel', (e) => {
     if (state !== 'playing' || Math.abs(e.deltaY) < 1) return;
     e.preventDefault();
@@ -94,6 +95,12 @@
     if (TV.Pick.open) { TV.Pick.move(e.movementX); return; }
     if (match.player.dead) return;
     const k = 0.0022 * settings.sens, p = match.player;
+    if (p.emote && !p.emote.held) { // a knock against the table doesn't count
+      const now = performance.now();
+      nudge = (now - nudgeAt < 200 ? nudge : 0) + Math.abs(e.movementX) + Math.abs(e.movementY); nudgeAt = now;
+      if (nudge < 14) return;
+      p.hold();
+    }
     p.yaw -= e.movementX * k;
     p.pitch = TV.clamp(p.pitch - e.movementY * k, -1.55, 1.55);
   });
@@ -487,7 +494,7 @@
     attempt('picture', () => TV.Render.frame(match, acc / C.STEP, state === 'paused' && !match.online ? 0 : dt, live, running ? scale : 1));
     attempt('pick', () => TV.Pick.frame(match, state === 'playing' && !held.has('Tab')));
     attempt('hud', () => TV.Hud.frame(match, dt, live && state !== 'over', state === 'playing' && held.has('Tab') ? runs : null));
-    attempt('sound', () => { TV.Audio.air(state === 'playing' ? match.player.speed : 0, live && match.player.stunT > 0 && !match.player.dead, state === 'playing' && TV.World.mood.winter); TV.Music.set(heat(live), state !== 'playing', state === 'menu' || !match.online && match.holding); }); // on your own, the song starts with the fight
+    attempt('sound', () => { TV.Audio.air(state === 'playing' ? match.player.speed : 0, live && match.player.stunT > 0 && !match.player.dead, state === 'playing' && TV.World.mood.winter); TV.Beat.hear(state === 'menu' ? null : match, state !== 'playing' && !match.online, state !== 'playing'); TV.Music.set(heat(live), state !== 'playing', state === 'menu' || !match.online && match.holding); }); // on your own, the song starts with the fight
   }
 
   // How heavy the music should be, 0 to 4

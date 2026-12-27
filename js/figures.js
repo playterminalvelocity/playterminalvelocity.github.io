@@ -235,7 +235,7 @@
   }
   // The joints and loose pieces of any figure that uses these names
   function parts(root) {
-    const v = { joints: Object.fromEntries(JOINTS.map((n) => [n, root.getObjectByName(n)])), sway: SWAY.map((n) => root.getObjectByName(n)).filter(Boolean), fist: root.getObjectByName('fistL'), palm: root.getObjectByName('palmL') };
+    const v = { joints: Object.fromEntries(JOINTS.map((n) => [n, root.getObjectByName(n)])), sway: SWAY.map((n) => root.getObjectByName(n)).filter(Boolean), hands: Object.fromEntries(['L', 'R'].map((n) => [n, { fist: root.getObjectByName(`fist${n}`), palm: root.getObjectByName(`palm${n}`) }])) };
     const cloth = v.sway.flatMap((g) => (DRAPED.includes(g.name) ? g.children.map((mesh) => drape(g, mesh, v.joints)) : g.name === 'cape' ? g.children.map((mesh) => flow(g, mesh)) : g.name.startsWith('hair') ? g.children.map((mesh) => settle(g, mesh)) : g.name === 'droop' ? g.children.map((mesh) => hangs(g, mesh)) : [])).filter(Boolean);
     v.wings = TV.Wings.NAMES.map((n) => root.getObjectByName(n)).filter(Boolean);
     for (const g of v.wings) for (const mesh of g.children) if (mesh.geometry.userData.quills) cloth.push(TV.Wings.fit(g, mesh));
@@ -435,7 +435,7 @@
     const armed = (n) => j[`hand${n}`].children.some((q) => q.name === 'weapon');
     go.grips.R = v.weapons ? v.weapons[0].visible : false; if (go.grips.L === undefined) go.grips.L = armed('L'); // a gun in that hand
     TV.Stance.pose(v, b);
-    if (v.palm) { v.palm.visible = go.flung > 0.3 && !go.grips.L && !b.rope; v.fist.visible = !v.palm.visible; }
+    if (v.hands && v.hands.L.palm) for (const n of ['L', 'R']) { const { fist, palm } = v.hands[n]; palm.visible = go.jig > 0.3 || n === 'L' && go.flung > 0.3 && !go.grips.L && !b.rope; fist.visible = !palm.visible; }
     v.sore = b.hurtT > 0 ? 0.3 : Math.max(0, (v.sore || 0) - dt);
     const mood = v.sore ? 'hurt' : b.state === 'stagger' || go.flung > 0.3 ? 'strain' : aim && b.attacking || cut || ['windup', 'burst', 'lunge', 'roar', 'zip'].includes(b.state) ? 'angry' : null;
     const s = Math.sin(b.yaw), c = Math.cos(b.yaw);
@@ -486,7 +486,7 @@
       }
       g.rotation.x = mix(g.rotation.x, x - wave, soft); u.z = mix(u.z || 0, z, soft);
       g.rotation.z = u.z + Math.sin(clock * 2.3 + 1) * 0.015 + (g.name === 'coat' ? Math.sin(v.walk || 0) * Math.min(0.06, sp * 0.008) * (1 - low) : 0);
-      g.scale.set(sx, 1, sz);
+      g.scale.set(sx, g.name === 'coat' && v.low && v.low.jig ? mix(1, TV.Stance.gathered(v, g), v.low.jig) : 1, sz);
       if (u.long && v.low) u.planes = TV.Stance.against(v, g);
     }
     if (v.wings && v.wings.length) TV.Wings.move(v, chest[0], chest[1], vy, turn, clock, dt, id || 0);

@@ -9,6 +9,7 @@
   let hit, hurts, callout, title, parryT, missT, feed, rankT, bossFill, clock = 0, song = { t: 0 }, kills = [];
   let sides, beat, burn; // for the Vigil: the red at both sides, the pulse of the ring, and the white when a shot gets you
   let turnY = 0; // where TURN BACK is
+  let danceT = 0, dance = ''; // while you dance: how much of its name shows, and the name
   let bal; // the instability bar. v: what it shows, tail: what was just taken off, glow, kick and nudge: how it reacts, free: just cleared
   const STILL = { v: 0, tail: 0, seen: 0, glow: 0, kick: 0, nudge: 0, free: 0, why: '' };
 
@@ -538,8 +539,10 @@
     if (practice) {
       text(`PARRIES ${match.parries}`, w / 2, m + 4, 18, INK, 'center', 700);
       text(`${match.perfects} perfect`, w / 2, m + 28, 13, DIM, 'center', 500);
-      text(`B  change target (${match.practiceType})`, w / 2, h - m - 4, 13, DIM, 'center', 500);
-      text('Leave the arena to practise against the Vigil', w / 2, h - m - 26, 13, DIM, 'center', 500);
+      if (!danceT) {
+        text(`B  change target (${match.practiceType})`, w / 2, h - m - 4, 13, DIM, 'center', 500);
+        text('Leave the arena to practise against the Vigil', w / 2, h - m - 26, 13, DIM, 'center', 500);
+      }
       if (match.boss) bossBar(match.boss, m);
     } else if (match.online) onlineHead(match, m);
     else {
@@ -678,7 +681,9 @@
     shaken(match);
     threats(match);
     openings(p, match);
-    if (!runs && !match.holding) { crosshair(p, match); speedTape(p); }
+    if (!runs && !match.holding && !p.emote) { crosshair(p, match); speedTape(p); }
+    danceT = p.emote ? Math.min(1, danceT + dt * 5) : Math.max(0, danceT - dt * 8);
+    if (danceT > 0 && !runs) dancing(p);
     gauges(p, match);
     balance(p, match, Math.max(20, Math.min(44, w * 0.03)), dt);
     if (song.t > 0 && !TV.Pick.open) { // the cards would hide half of it
@@ -690,6 +695,17 @@
     }
     if (runs) { scoreboard(match, runs); return; }
     if (!match.holding) banners(under(p)); // the pop-up says it all, see pick.js
+  }
+
+  // What you are dancing, and how to stop. The rest of the time there is only you
+  function dancing(p) {
+    if (p.emote) dance = TV.Emotes.LIST[p.emote.id].name.toUpperCase();
+    const y = h - Math.max(64, h * 0.12);
+    g.save();
+    g.globalAlpha = danceT;
+    text(dance, w / 2, y, 30, INK, 'center', 700);
+    text('MOUSE TO LOOK AROUND     G TO STOP', w / 2, y + 27, 13, DIM, 'center', 600);
+    g.restore();
   }
 
   function banners(low = 0) {

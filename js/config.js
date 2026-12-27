@@ -78,6 +78,11 @@ TV.C = {
     broken: 5, reel: 0.4,     // destabilized: this long without attacking or parrying. You can still move, but not dash in the first moment
   },
   player: { hp: 100, killHeal: 15, waveHeal: 30, fallDamage: 25, killY: -28 },
+  // Emotes, see emotes.js. speed: the fastest you can still be going to start one. wait: how long G counts while you come to a stop.
+  // away, drop, tilt: the camera comes out behind you, this far, this much lower than your eyes, and tipped down a little.
+  // behind, glide: after that long it goes round by itself, and takes this long over it. front, level: it ends up that many radians
+  // further, nearly in front of you. room: how far away it has to be to see all of you. Move the mouse, and it is yours
+  emote: { speed: 1.5, wait: 0.45, away: 3.3, drop: 0.6, tilt: 0.1, behind: 1.4, glide: 3.6, front: 2.95, level: -0.05, room: 2.2 },
   // The Vigil, who shoot anyone outside a map's edge. warn: how long before one of them aims. aim: from then until the shot lands.
   // flight: how long before that it is fired. Parry it, and the next one lands `again` later, times `haste` for each one parried,
   // but never sooner than `least`. ease: how fast your time comes back inside. The shot always kills. damage is what it does
