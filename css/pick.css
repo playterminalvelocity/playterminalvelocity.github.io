@@ -1,0 +1,39 @@
+/* Blader or Gunner, over the game. See js/pick.js. The cards look like the ones on the Play screen, see board.css, only larger */
+#pick {
+  --u: max(min(100vw / 1920, 100vh / 1080), min(1px, 100vw / 1150, 100vh / 720));
+  --tiny: max(11px, 14 * var(--u)); --tone: var(--red);
+  position: fixed; inset: 0; display: grid; grid-template-columns: auto calc(430 * var(--u)) auto; align-content: center; justify-content: center; pointer-events: none;
+  background: radial-gradient(circle, transparent calc(130 * var(--u)), rgb(3 3 4 / .5) calc(700 * var(--u)));
+  animation: lit .14s both;
+}
+#pick[data-when=start] { background: rgb(3 3 4 / .66); }
+
+#pick .card { flex: none; width: calc(320 * var(--u)); height: calc(520 * var(--u)); pointer-events: auto; cursor: inherit; animation: dealt .3s var(--settle) both; }
+#pick .card:last-child { --from: 1; }
+@keyframes dealt { from { opacity: 0; translate: calc(-70 * var(--u) * var(--from, -1) * -1) 0; } }
+#pick .card::before { content: none; }
+#pick .card img { object-position: 50% 0; }
+#pick .card span { top: calc(14 * var(--u)); left: calc(14 * var(--u)); min-width: calc(30 * var(--u)); padding: calc(6 * var(--u)) calc(8 * var(--u)); font-size: calc(18 * var(--u)); font-weight: 700; line-height: 1; text-align: center; background: #0a0a0c; border: 1px solid #55555d; }
+#pick .card strong { bottom: calc(67 * var(--u)); left: calc(17 * var(--u)); font-size: calc(62 * var(--u)); line-height: .8; }
+#pick .card small { left: calc(18 * var(--u)); bottom: calc(41 * var(--u)); font-size: max(12px, 17 * var(--u)); font-weight: 600; color: var(--ink); }
+#pick .card small:last-child { bottom: calc(18 * var(--u)); font-size: var(--tiny); font-weight: 500; text-transform: none; color: #a3a3ac; }
+#pick .card em { position: absolute; top: calc(14 * var(--u)); right: calc(14 * var(--u)); padding: calc(6 * var(--u)) calc(9 * var(--u)); font-size: var(--tiny); font-style: normal; line-height: 1; letter-spacing: 0; color: #c9c9d0; background: #0a0a0c; border: 1px solid #35353c; }
+#pick .card:not(.mine) em { display: none; }
+/* Only the one that is lit stands out, wherever a pointer may be */
+#pick .card[aria-pressed=false] { border-color: #2b2b30; transform: none; }
+#pick .card[aria-pressed=false] img { opacity: .84; filter: none; }
+#pick:has([aria-pressed=true]) .card[aria-pressed=false] { filter: brightness(.5); }
+#pick .card[aria-pressed=true] { outline-width: calc(3 * var(--u)); transform: translateY(calc(-9 * var(--u))) scale(1.03); }
+
+.ask { display: grid; align-content: center; justify-items: center; text-align: center; text-shadow: 0 0 4px #000, 0 0 12px #000; }
+.ask p { margin: 0; font-size: max(13px, 17 * var(--u)); line-height: 1.35; }
+.ask h2 { font-size: calc(31 * var(--u)); }
+#pick-match { margin-bottom: calc(10 * var(--u)); color: #c9c9d0; }
+#pick-left { margin: calc(26 * var(--u)) 0 calc(30 * var(--u)); font-size: calc(130 * var(--u)); font-weight: 700; line-height: .8; font-variant-numeric: tabular-nums; }
+#pick-left.late { color: var(--red); }
+#pick-late { margin-top: calc(6 * var(--u)); color: var(--dim); }
+/* In a fight the middle stays clear */
+[data-when=fight] .ask { align-content: end; }
+[data-when=fight] .ask > :not(#pick-keys) { display: none; }
+
+@media (prefers-reduced-motion: reduce) { #pick .card { animation: none; } #pick .card[aria-pressed=true] { transform: none; } }

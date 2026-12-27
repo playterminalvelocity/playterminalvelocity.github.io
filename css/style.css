@@ -133,7 +133,7 @@ body.playing #purse, #pause:not([hidden]) ~ #purse { display: none; } /* not dur
 /* The wardrobe. Rows of arrows stand either side of the figure: wardrobe.js sets --x, --y and --gap */
 .wardrobe { width: min(352px, 100%); padding-inline: 1.75rem; scrollbar-gutter: stable; }
 .wardrobe .look { grid-template-columns: auto 1fr; gap: 1.15rem 1rem; margin-top: 1.25rem; }
-.wardrobe .look fieldset:not(:nth-child(2), :nth-child(3)) { grid-column: 1 / -1; }
+.wardrobe .look fieldset:not(:nth-child(1), :nth-child(2)) { grid-column: 1 / -1; }
 .look fieldset p { flex-basis: 100%; margin: 0; font-size: .875rem; line-height: 1.4; color: var(--dim); }
 .wardrobe .actions { gap: .5rem; }
 .wardrobe .actions button { padding-inline: .9rem; }
