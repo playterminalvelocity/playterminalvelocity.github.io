@@ -8,7 +8,7 @@
   class Player {
     constructor(look = {}, spawn = W.spawns[0]) {
       this.loadout = TV.Looks.loadoutOf(look);
-      this.first = this.loadout.first === 'gun' ? GUN : BLADE;
+      this.wish = null; this.mags = {}; // the loadout to change to once your hands are free, and what you left in the guns you put away
       this.pos = { x: spawn.x, y: spawn.y, z: spawn.z };
       this.prev = { ...this.pos };
       this.vel = { x: 0, y: 0, z: 0 };
@@ -41,6 +41,7 @@
       this.clashAge = 9;                  // since something threw your blade back
     }
 
+    get first() { return this.loadout.first === 'gun' ? GUN : BLADE; }
     get gun() { return C.guns[this.loadout.gun]; }
     get blade() { return C.blades[this.loadout.blade]; }
 
@@ -377,16 +378,34 @@
 
     // ---------- Weapons ----------
 
+    // Something else in your hands. It takes this long until you can use it
+    draw(weapon, secs) {
+      this.weapon = weapon; this.switchT = secs; this.reloadT = 0;
+      this.slashAge = 9; this.struck = true; this.comboT = 0;
+    }
+
+    // The other loadout, starting with its first weapon. Not in the middle of a parry or a finisher, or while you are destabilized
+    change() {
+      const to = this.wish;
+      if (this.guarding || this.finish || this.stunT > 0) return;
+      this.wish = null;
+      if (to === this.loadout) return;
+      this.mags[this.loadout.gun] = this.ammo; // so it is no quick way to reload
+      this.loadout = to;
+      this.ammo = this.mags[to.gun] ?? this.gun.mag;
+      this.draw(this.first, C.weapons.swap);
+      this.slashBuf = this.shotBuf = this.spray = 0; this.parryAge = 9; this.guardEnd = 0;
+      TV.emit('swap', { loadout: to });
+    }
+
     updateWeapon(input, dt) {
       this.switchT -= dt;
+      if (this.wish) this.change();
       let want = this.weapon;
       if (input.slot === 0) want = this.first; else if (input.slot === 1) want = 1 - this.first;
       if (input.cycle) want = 1 - this.weapon;
       if (want === this.weapon) return;
-      this.weapon = want;
-      this.switchT = C.weapons.switch;
-      this.reloadT = 0;
-      this.slashAge = 9; this.struck = true; this.comboT = 0;
+      this.draw(want, C.weapons.switch);
       TV.emit('switch', { weapon: want });
     }
 

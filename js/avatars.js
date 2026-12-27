@@ -357,16 +357,19 @@
     } else if (!cache[type]) cache[type] = { gunner, duelist, sniper, rival }[type]();
     const root = v ? v.root : cache[type].clone(true);
     if (!v) v = TV.Figures.parts(root);
-    let weapons = null;
+    const kits = new Map(); // what a player can carry: [gun, blade] for each loadout
     if (look) {
       for (const h of ['handL', 'handR']) {
         const hand = root.getObjectByName(h);
         for (const w of hand.children.filter((c) => c.name === 'weapon')) hand.remove(w);
       }
-      const on = (w) => TV.Looks.finishOf(look, w), has = TV.Looks.loadoutOf(look), gun = has.gun === 'rifle' ? rifle(false, on('rifle')) : pistol(on('pistol')), sword = blade(TV.Looks.EDGES[look.edge].rgb, on('blade'), has.blade);
-      if (has.gun !== 'rifle') gun.scale.setScalar(1.5);
-      weapons = [gun, sword];
-      for (const w of weapons) { w.rotation.x = -Math.PI / 2; root.getObjectByName('handR').add(w); }
+      const on = (w) => TV.Looks.finishOf(look, w);
+      for (const has of Object.values(TV.C.loadouts)) {
+        const gun = has.gun === 'rifle' ? rifle(false, on('rifle')) : pistol(on('pistol')), sword = blade(TV.Looks.EDGES[look.edge].rgb, on('blade'), has.blade);
+        if (has.gun !== 'rifle') gun.scale.setScalar(1.5); else { gun.scale.setScalar(0.9); gun.position.set(0, -0.063, -0.063); } // its grip is behind the middle of it
+        for (const w of [gun, sword]) { w.rotation.x = -Math.PI / 2; root.getObjectByName('handR').add(w); }
+        kits.set(has, [gun, sword]);
+      }
     }
     const owned = [];
     root.traverse((o) => {
@@ -377,19 +380,26 @@
       }
     });
     const mats = owned.map((p) => p[1]), eyes = root.getObjectByName('eyes'), flash = mats.filter((m) => m !== eyes.material);
-    // A sword that can parry has metal and an edge of its own, so it can turn white without the others
-    const blades = weapons ? weapons[1] : type === 'rival' && root.getObjectByName('handR').children.find((c) => c.name === 'weapon');
+    // Blades that can parry have metal and an edge of their own, so they can turn white without the others
+    const blades = look ? [...kits.values()].map(([, q]) => q) : type === 'rival' ? root.getObjectByName('handR').children.filter((c) => c.name === 'weapon') : [];
     let sword = null;
-    if (blades) {
-      const metal = blades.children[0], edge = blades.getObjectByName('edge');
-      metal.material = metal.material.clone(); edge.material = edge.material.clone();
-      sword = { metal: metal.material, edge: edge.material, tone: edge.material.color.toArray() };
-      mats.push(sword.metal, sword.edge);
+    if (blades.length) {
+      const metal = blades[0].children[0].material.clone(), edge = blades[0].getObjectByName('edge').material.clone();
+      for (const q of blades) { q.children[0].material = metal; q.getObjectByName('edge').material = edge; }
+      sword = { metal, edge, tone: edge.color.toArray() };
+      mats.push(metal, edge);
     }
-    if (weapons && weapons[0].children[0].material.wake) mats.push(weapons[0].children[0].material); // a gun with eyes has one of its own as well, see paint() in weapons.js
-    return { ...v, root, eyes, weapons, sword, head: root.getObjectByName('head'), flash, owned: mats };
+    for (const [gun] of kits.values()) if (gun.children[0].material.wake) mats.push(gun.children[0].material); // a gun with eyes has one of its own as well, see paint() in weapons.js
+    const made = { ...v, root, eyes, kits, weapons: null, sword, head: root.getObjectByName('head'), flash, owned: mats };
+    if (look) hold(made, TV.Looks.loadoutOf(look));
+    return made;
+  }
+  // Puts one of the loadouts in a player's hands. They have both on them, because they can change in the middle of a match
+  function hold(v, loadout) {
+    v.loadout = loadout; v.weapons = v.kits.get(loadout);
+    for (const pair of v.kits.values()) for (const w of pair) w.visible = pair === v.weapons;
   }
 
   // rifle() is what the gunners and snipers carry; the player's sidearm is pistol().
-  TV.Avatars = { init, make, use, get style() { return style; }, rifle: (long, finish) => (init(), rifle(long, finish)), pistol: (finish) => (init(), pistol(finish)), blade: (edge, finish, kind) => (init(), blade(edge, finish, kind)), RED };
+  TV.Avatars = { init, make, hold, use, get style() { return style; }, rifle: (long, finish) => (init(), rifle(long, finish)), pistol: (finish) => (init(), pistol(finish)), blade: (edge, finish, kind) => (init(), blade(edge, finish, kind)), RED };
 })();

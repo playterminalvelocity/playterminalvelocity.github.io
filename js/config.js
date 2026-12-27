@@ -21,13 +21,14 @@ TV.C = {
   // The twist: damage scales with how fast you are moving.
   speedDamage: { from: 9.5, to: 30, max: 2.5 },
 
-  // What you go into a match with: a gun and a blade, and which of them comes first. That one is in your hands at the start and on
-  // key 1. A look only says which gun, and the rest goes with it, see loadoutOf in looks.js
+  // What you fight with: a gun and a blade, and which of them comes first. That one is in your hands at the start and on key 1.
+  // You choose in the match, see pick.js. A look only says which gun, and the rest goes with it, see loadoutOf in looks.js
   loadouts: {
-    blader: { name: 'Blader', gun: 'pistol', blade: 'katana', first: 'blade', note: 'Katana first, pistol second. A long reach, and time to parry.' },
-    gunner: { name: 'Gunner', gun: 'rifle', blade: 'dagger', first: 'gun', note: 'Rifle first, dagger second. The dagger is short and weaker, and only a very well timed parry works.' },
+    blader: { name: 'Blader', gun: 'pistol', blade: 'katana', first: 'blade', note: 'A long reach and time to parry' },
+    gunner: { name: 'Gunner', gun: 'rifle', blade: 'dagger', first: 'gun', note: 'Steady fire but a short blade' },
   },
-  weapons: { switch: 0.28 },
+  pick: 10, // how long you have to choose one when a match starts, in seconds. 0 starts at once with the one used last
+  weapons: { switch: 0.28, swap: 0.6 }, // how long your hands are busy: drawing the other weapon, and changing to the other loadout
   // tap: one shot for each click. The rest of what recoil does, in degrees:
   //   steady        this many shots in a row go exactly where you aim, with your feet on the ground
   //   climb, top    after those, how much the next one rises, and where it levels off

@@ -426,11 +426,12 @@
     if (cut) twist = cut[5];
     else if (b.state === 'windup' && !gun) twist = second ? 0.45 : -0.45;
     if (b.state === 'lunge') twist = second ? -0.4 : 0.4;
+    twist = mix(twist, -0.6, go.both); // side on to a rifle, or the left hand can't get to the front of it
     j.chest.rotation.y = mix(j.chest.rotation.y, twist, Math.min(1, dt * (cut ? 40 : 18)));
     v.arch = mix(v.arch || 0, p.arch || 0, soft);
-    j.chest.rotation.x = Math.sin(clock * 2.1 + own) * 0.012 + v.arch;
-    if (b.type !== 'remote') j.head.rotation.x = mix(j.head.rotation.x, -((p.lean || 0) + v.arch) * 0.6, soft);
-    j.head.rotation.y = -j.chest.rotation.y * 0.8;
+    j.chest.rotation.x = Math.sin(clock * 2.1 + own) * 0.012 + v.arch + go.bow;
+    if (b.type !== 'remote') j.head.rotation.x = mix(j.head.rotation.x, -((p.lean || 0) + v.arch) * 0.6, soft); else j.head.rotation.x -= go.bow;
+    j.head.rotation.y = -j.chest.rotation.y * mix(0.8, 0.95, go.both);
     const armed = (n) => j[`hand${n}`].children.some((q) => q.name === 'weapon');
     go.grips.R = v.weapons ? v.weapons[0].visible : false; if (go.grips.L === undefined) go.grips.L = armed('L'); // a gun in that hand
     TV.Stance.pose(v, b);

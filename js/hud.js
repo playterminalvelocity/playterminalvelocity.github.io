@@ -426,7 +426,7 @@
   function onlineHead(match, m) {
     const R = match.rules, cx = w / 2, me = match.me, playing = ['count', 'live', 'end'].includes(match.phase);
     if (match.ping !== null) text(`${match.ping} MS`, m, m + 4, 13, match.ping > 120 ? RED : DIM, 'left', 600);
-    if (match.phase === 'count') text(String(Math.max(1, Math.ceil(match.t))), cx, h * 0.41, 72, INK, 'center', 700);
+    if (match.phase === 'count' && !match.holding) text(String(Math.max(1, Math.ceil(match.t))), cx, h * 0.41, 72, INK, 'center', 700);
     if (match.phase === 'wait' || match.phase === 'soon') {
       const n = match.people.size, missing = [...match.people.values()].filter((p) => !p.in);
       const need = match.teams && match.pub ? R.max : Math.max(2, n);
@@ -495,18 +495,9 @@
     if (match.phase === 'live') text(match.teams ? 'You are back next round' : `Back in ${Math.max(1, Math.ceil(left))}`, w / 2, h / 2 + 76, 15, DIM, 'center', 500);
   }
 
-  function gauges(p, match) {
-    const m = Math.max(20, Math.min(44, w * 0.03)), by = h - m;
-    const practice = match.mode === 'practice', low = p.hp <= 30;
-    if (practice) text('NO DAMAGE', m, by - 18, 20, DIM, 'left', 700);
-    else {
-      text(String(Math.ceil(p.hp)), m, by - 34, 46, low ? RED : INK, 'left', 700);
-      bar(m, by - 6, 200, 5, p.hp / C.player.hp, low ? RED : INK);
-    }
-
-    // Weapon: slot list above, then ammo or combo
-    const right = w - m;
-    const carried = [p.first, 1 - p.first];
+  // Bottom right: what you carry, with the keys for it, then ammo or combo
+  function arms(p, right, by) {
+    const carried = [p.first, 1 - p.first], other = Object.values(C.loadouts).find((k) => k !== p.loadout);
     let sx = right;
     for (let i = 1; i >= 0; i--) {
       const on = p.weapon === carried[i], label = `${i + 1} ${carried[i] ? p.blade.name : p.gun.name}`;
@@ -516,6 +507,7 @@
       if (on) { g.fillStyle = RED; g.fillRect(sx - tw, by - 66, tw, 2); }
       sx -= tw + 18;
     }
+    text(`Q ${other.name.toUpperCase()}`, sx - 8, by - 76, 13, DIM, 'right', 500);
     if (p.weapon === 0) {
       text(p.reloadT > 0 ? 'RELOAD' : String(p.ammo), right, by - 34, p.reloadT > 0 ? 24 : 46, p.ammo <= 3 ? RED : INK, 'right', 700);
       const fill = p.reloadT > 0 ? 1 - p.reloadT / p.gun.reload : 1, mag = p.gun.mag, pip = mag > 12 ? 7 : 12;
@@ -530,6 +522,18 @@
       text(next === 0 ? 'SLASH I' : 'SLASH II', right, by - 34, 30, INK, 'right', 700);
       for (let i = 0; i < 2; i++) bar(right - 56 + i * 30, by - 8, 26, 5, i === next ? 1 : 0, RED);
     }
+  }
+
+  function gauges(p, match) {
+    const m = Math.max(20, Math.min(44, w * 0.03)), by = h - m;
+    const practice = match.mode === 'practice', low = p.hp <= 30;
+    if (practice) text('NO DAMAGE', m, by - 18, 20, DIM, 'left', 700);
+    else {
+      text(String(Math.ceil(p.hp)), m, by - 34, 46, low ? RED : INK, 'left', 700);
+      bar(m, by - 6, 200, 5, p.hp / C.player.hp, low ? RED : INK);
+    }
+
+    if (!match.holding) arms(p, w - m, by); // nothing in your hands yet
 
     if (practice) {
       text(`PARRIES ${match.parries}`, w / 2, m + 4, 18, INK, 'center', 700);
@@ -541,7 +545,7 @@
     else {
       text(match.wave ? `WAVE ${match.wave}` : 'STAND BY', w / 2, m + 4, 18, INK, 'center', 700);
       const n = match.hostiles;
-      const sub = n ? `${n} hostile${n === 1 ? '' : 's'} left` : `Next wave in ${Math.max(1, Math.ceil(match.breakT))}`;
+      const sub = n ? `${n} hostile${n === 1 ? '' : 's'} left` : match.holding ? '' : `Next wave in ${Math.max(1, Math.ceil(match.breakT))}`;
       text(sub, w / 2, m + 28, 13, DIM, 'center', 500);
       text(match.score.toLocaleString(), m, m + 4, 22, INK, 'left', 700);
       stylePanel(match, m, m + 34);
@@ -663,9 +667,9 @@
         return;
       }
       if (match.watch) tags(match);
-      if (!runs && match.phase !== 'over') downNote(match, m);
+      if (!runs && !match.holding && match.phase !== 'over') downNote(match, m);
       onlineHead(match, m);
-      if (runs || match.phase === 'over') scoreboard(match, runs); else banners();
+      if (runs || match.phase === 'over') scoreboard(match, runs); else if (!match.holding) banners();
       return;
     }
     if (match.online && match.phase === 'over') { onlineHead(match, Math.max(20, Math.min(44, w * 0.03))); scoreboard(match, runs); return; }
@@ -674,10 +678,10 @@
     shaken(match);
     threats(match);
     openings(p, match);
-    if (!runs) { crosshair(p, match); speedTape(p); }
+    if (!runs && !match.holding) { crosshair(p, match); speedTape(p); }
     gauges(p, match);
     balance(p, match, Math.max(20, Math.min(44, w * 0.03)), dt);
-    if (song.t > 0) {
+    if (song.t > 0 && !TV.Pick.open) { // the cards would hide half of it
       song.t -= dt;
       const m = Math.max(20, Math.min(44, w * 0.03));
       g.globalAlpha = Math.min(1, song.t * 2);
@@ -685,7 +689,7 @@
       g.globalAlpha = 1;
     }
     if (runs) { scoreboard(match, runs); return; }
-    banners(under(p));
+    if (!match.holding) banners(under(p)); // the pop-up says it all, see pick.js
   }
 
   function banners(low = 0) {

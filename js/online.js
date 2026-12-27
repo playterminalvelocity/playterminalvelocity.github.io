@@ -6,7 +6,7 @@
 // The host is the referee: who is in, on which team, when rounds start and who won.
 // Everything received is range-checked.
 (() => {
-  const C = TV.C, D = C.online, W = TV.World, VERSION = `9-${D.mapScale}`;
+  const C = TV.C, D = C.online, W = TV.World, VERSION = `10-${D.mapScale}`;
   const num = (v, lo, hi, or = 0) => (Number.isFinite(v) ? TV.clamp(v, lo, hi) : or);
   const whole = (v, lo, hi) => Math.floor(num(v, lo, hi, lo));
   const vec = (a, lim) => {
@@ -20,7 +20,7 @@
   const arr = (v) => [v.x, v.y, v.z].map((n) => Math.round(n * 1000) / 1000);
   const cut = (n, k = 100) => Math.round(n * k) / k;
   const cleanName = (s) => (typeof s === 'string' ? s : '').normalize('NFC').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Nameless';
-  const IDLE = { f: 0, s: 0, jump: false, jumpP: false, slide: false, dashP: false, grapple: false, grappleP: false, fire: false, fireP: false, parryP: false };
+  const { IDLE } = TV.Match, KITS = Object.values(C.loadouts);
   const OPEN = ['wait', 'soon', 'over']; // phases when you can join in without waiting for the next round
   const FACING = [[1, 0], [-1, 0], [0, 1], [0, -1]]; // the ways a wall can face
   const NOBODY = { host: true, me: 0, links: new Map(), event() {}, send() {}, state() {}, drop() {}, close() {} };
@@ -35,7 +35,7 @@
       this.dead = true; // until we hear where they are
       this.landed = true; this.grounded = true; this.sliding = false; this.reloading = false;
       this.state = 'move'; this.t = 0; this.hurtT = 0; this.k = { finisher: D.finisher };
-      this.weapon = 0; this.slash = 0; this.slashAge = 9; this.parryAge = 9; this.guardEnd = 0; this.rope = null;
+      this.weapon = 0; this.slash = 0; this.slashAge = 9; this.parryAge = 9; this.guardEnd = 0; this.shotAge = 9; this.rope = null;
       this.wall = null; // the way the wall they are running along faces
       this.brokenT = 9; this.slowest = 9; this.running = false; // destabilized: for how long, the slowest they have gone since, and whether they are on the move
       this.buf = []; this.off = null; this.last = -1; this.aim = { x: 0, y: 0, z: -1 };
@@ -69,12 +69,12 @@
       this.buf.push({ t, p: vec(d.slice(3, 6), 200), v: vec(d.slice(6, 9), 120), yaw: num(d[9], -1e6, 1e6), pitch: num(d[10], -1.6, 1.6) });
       if (this.buf.length > 40) this.buf.shift();
       if (back) { this.pos = { ...this.buf[0].p }; this.prev = { ...this.pos }; }
-      const f = whole(d[11], 0, 255);
+      const f = whole(d[11], 0, 1023);
       this.grounded = !!(f & 1); this.sliding = !!(f & 2); this.h = f & 4 ? C.move.crouchH : C.move.standH;
       if (f & 8 && this.state !== 'stagger') { this.brokenT = 0; this.slowest = 99; this.running = false; }
       this.state = f & 8 ? 'stagger' : 'move'; this.reloading = !!(f & 16);
-      this.wall = f & 32 ? FACING[f >> 6] : null;
-      this.weapon = d[12] === 1 ? 1 : 0;
+      this.wall = f & 32 ? FACING[f >> 6 & 3] : null;
+      this.loadout = KITS[f >> 8] || this.loadout; this.weapon = d[12] === 1 ? 1 : 0;
       this.slash = whole(d[13], 0, 2); this.slashAge = num(d[14], 0, 9, 9);
       this.parryAge = num(d[15], 0, 9, 9); this.guardEnd = num(d[16], 0, 9);
       this.hp = num(d[17], 0, D.hp);
@@ -83,7 +83,7 @@
 
     tick(dt, game) {
       this.prev = { ...this.pos };
-      this.slashAge += dt; this.parryAge += dt; this.brokenT += dt; this.hurtT -= dt; this.t = this.state === 'stagger' ? 1 : 0;
+      this.slashAge += dt; this.parryAge += dt; this.shotAge += dt; this.brokenT += dt; this.hurtT -= dt; this.t = this.state === 'stagger' ? 1 : 0;
       const b = this.buf;
       if (!b.length) return;
       const at = game.time - this.off - game.delay;
@@ -248,7 +248,19 @@
     // We are in: take a place now, or watch until the next round
     join() {
       if (this.me.alive) this.place(); else { this.player.dead = true; this.downT = 9; this.killer = null; }
+      if (!OPEN.includes(this.phase)) this.askT = this.phase === 'count' && this.round === 1 ? Math.min(C.pick, this.t) : C.pick; // the others have chosen, or are at it
     }
+
+    // ---------- What you fight with ----------
+    // Everyone chooses at the start of a match, and it begins once the time is over. Whoever comes in later only turns up among the
+    // others when they have chosen
+    get outside() { return this.holding && this.fighting && this.me.in && this.me.alive; }
+    choose(gun) {
+      const { outside } = this;
+      super.choose(gun);
+      if (outside) this.place();
+    }
+    get choosable() { return this.me.in && !this.lost && this.phase !== 'over'; }
 
     switchTeam() { if (this.host) this.moveTeam(this.me); else this.room.event({ k: 'team' }, 0); }
     moveTeam(p) {
@@ -326,7 +338,7 @@
     // ---------- Phases ----------
     setPhase(phase, t = 0) {
       const was = this.phase;
-      this.phase = phase; this.t = t;
+      this.phase = phase; this.t = t; this.askT = 0;
       if (this.host) this.room.event({ k: 'phase', p: phase, t });
       if (phase === 'wait' && was !== 'soon') { // back to warming up
         this.round = 0; this.points = [0, 0];
@@ -339,6 +351,7 @@
     startRound(n, map, points) {
       this.round = n; this.points = points; this.phase = 'count'; this.t = D.countdown; this.judgeT = 0; this.winner = -1;
       if (n === 1) {
+        this.t = C.pick || D.countdown; this.askT = this.me.in ? C.pick : 0;
         this.parries = this.perfects = this.finishers = this.topSpeed = 0;
         for (const p of this.people.values()) { p.kills = p.deaths = 0; p.st = [0, 0, 0, 0]; }
       }
@@ -346,6 +359,7 @@
       if (W.map !== map) { W.load(map); TV.emit('newMap'); }
       this.bullets.list = []; this.turned.clear();
       if (this.me.in) this.place();
+      if (n === 1) this.player.weapon = this.player.first;
       TV.emit('round', { n, point: this.teams && this.matchPoint, title: this.teams ? '' : this.rules.name, sub: n === 1 ? W.maps[map].name : '' });
     }
 
@@ -355,7 +369,7 @@
     }
 
     finishMatch(winner, points) {
-      this.phase = 'over'; this.t = D.overTime; this.winner = winner; this.points = points;
+      this.phase = 'over'; this.t = D.overTime; this.winner = winner; this.points = points; this.askT = 0;
       this.player.finish = null; this.player.grapple = null; this.player.calm();
       TV.emit('matchOver', { won: winner === this.me.team });
     }
@@ -445,9 +459,9 @@
         this.quiet = (this.quiet || 0) + dt;
         if (this.quiet > D.timeout) { this.gone('Lost the connection to the host.'); return; }
       }
-      if (this.phase === 'count' && this.t <= 0) { this.phase = 'live'; this.t = this.rules.time; TV.emit('fight'); }
+      if (this.phase === 'count' && this.t <= 0) { this.phase = 'live'; this.t = this.rules.time; this.askT = 0; TV.emit('fight'); }
       if (this.host) this.referee(dt);
-      const p = this.player, still = !this.me.in || this.phase === 'count' || this.phase === 'over';
+      const p = this.player, still = !this.me.in || this.phase === 'count' || this.phase === 'over', { outside } = this;
       if (p.dead) {
         this.downT += dt;
         if (input.fireP) this.watchN++;
@@ -455,7 +469,8 @@
       }
       this.bots = this.enemies.filter((q) => !q.bot.dead).map((q) => q.bot);
       super.tick(still ? { ...input, ...IDLE } : input, dt);
-      if (this.sendT <= 0) { this.sendT = D.sendRate; if (this.me.in && !this.player.dead) this.sendState(); }
+      if (outside && !this.askT) this.place(); // out of time
+      if (this.sendT <= 0) { this.sendT = D.sendRate; if (this.me.in && !this.player.dead && !this.outside) this.sendState(); }
       if (this.pingT <= 0) {
         this.pingT = 1;
         this.me.st = [this.parries, this.perfects, this.finishers, Math.round(this.topSpeed)]; this.me.ping = this.ping;
@@ -467,7 +482,7 @@
     sendState() {
       const p = this.player, g = p.grapple, r = p.wallRun;
       const f = (p.grounded ? 1 : 0) | (p.sliding ? 2 : 0) | (p.crouched ? 4 : 0) | (p.stunT > 0 ? 8 : 0) | (p.reloadT > 0 ? 16 : 0)
-        | (r ? 32 | FACING.findIndex(([x, z]) => x === r.nx && z === r.nz) << 6 : 0); // older versions skip this one
+        | (r ? 32 | FACING.findIndex(([x, z]) => x === r.nx && z === r.nz) << 6 : 0) | KITS.indexOf(p.loadout) << 8;
       this.room.state([
         this.sent++, this.life, cut(this.time, 1000), cut(p.pos.x), cut(p.pos.y), cut(p.pos.z), cut(p.vel.x, 10), cut(p.vel.y, 10), cut(p.vel.z, 10),
         cut(p.viewYaw, 1000), cut(p.viewPitch, 1000), f, p.weapon, p.slash, cut(Math.min(9, p.slashAge)), cut(Math.min(9, p.parryAge)), cut(p.guardEnd), Math.ceil(p.hp),
@@ -556,9 +571,9 @@
     record(who, by, how) {
       who.alive = false; who.deaths++;
       if (by) by.kills++;
-      const tag = (q) => (q.id === this.meId ? 'you' : { name: q.name.toUpperCase(), ally: !this.enemy(q) });
+      const tag = (q) => (q.id === this.meId ? 'you' : { name: q.name.toUpperCase(), ally: !this.enemy(q) }), kit = by && (by.bot || this.player).loadout;
       TV.emit('slain', by
-        ? { who: tag(who), by: tag(by), hand: by.bot && by.bot.id, way: how.m ? 'blade' : how.rf ? 'parry' : by.look.gun, blade: how.m && TV.Looks.loadoutOf(by.look).blade, head: !!how.h, finisher: !!how.fin }
+        ? { who: tag(who), by: tag(by), hand: by.bot && by.bot.id, way: how.m ? 'blade' : how.rf ? 'parry' : kit.gun, blade: how.m && kit.blade, head: !!how.h, finisher: !!how.fin }
         : how.by === 'vigil' ? { who: tag(who), by: 'vigil', way: 'rifle' } : { who: tag(who), way: 'fall' });
     }
 
@@ -590,7 +605,7 @@
           return;
         }
         case 'st': if (Array.isArray(m.st)) who.st = [0, 1, 2, 3].map((i) => whole(m.st[i], 0, 9999)); who.ping = m.pg >= 0 ? whole(m.pg, 0, 9999) : null; return;
-        case 'shot': if (who.in) TV.emit('shot', { ...this.incoming(m, who).pos }); return;
+        case 'shot': if (who.in) { who.bot.shotAge = 0; TV.emit('shot', { ...this.incoming(m, who).pos }); } return;
         case 'reflect': { // they parried someone's bullet: it is theirs now
           if (!who.in) return;
           const [owner, id] = String(m.old).split(':').map(Number);

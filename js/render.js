@@ -10,7 +10,7 @@
   let T, X, renderer, composer, handPass, bloom, grade, scene, cam, hands, handCam, hemi, moon, moonDir, sky, clouds, ash, ashPos;
   let rope, bolts, glows, sparks, muzzle, gunRig, slide, hookRig, hookTip, trail, hook;
   let swordRig, bladeRig, armRig, fist; // the blade, and the arm that holds it
-  const mine = { metal: null, edge: null, tone: [1, 1, 1] }; // what it is made of, see whiten()
+  const mine = { metal: null, edge: null, tone: [1, 1, 1], steel: {} }; // what it is made of, see whiten(). steel: the metal of each blade
   let skinMat, sleeveMat, fineHand, fineSkin, fineSleeve, pistol, rifle, foreHand, showcase, worldMats, lampBulbs, look, held; // held: the weapons in your own hands
   const places = {}; // one group of scenery per map
   // How a map is lit, unless it says otherwise in its `mood`. The storm: hemi, sky and ground are the light from all round, moon,
@@ -388,22 +388,18 @@
   // height, with a chop from the shoulder for the finisher and a guard across the chest.
   // [arm raise, arm out to the right, wrist up, blade out to the right, elbow bend, shoulder twist].
   // An arm raise of PI/2 is level. The blade is level when the wrist cancels out the arm.
+  const SLASHES = [ // the same two with either blade
+    [[1.0, -0.85, -0.9, -0.9, 0.45, 0.45], [0.85, 0.85, -0.7, 0.6, 0.08, -0.4]], // left to right
+    [[1.2, 0.95, -0.75, 0.9, 0.4, -0.45], [0.85, -0.95, -1.0, -0.6, 0.08, 0.4]], // and back again
+  ];
   const HOLD = {
     katana: {
       carry: [0.8, 0.05, -0.65, -1.15, 0.42, 0], ward: [1.25, -0.7, -1.2, 1.2, 0.5, 0.35],
-      cuts: [
-        [[1.0, -0.85, -0.9, -0.9, 0.45, 0.45], [0.85, 0.85, -0.7, 0.6, 0.08, -0.4]],  // left to right
-        [[1.2, 0.95, -0.75, 0.9, 0.4, -0.45], [0.85, -0.95, -1.0, -0.6, 0.08, 0.4]],  // and back again
-        [[1.6, 0.35, 0.4, 0, 0.5, -0.3], [0.7, -0.3, -1.05, 0, 0.06, 0.3]],           // finisher
-      ],
+      cuts: [...SLASHES, [[1.6, 0.35, 0.4, 0, 0.5, -0.3], [0.7, -0.3, -1.05, 0, 0.06, 0.3]]], // and the finisher
     },
-    dagger: { // closer in, with the point ahead. It starts from the right, the finisher is a stab, and it guards upright
+    dagger: { // closer in, with the point ahead. The finisher is a stab, and it guards upright
       carry: [0.72, 0.1, 0.1, -0.35, 0.62, 0], ward: [1.45, -0.3, 0.3, -0.9, 0.55, 0.2],
-      cuts: [
-        [[1.25, 0.9, -0.1, 0.7, 0.5, -0.45], [0.95, -0.9, -0.6, -0.6, 0.15, 0.45]],
-        [[1.05, -0.9, -0.5, -0.8, 0.5, 0.45], [1.0, 0.85, -0.3, 0.6, 0.12, -0.4]],
-        [[0.95, 0.5, -0.5, 0, 0.95, -0.5], [1.4, -0.12, -1.3, 0, 0.04, 0.5]],
-      ],
+      cuts: [...SLASHES, [[0.95, 0.5, -0.5, 0, 0.95, -0.5], [1.4, -0.12, -1.3, 0, 0.04, 0.5]]],
     },
   };
   // Thrown back by another blade, and with no strength left to lift anything
@@ -467,6 +463,7 @@
       let rx = 0.45, rz = 0, lx = 0.5, lz = 0.4, lean = 0, arch = 0, fast = 16, wx = 0, wz = 0, cut = null, swings = false;
       if (b.type === 'remote') {
         const guard = b.parryAge < guardOf(b).end, blade = b.weapon === 1 || guard, H = HOLD[b.loadout.blade];
+        if (v.loadout !== b.loadout) TV.Avatars.hold(v, b.loadout);
         v.weapons[0].visible = !blade; v.weapons[1].visible = blade;
         if (guard) { cut = H.ward; lx = 0.7; lz = 0.35; }
         else if (blade && b.slashAge < (b.slash === 2 ? C.finisher.length : SEEN)) cut = cutPose(H, b.slash, b.slashAge);
@@ -695,16 +692,22 @@
     warmUp();
   }
 
-  // The weapons in your hands: which blade, and the finishes on all of them
+  // The finishes on the weapons in your hands, those of the other loadout included
   function setPaint(l) {
-    const { blade } = TV.Looks.loadoutOf(l);
     for (const w of Object.keys(held)) TV.Weapons.paint(held[w], TV.Looks.finishOf(l, C.blades[w] ? 'blade' : w));
+    for (const w of Object.keys(C.blades)) {
+      const steel = held[w].children[0];
+      if (mine.steel[w]) mine.steel[w].dispose();
+      mine.steel[w] = steel.material = steel.material.clone(); // its own, so it can flash
+      steel.material.color.setScalar(0.5); // darker than the ones across the room
+    }
+    takeBlade(TV.Looks.loadoutOf(l).blade);
+  }
+  // Which blade you have. That can change in the middle of a match
+  function takeBlade(blade) {
     for (const w of Object.keys(C.blades)) held[w].visible = w === blade;
-    moves = movesWith(blade);
-    const steel = held[blade].children[0];
-    if (mine.metal) mine.metal.dispose();
-    mine.metal = steel.material = steel.material.clone(); // its own, so it can flash
-    mine.metal.color.setScalar(0.5); // darker than the ones across the room
+    moves = movesWith(blade); mine.metal = mine.steel[blade];
+    shown = blend = null;
   }
 
   // Your hands and blade, and the figure beside the menu
@@ -850,16 +853,16 @@
       ],
     },
     dagger: {
-      held: [[0, ...KEPT], [1, ...KEPT]], // upright on the right. It never leaves the screen in a fight
-      cut0: [ // right to left, and home again
-        [0, 0.92, 0.52, 0.42, 1.2, 0.05, 0.6, -0.6, 0.5, -1], [0.02, 0.84, 0.53, 0.43, 1.02, 0.08, 0.6, -0.6, 0.5, -1], [0.04, 0.7, 0.55, 0.45, 0.76, 0.12, 0.6, -0.6, 0.5, -1], [0.06, 0.55, 0.585, 0.46, 0.46, 0.22, 0.62, -0.58, 0.5, -1],
-        [0.08, 0.41, 0.63, 0.46, 0.2, 0.34, 0.66, -0.54, 0.5, -1], [0.1, 0.29, 0.68, 0.45, 0.02, 0.46, 0.7, -0.5, 0.5, -1], [0.13, 0.21, 0.74, 0.44, -0.06, 0.58, 0.72, -0.48, 0.5, -1], [0.17, 0.22, 0.82, 0.44, 0, 0.72, 0.7, -0.5, 0.5, -1],
-        [0.22, 0.4, 0.93, 0.45, 0.26, 0.8, 0.6, -0.55, 0.55, -0.9], [0.27, 0.62, 0.92, 0.46, 0.52, 0.62, 0.48, -0.58, 0.6, -0.7], [0.32, ...KEPT], [0.36, ...KEPT],
+      held: [[0, ...KEPT], [1, ...KEPT]], // upright on the right
+      cut0: [ // the hand and the blade go the way they do with the katana, and all of it stays below eye level
+        [0, -0.12, 0.5, 0.42, -0.37, 0.465, 0.6, -0.5, 0.6], [0.02, 0, 0.54, 0.42, -0.26, 0.488, 0.6, -0.48, 0.6], [0.035, 0.13, 0.58, 0.43, -0.12, 0.499, 0.62, -0.42, 0.6],
+        [0.05, 0.26, 0.6, 0.44, 0.025, 0.492, 0.66, -0.36, 0.6], [0.07, 0.4, 0.63, 0.45, 0.17, 0.49, 0.7, -0.3, 0.6], [0.09, 0.52, 0.67, 0.45, 0.275, 0.512, 0.74, -0.28, 0.58],
+        [0.11, 0.63, 0.74, 0.45, 0.39, 0.57, 0.76, -0.28, 0.56], [0.13, 0.82, 0.87, 0.45, 0.575, 0.666, 0.76, -0.3, 0.56], [0.15, 1.08, 1.06, 0.45, 0.78, 0.81, 0.76, -0.3, 0.56], [0.175, 1.45, 1.35, 0.45, 1.11, 1.1, 0.76, -0.3, 0.56],
       ],
-      cut1: [ // and with the back of the hand, left to right
-        [0, 0.16, 0.6, 0.42, -0.2, 0.3, 0.7, -0.5, 0.5, 1], [0.02, 0.23, 0.59, 0.43, -0.05, 0.24, 0.7, -0.5, 0.5, 1], [0.04, 0.35, 0.58, 0.45, 0.2, 0.17, 0.66, -0.54, 0.5, 1], [0.06, 0.49, 0.58, 0.46, 0.52, 0.16, 0.6, -0.6, 0.5, 1],
-        [0.08, 0.62, 0.595, 0.46, 0.8, 0.22, 0.52, -0.64, 0.52, 1], [0.1, 0.73, 0.62, 0.45, 1, 0.32, 0.44, -0.66, 0.55, 1], [0.13, 0.82, 0.67, 0.44, 1.1, 0.45, 0.38, -0.66, 0.6, 1], [0.17, 0.84, 0.76, 0.44, 1.05, 0.55, 0.36, -0.65, 0.64, 0.8],
-        [0.22, 0.81, 0.84, 0.45, 0.86, 0.52, 0.38, -0.62, 0.65, 0.2], [0.29, ...KEPT], [0.34, ...KEPT],
+      cut1: [
+        [0, 1.1, 0.5, 0.42, 1.375, 0.458, 0.4, -0.7, 0.55], [0.015, 0.95, 0.52, 0.42, 1.23, 0.452, 0.32, -0.74, 0.55], [0.032, 0.8, 0.55, 0.43, 1.065, 0.457, 0.2, -0.8, 0.5], [0.05, 0.66, 0.58, 0.44, 0.91, 0.464, 0.08, -0.85, 0.5],
+        [0.067, 0.5, 0.64, 0.45, 0.75, 0.489, 0, -0.86, 0.5], [0.083, 0.34, 0.7, 0.45, 0.595, 0.534, -0.05, -0.86, 0.5], [0.1, 0.14, 0.76, 0.45, 0.425, 0.588, -0.12, -0.85, 0.5], [0.117, -0.04, 0.8, 0.45, 0.29, 0.635, -0.2, -0.82, 0.5],
+        [0.14, -0.2, 0.82, 0.45, 0.165, 0.648, -0.3, -0.8, 0.5], [0.165, -0.38, 0.84, 0.45, 0.02, 0.674, -0.4, -0.75, 0.5], [0.19, -0.65, 0.9, 0.45, -0.285, 0.766, -0.4, -0.75, 0.5],
       ],
       cut2: [ // the finisher: drawn back, then straight in
         [0, 0.78, 0.62, 0.4, 0.66, 0.4, 0.42, -0.6, 0.65, -0.6], [0.05, 0.84, 0.66, 0.34, 0.6, 0.44, 0.42, -0.55, 0.7, -0.6], [0.095, 0.82, 0.66, 0.33, 0.585, 0.45, 0.42, -0.55, 0.7, -0.6], [0.13, 0.62, 0.68, 0.57, 0.505, 0.475, 0.38, -0.46, 0.8, -0.8],
@@ -882,12 +885,12 @@
         [0, 0.7, 1.5, 0.46, 0.66, 1.2, 0.42, -0.65, 0.6, -0.6], [0.05, 0.73, 1.16, 0.46, 0.65, 0.82, 0.42, -0.63, 0.62, -0.6], [0.1, 0.745, 0.95, 0.46, 0.635, 0.58, 0.42, -0.61, 0.64, -0.6], [0.15, ...KEPT], [0.19, ...KEPT],
       ],
       thrown0: [
-        [0, 0.5, 0.6, 0.45, 0.4, 0.22, 0.62, -0.58, 0.5, -1], [0.025, 0.6, 0.55, 0.42, 0.62, 0.02, 0.58, -0.6, 0.52, -1], [0.06, 0.7, 0.53, 0.4, 0.84, -0.1, 0.52, -0.62, 0.55, -1], [0.11, 0.74, 0.56, 0.4, 0.9, -0.02, 0.48, -0.62, 0.58, -1],
-        [0.17, 0.76, 0.66, 0.42, 0.82, 0.16, 0.45, -0.61, 0.6, -0.9], [0.25, 0.755, 0.8, 0.45, 0.68, 0.4, 0.43, -0.6, 0.64, -0.7], [0.32, ...KEPT], [0.37, ...KEPT],
+        [0, 0.42, 0.62, 0.45, 0.19, 0.465, 0.7, -0.3, 0.6], [0.025, 0.34, 0.54, 0.42, 0.16, 0.27, 0.66, -0.36, 0.6], [0.06, 0.28, 0.5, 0.4, 0.17, 0.1, 0.62, -0.42, 0.6], [0.11, 0.3, 0.54, 0.4, 0.21, 0.12, 0.6, -0.46, 0.6],
+        [0.17, 0.42, 0.67, 0.42, 0.3, 0.27, 0.54, -0.52, 0.6, -0.2], [0.25, 0.63, 0.83, 0.45, 0.5, 0.43, 0.47, -0.59, 0.63, -0.45], [0.32, ...KEPT], [0.37, ...KEPT],
       ],
       thrown1: [
-        [0, 0.5, 0.59, 0.45, 0.55, 0.17, 0.6, -0.6, 0.5, 1], [0.025, 0.4, 0.55, 0.42, 0.3, 0.02, 0.62, -0.57, 0.5, 0.8], [0.06, 0.32, 0.54, 0.4, 0.1, -0.02, 0.64, -0.54, 0.52, 0.6], [0.11, 0.33, 0.58, 0.4, 0.1, 0.1, 0.62, -0.54, 0.54, 0.3],
-        [0.17, 0.45, 0.7, 0.42, 0.28, 0.25, 0.56, -0.56, 0.58, 0], [0.25, 0.65, 0.84, 0.45, 0.52, 0.44, 0.47, -0.59, 0.63, -0.4], [0.32, ...KEPT], [0.37, ...KEPT],
+        [0, 0.52, 0.63, 0.45, 0.765, 0.48, 0.02, -0.86, 0.5], [0.025, 0.62, 0.55, 0.42, 0.835, 0.29, 0.1, -0.84, 0.5], [0.06, 0.71, 0.51, 0.4, 0.86, 0.115, 0.2, -0.8, 0.52], [0.11, 0.73, 0.54, 0.4, 0.83, 0.11, 0.28, -0.74, 0.55],
+        [0.17, 0.75, 0.66, 0.42, 0.74, 0.21, 0.36, -0.67, 0.6, -0.25], [0.25, 0.755, 0.81, 0.45, 0.66, 0.41, 0.41, -0.62, 0.64, -0.5], [0.32, ...KEPT], [0.37, ...KEPT],
       ],
       slack: [[0, ...LOOSE], [1, ...LOOSE]],
       regain: [[0, ...LOOSE], [0.08, 0.77, 0.96, 0.46, 0.68, 0.7, 0.42, -0.6, 0.65, -0.6], [0.2, 0.74, 0.86, 0.46, 0.62, 0.46, 0.42, -0.6, 0.65, -0.6], [0.3, ...KEPT], [0.36, ...KEPT]],
@@ -897,8 +900,8 @@
       ],
     },
   };
-  const OUT = { katana: 0.36, dagger: -1 }; // when it comes back after a slash. The dagger is home by then
-  const LIGHT = { katana: [[0.02, 1], [0.02, 1], [0.1, 0.2]], dagger: [[0.01, 0.13], [0.01, 0.13], [0, 0]] }; // from when until when each slash leaves light behind
+  const OUT = { katana: 0.36, dagger: 0.28 }; // when it comes back after a slash
+  const LIGHT = { katana: [[0.02, 1], [0.02, 1], [0.1, 0.2]], dagger: [[0.02, 1], [0.02, 1], [0, 0]] }; // from when until when each slash leaves light behind
   const until = (name) => moves[name][moves[name].length - 1].t;
   let moves = null, kind = '', reach = 0; // the same for the blade you carry, as places and turns. reach: from your hand to its tip
   const sets = {};
@@ -977,6 +980,7 @@
   }
 
   function poseHands(p, dt) {
+    if (kind !== p.loadout.blade) takeBlade(p.loadout.blade);
     const bob = p.grounded && !p.sliding ? Math.min(1, p.flatSpeed / 9.5) : 0;
     const bx = Math.sin(clock * 11) * 0.008 * bob, by = Math.abs(Math.cos(clock * 11)) * 0.009 * bob;
     kick = Math.max(0, kick - dt * 7);
@@ -1602,7 +1606,7 @@
     if (v.along) v.root.rotation.set(v.tip, e.bot.yaw, 0);
     TV.Figures.look(v, 'hurt');
     scene.remove(v.root);
-    if (v.weapons) for (const w of v.weapons) if (!w.visible) w.removeFromParent();
+    for (const pair of v.kits.values()) for (const w of pair) if (!w.visible) w.removeFromParent();
     if (v.dye) redden(v, false);
     TV.Corpses.add(v.root, e, e.bot.vel);
     for (const m of v.owned) m.dispose();
@@ -1633,5 +1637,5 @@
   TV.on('grapple', () => { hookPunch = 1; });
   TV.on('land', (e) => { landDip = Math.min(0.28, e.force * 0.012); const p = TV.Game.match && TV.Game.match.player.pos; if (p && onSnow(p)) burst(p.x, p.y + 0.1, p.z, POWDER, 40, 2 + e.force * 0.25, 0.7, 0.04, 6); });
 
-  TV.Render = { get lost() { return lost; }, init, reset, frame, setLight, card, spare, project, stage, spot, portrait, setStyle, openDock, setLook: (l) => setLook(TV.Looks.clean(l)), debug: () => ({ renderer, scene, hemi, moon, bloom, gunRig, bladeRig, cam, handCam }) };
+  TV.Render = { get lost() { return lost; }, get worn() { return look; }, init, reset, frame, setLight, card, spare, project, stage, spot, portrait, setStyle, openDock, setLook: (l) => setLook(TV.Looks.clean(l)), debug: () => ({ renderer, scene, hemi, moon, bloom, gunRig, bladeRig, cam, handCam }) };
 })();

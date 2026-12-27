@@ -15,16 +15,11 @@
   const make = (tag, o, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
   const span = (secs) => (secs >= 120 ? `${Math.round(secs / 60)} min` : `${secs} s`);
   const fit = (name, most, room) => Math.min(most, Math.round(room / name.length * 10) / 10); // long names in smaller letters
-  const carried = (kit) => { const both = [C.guns[kit.gun].name, C.blades[kit.blade].name].map((n) => n[0] + n.slice(1).toLowerCase()); return kit.first === 'gun' ? both : both.reverse(); };
   const goal = (m) => (m.size ? `First to ${m.wins} rounds` : `First to ${m.kills} kills`);
 
-  // Everything the board says about a mode or a loadout. facts: a few rows. box: the small print, or your best run
+  // Everything the board says about a mode. facts: a few rows. box: the small print, or your best run
   function about(id) {
-    const m = O.modes[id], best = game.best(), kit = C.loadouts[id];
-    if (kit) {
-      const blade = C.blades[kit.blade], [first, second] = carried(kit);
-      return { name: kit.name, note: 'Loadout', text: kit.note, facts: [['First weapon', first], ['Second weapon', second], ['Blade reach', `${blade.range} m`], ['Time to parry', `${blade.window} s`]] };
-    }
+    const m = O.modes[id], best = game.best();
     if (m) {
       return {
         name: m.name, tag: m.size ? `${m.max} players` : `Up to ${m.max}`, line: goal(m), text: m.note, start: 'Find a match', box: ['Online', STRANGERS],
@@ -85,22 +80,8 @@
     return c;
   }
 
-  // Blader or Gunner: under the cards, and in the lobby
-  function kits() {
-    const { gun } = game.look();
-    for (const b of document.querySelectorAll('.kit button')) b.setAttribute('aria-pressed', b.value === gun);
-  }
-
   function fill() {
     let i = 0;
-    for (const box of document.querySelectorAll('.kit')) {
-      box.replaceChildren(...Object.entries(C.loadouts).map(([id, k]) => {
-        const b = make('button', { type: 'button', value: k.gun, title: box.closest('#play') ? '' : k.note }, make('b', { textContent: k.name }), make('small', { textContent: carried(k).join(' + ') }));
-        b.dataset.about = id;
-        b.addEventListener('click', () => { if (game.look().gun !== k.gun) game.carry(k.gun); kits(); });
-        return b;
-      }));
-    }
     $('groups').replaceChildren(...GROUPS.map((g) => {
       const box = make('section', { className: 'group' }, make('header', {}, make('h3', { textContent: g.name }), make('p', { textContent: g.note })), make('div', { className: 'row' }, ...g.modes.map((id) => card(id, i++))));
       box.dataset.tone = g.tone;
@@ -113,7 +94,7 @@
   // note: something to tell them in place of the usual line, such as why a search ended. byKey: opened without the mouse
   function open(note = '', byKey = false) {
     shown = last = '';
-    pick(picked); describe(picked || GROUPS[0].modes[0]); kits();
+    pick(picked); describe(picked || GROUPS[0].modes[0]);
     cards().find((c) => c.dataset.mode === 'waves').querySelector('small').textContent = about('waves').line; // they may have done better since
     $('play-note').textContent = note || 'Choose a mode'; $('play-note').classList.toggle('bad', !!note);
     if (!$('play').open) $('play').showModal();
@@ -140,7 +121,7 @@
     for (const b of $('online').querySelectorAll('[data-tune]')) b.disabled = !r.tune;
     const at = document.activeElement, was = at && at.closest('#players') ? [...$('players').querySelectorAll('button')].indexOf(at) : -1;
     const row = (p) => {
-      const li = make('li', { className: `person${p.id === r.me ? ' me' : ''}` }, make('strong', { textContent: p.name }), make('span', { textContent: `${TV.Looks.loadoutOf(p.look).name}${p.id === r.me ? ' (you)' : ''}, ${p.in ? 'ready' : 'in the lobby'}` }));
+      const li = make('li', { className: `person${p.id === r.me ? ' me' : ''}` }, make('strong', { textContent: p.name }), make('span', { textContent: (p.id === r.me ? ['You, in the lobby', 'You, ready'] : ['In the lobby', 'Ready'])[+p.in] }));
       li.classList.toggle('ready', !!p.in);
       li.append(TV.Render.portrait(p.look));
       return li;
@@ -153,7 +134,6 @@
     $('swap').hidden = m.size < 2 || r.going;
     $('code').textContent = r.code || '······';
     $('ready').disabled = $('copy').disabled = !r.code;
-    kits();
   }
 
   // g: what game.js lends us, see there

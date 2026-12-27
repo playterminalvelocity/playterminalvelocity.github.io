@@ -61,9 +61,9 @@
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.dashP = true;
     if (e.code === 'KeyF') input.parryP = true;
     if (e.code === 'KeyR') input.reloadP = true;
-    if (e.code === 'KeyQ') input.cycle = true;
-    if (e.code === 'Digit1') input.slot = 0;
-    if (e.code === 'Digit2') input.slot = 1;
+    if (e.code === 'KeyQ') { TV.Pick.toggle(match); input.fire = false; }
+    const n = ['Digit1', 'Digit2'].indexOf(e.code);
+    if (n >= 0) { if (TV.Pick.open) TV.Pick.take(n); else input.slot = n; }
     if (e.code === 'KeyB' && match.mode === 'practice') {
       match.setPractice(PRACTICE[(PRACTICE.indexOf(match.practiceType) + 1) % PRACTICE.length]);
     }
@@ -71,7 +71,7 @@
   addEventListener('keyup', (e) => { held.delete(e.code); axes(); });
   addEventListener('mousedown', (e) => {
     if (state !== 'playing') return;
-    if (e.button === 0) input.fire = input.fireP = true;
+    if (e.button === 0) { if (TV.Pick.open) TV.Pick.take(); else input.fire = input.fireP = true; }
     if (e.button === 2) input.grapple = input.grappleP = true;
   });
   addEventListener('mouseup', (e) => {
@@ -85,12 +85,14 @@
     const now = performance.now();
     if (now - wheelAt < 140) return; // one notch per switch, even on touchpads
     wheelAt = now;
-    input.cycle = true;
+    if (TV.Pick.open) TV.Pick.step(e.deltaY); else input.cycle = true;
   }, { passive: false });
   addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('mousemove', (e) => {
-    if (state !== 'playing' || !document.pointerLockElement || match.player.dead) return;
+    if (state !== 'playing' || !document.pointerLockElement) return;
     if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; // browser glitch spikes
+    if (TV.Pick.open) { TV.Pick.move(e.movementX); return; }
+    if (match.player.dead) return;
     const k = 0.0022 * settings.sens, p = match.player;
     p.yaw -= e.movementX * k;
     p.pitch = TV.clamp(p.pitch - e.movementY * k, -1.55, 1.55);
@@ -244,6 +246,7 @@
   // Out of any match, with the mouse free
   function backOut() {
     state = 'menu';
+    if (TV.Render.worn && TV.Render.worn.gun !== settings.look.gun) TV.Render.setLook(settings.look); // they changed loadout in the match
     TV.Net.cancel();
     leaveOnline();
     clearInput();
@@ -293,7 +296,7 @@
     TV.Net.search(kind, hello(kind), {
       room: (room, welcome) => {
         if (!match.online || !match.pub) { room.close(); return; }
-        if (welcome) swap(new TV.Online(o, room, welcome)); else match.attach(room);
+        if (welcome) swap(new TV.Online({ ...o, ...who() }, room, welcome)); else match.attach(room); // they may have changed loadout in the warm-up
       },
       fail: (text) => showBoard(text),
     });
@@ -482,8 +485,9 @@
     if (running) advance(dt);
     const live = state !== 'menu';
     attempt('picture', () => TV.Render.frame(match, acc / C.STEP, state === 'paused' && !match.online ? 0 : dt, live, running ? scale : 1));
+    attempt('pick', () => TV.Pick.frame(match, state === 'playing' && !held.has('Tab')));
     attempt('hud', () => TV.Hud.frame(match, dt, live && state !== 'over', state === 'playing' && held.has('Tab') ? runs : null));
-    attempt('sound', () => { TV.Audio.air(state === 'playing' ? match.player.speed : 0, live && match.player.stunT > 0 && !match.player.dead, state === 'playing' && TV.World.mood.winter); TV.Music.set(heat(live), state !== 'playing', state === 'menu'); });
+    attempt('sound', () => { TV.Audio.air(state === 'playing' ? match.player.speed : 0, live && match.player.stunT > 0 && !match.player.dead, state === 'playing' && TV.World.mood.winter); TV.Music.set(heat(live), state !== 'playing', state === 'menu' || !match.online && match.holding); }); // on your own, the song starts with the fight
   }
 
   // How heavy the music should be, 0 to 4
@@ -559,8 +563,8 @@
     prefer(settings.mode);
     TV.Render.setLook(settings.look);
     const wear = (l) => { settings.look = l; save('tv.settings', settings); };
-    const carry = (gun) => { wear({ ...settings.look, gun }); TV.Render.setLook(settings.look); TV.emit('wear', {}); if (inLobby()) match.dress(settings.look); }; // another loadout
-    TV.Board.init({ best: () => best, prefer, look: () => settings.look, carry, waves: () => start('waves'), find: () => findMatch() });
+    TV.Pick.init({ choose: (gun) => { wear({ ...settings.look, gun }); match.choose(gun); } });
+    TV.Board.init({ best: () => best, prefer, waves: () => start('waves'), find: () => findMatch() });
     TV.Store.init({ look: () => settings.look, wear, unlocked, match: () => match, leave: showMenu });
     TV.Crate.init({ look: () => settings.look, wear, leave: openStore });
     TV.Goals.init({ match: () => match, best: () => best });

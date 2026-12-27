@@ -20,7 +20,7 @@
   function put(l, back, trying) { // trying: a whole kit that isn't yours, which leaves what you had on alone
     if (!back) { past.push(shown); if (past.length > 60) past.shift(); }
     shown = L.clean(l);
-    if (!trying) game.wear(L.earned(shown, game.unlocked(), game.look()));
+    if (!trying) game.wear({ ...L.earned(shown, game.unlocked(), game.look()), gun: game.look().gun }); // what they fight with is chosen in a match, see pick.js
     TV.Render.setLook(shown);
     TV.emit('wear', {});
     paint();
@@ -91,15 +91,15 @@
     return all;
   }
 
-  // What is painted on a weapon, see finishes.js. Only the gun they carry has a row
+  // What is painted on a weapon, see finishes.js. A gun they aren't holding goes into their hand, so you can see it
   function finishes(weapon, title) {
-    const { LIST, RANKS, of } = TV.Finishes, all = group(title, [['', 'Plain', '', make('i', { className: 'bare' })], ...of(weapon).map((id) => [id, `${LIST[id].name}, ${RANKS[LIST[id].rank].name}`, '', TV.Crate.picture(id)])], () => L.finishOf(shown, weapon), (id) => put({ ...shown, finish: { ...shown.finish, [weapon]: id } }), `finishes ${weapon}`);
+    const { LIST, RANKS, of } = TV.Finishes, all = group(title, [['', 'Plain', '', make('i', { className: 'bare' })], ...of(weapon).map((id) => [id, `${LIST[id].name}, ${RANKS[LIST[id].rank].name}`, '', TV.Crate.picture(id)])], () => L.finishOf(shown, weapon), (id) => put({ ...shown, gun: weapon === 'blade' ? shown.gun : weapon, finish: { ...shown.finish, [weapon]: id } }), `finishes ${weapon}`);
     const row = all[0].box.parentElement, now = make('b');
     row.querySelector('legend').append(now);
     for (const o of all) if (o.value) { o.t.style.setProperty('--rank', RANKS[LIST[o.value].rank].css); o.t.insertAdjacentHTML('beforeend', LOCK); }
     groups.push(() => {
       const id = L.finishOf(shown, weapon), mine = game.unlocked();
-      row.hidden = weapon !== 'blade' && weapon !== shown.gun; now.textContent = id ? LIST[id].name : 'Plain';
+      now.textContent = id ? LIST[id].name : 'Plain';
       for (const o of all) if (o.value) { const shut = !mine.includes(o.value); o.box.classList.toggle('locked', shut); o.t.querySelector('.lock').style.display = shut ? '' : 'none'; }
     });
   }
@@ -168,8 +168,6 @@
 
   function init(g) {
     game = g; shown = game.look();
-    const kit = group('Loadout', Object.values(TV.C.loadouts).map(({ gun, name }) => [gun, name]), () => shown.gun, (gun) => put({ ...shown, gun })), note = make('p');
-    kit[0].box.parentElement.append(note); groups.push(() => { note.textContent = L.loadoutOf(shown).note; });
     group('Body', Object.entries(L.BUILDS), () => shown.build, (build) => put({ ...shown, build }));
     group('Blade', Object.entries(L.EDGES).map(([id, { name, css }]) => [id, name, css]), () => shown.edge, (edge) => put({ ...shown, edge }), 'tones blades'); // some clothes have lights in the same colour
     for (const [w, name] of Object.entries(TV.Finishes.WEAPONS)) finishes(w, `${name} finish`);

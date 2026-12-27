@@ -1,6 +1,7 @@
 // Rules of a match: waves, bosses, scoring, damage. No input, menus or graphics in here.
 (() => {
   const C = TV.C, W = TV.World, VIGIL = { name: 'The Vigil' };
+  const IDLE = { f: 0, s: 0, jump: false, jumpP: false, slide: false, dashP: false, grapple: false, grappleP: false, fire: false, fireP: false, parryP: false }; // hands off
 
   class Match {
     constructor(mode, look = {}, map = 'runway') {
@@ -21,6 +22,8 @@
       this.tally = { gunner: 0, duelist: 0, sniper: 0, rival: 0 }; // kills by enemy type
       this.practiceType = 'gunner'; this.respawnT = 1;
       this.time = 0;
+      this.askT = mode === 'online' ? 0 : C.pick; // time left to choose a loadout. On your own nothing starts until then, see pick.js
+      this.player.switchT = Math.min(C.weapons.swap, this.askT); // so your hands are empty
       if (mode === 'practice') { this.player.pos.x = 4; this.player.prev.x = 4; } // clear lane to the bot
     }
 
@@ -38,13 +41,24 @@
 
     onShot() { /* the online match reports shots from here */ }
 
+    // Another loadout, named by its gun. Your hands change it as soon as they are free, see change() in player.js
+    choose(gun) {
+      this.look = { ...this.look, gun };
+      this.player.wish = TV.Looks.loadoutOf(this.look);
+      this.askT = 0;
+    }
+    get choosable() { return !this.player.dead; }
+    get holding() { return this.askT > 0; } // does everything wait for that?
+
     get counts() { return this.mode !== 'practice'; } // can you die?
     get watched() { return true; } // is the Vigil on duty?
 
     tick(input, dt) {
       this.time += dt;
-      const p = this.player;
-      if (!p.dead) p.tick(input, dt, this);
+      const p = this.player, wait = this.holding;
+      this.askT = Math.max(0, this.askT - dt);
+      if (wait) p.switchT = Math.min(C.weapons.swap, this.askT) + dt; // empty hands, until you have chosen or the time is up
+      if (!p.dead) p.tick(wait ? { ...input, ...IDLE } : input, dt, this);
       if (p.dead || !this.watched) this.vigil.reset(); else this.vigil.tick(p, dt, this);
       this.topSpeed = Math.max(this.topSpeed, p.speed);
       if (this.nav) this.nav.update(p, dt);
@@ -53,6 +67,7 @@
       this.bullets.tick(dt, this);
       for (const b of this.bots) if (b.dead && b.fell) { TV.emit('botFell', b); TV.emit('slain', { who: b.type, way: 'fall' }); }
       this.bots = this.bots.filter((b) => !b.dead);
+      if (wait) return;
       if (this.mode === 'waves') this.runWaves(dt);
       else if (this.mode === 'practice') this.runPractice(dt);
       if (this.nav && !p.dead) this.style.tick(dt, p, this.bots.length > 0);
@@ -212,5 +227,5 @@
   }
 
   TV.Match = Match;
-  Match.VIGIL = VIGIL;
+  Match.VIGIL = VIGIL; Match.IDLE = IDLE;
 })();

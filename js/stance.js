@@ -277,7 +277,7 @@
       low.knee[n] = out;
     }
 
-    lean(chest, P.lean.x, P.lean.z, P.face + twist); chest.slerp(chestWas, 1 - w);
+    lean(chest, P.lean.x, P.lean.z + low.bow, P.face + twist); chest.slerp(chestWas, 1 - w);
     j.chest.quaternion.copy(inverse).multiply(chest);
     c.copy(j.chest.position).applyQuaternion(pelvis).add(j.rig.position); // the waist
     inverse.copy(chest).invert(); // from here on, into the chest's space
@@ -310,6 +310,46 @@
     low.hips.copy(hips); low.pelvis.copy(pelvis); low.chest.copy(chest);
     a.copy(DOWN).applyQuaternion(chest).applyQuaternion(spare.copy(headWas).invert()); // the line of the back, as the head sees it
     low.nape = Math.min(0, Math.atan2(-a.z, -a.y));
+  }
+
+  // ---------- A rifle in both hands ----------
+  // The stock goes to the right shoulder and the barrel along the aim, however the body leans, and the arms follow from that.
+  // Seen from the hand on the grip, for a rifle of full size: how far up and back the end of the stock is, the other grip and the magazine
+  const STOCK = [0.055, 0.244], FRONT = [-0.008, -0.37], MAG = [-0.1, -0.16];
+  // Puts a hand somewhere. at, q: where and how it is turned, as the chest sees it. turn: which way the elbow falls. w: how much of the way
+  function grasp(j, n, at, q, turn, w) {
+    const arm = j[`arm${n}`], elbow = j[`elbow${n}`], hand = j[`hand${n}`];
+    armL.copy(arm.quaternion); armR.copy(elbow.quaternion);
+    bend(arm, elbow, -hand.position.y, e.copy(at).sub(arm.position), -1, turn);
+    plant.copy(arm.quaternion).multiply(elbow.quaternion).invert().multiply(q);
+    arm.quaternion.slerp(armL, 1 - w); elbow.quaternion.slerp(armR, 1 - w); hand.quaternion.slerp(plant, w);
+  }
+  // aim: how far up it points. w: how much of all this. left: the same for the left hand, which lets go for the rope. mag: how far
+  // that hand has gone to the magazine, with the rifle tipped towards it, and pull: how far it has drawn it out. sag: how far the
+  // barrel has dropped, and swung aside, with only one hand on it
+  function shoulder(v, aim, w, left, mag = 0, pull = 0, sag = 0) {
+    const j = v.joints, size = v.weapons[0].scale.x;
+    sole.copy(j.rig.quaternion).multiply(j.chest.quaternion).invert().multiply(spare.setFromAxisAngle(UP, -0.22 * sag)).multiply(spare.setFromAxisAngle(X, aim - 0.3 * mag - clamp(aim + 0.35, 0, 0.45) * sag)).multiply(spare.setFromAxisAngle(d.set(0, 0, 1), -0.35 * mag)); // the way it points, as the chest sees it
+    a.set(0, -STOCK[0], -STOCK[1]).multiplyScalar(size).applyQuaternion(sole).add(d.set(j.armR.position.x - 0.05, 0.33, -0.07)); // from the hollow of the shoulder
+    c.set(0, mix(FRONT[0], MAG[0], mag) - 0.2 * pull, mix(FRONT[1], MAG[1], mag) + 0.12 * pull).multiplyScalar(size).applyQuaternion(sole).add(a);
+    const far = d.copy(c).sub(j.armL.position).length() + j.elbowL.position.y + j.handL.position.y + 0.01; // more than the left arm is long: all of it comes closer
+    if (far > 0) { d.setLength(far * left); a.sub(d); c.sub(d); }
+    grasp(j, 'R', a, shin.copy(sole).multiply(spare.setFromAxisAngle(X, PI / 2)), 0.7, w);
+    if (left < w) j.armL.quaternion.premultiply(spare.setFromAxisAngle(UP, -v.low.kept.chest.y * (w - left))); // they stand side on, so the arm on the rope has to come round to it
+    if (left > 0) grasp(j, 'L', c, shin.copy(sole).multiply(spare.setFromAxisAngle(UP, -0.5)).multiply(spare.setFromAxisAngle(X, PI / 2)), -0.5, left);
+  }
+  // What they are doing with it, worked out before the pose
+  function carry(s, v, b, dt) {
+    const on = b.type === 'remote' && !!v.loadout && v.loadout.gun === 'rifle' && b.weapon === 0 && !(b.parryAge < b.guardEnd) && b.state !== 'stagger' && !b.reeling;
+    if (!on && s.both < 0.001) { s.both = s.fore = s.bow = s.clip = s.mag = s.pull = s.sag = 0; return false; }
+    const up = Math.min(b.pitch || 0, b.rope ? 0.15 : 2) - s.nose; // looking up a rope doesn't drag it up too
+    s.aim = on && s.both > 0.01 ? ease(s.aim, up, 30, dt) : up;
+    s.both = ease(s.both, on ? 1 : 0, on ? 14 : 40, dt); s.fore = ease(s.fore, on && !b.rope ? 1 : 0, b.rope ? 22 : 12, dt);
+    s.bow = clamp(s.aim, -1, 1) * 0.25 * s.both * (1 - s.w); // their back goes some of the way
+      s.sag = ease(s.sag, on && b.rope && !(b.shotAge < 0.5) ? 1 : 0, b.rope && b.shotAge < 0.5 ? 30 : 10, dt); // too heavy for one hand, unless they are firing it
+    s.clip = on && b.reloading && !b.rope ? Math.min(1, s.clip + dt / TV.C.guns.rifle.reload) : 0;
+    s.mag = ease(s.mag, s.clip > 0 && s.clip < 0.8 ? 1 : 0, 15, dt); s.pull = ease(s.pull, s.clip > 0.2 && s.clip < 0.52 ? 1 : 0, 13, dt);
+    return on;
   }
 
   // ---------- Loose clothes ----------
@@ -359,6 +399,7 @@
       w: 0, slide: 0, air: 0, wall: 0, nx: 1, nz: 0, wx: -1, wz: 0, climb: 0, at: [0, 0, 0, 0, 0, 0, 0, 0], go: 0, way: 0, lead: -1, side: -1, step: 0, free: 1, kept: null, nape: 0, knee: { L: 0, R: 0 }, hips: new T.Vector3(), pelvis: new T.Quaternion(), chest: new T.Quaternion(),
       run: 0, plant: 1, fly: 0, dash: 0, fall: 0, dip: 0, vy: 0, hop: 1, brace: 0, speed: 0, tx: 0, tz: 0, far: 0, x: 0, z: -1, rev: 0, back: 0, turn: 0, sx: 0, sz: 0, px: 0, pz: 0,
       reel: 0, flung: 0, kick: 0, rock: 0, grips: {}, planes: [], rope: false, gx: 0, gz: 0, rx: 0, rz: 0, lie: 0, nose: 0,
+      both: 0, fore: 0, aim: 0, bow: 0, clip: 0, mag: 0, pull: 0, sag: 0,
     }), j = v.joints;
     if (s.kept) {
       for (const n of KEEP) j[n].rotation.copy(s.kept[n]);
@@ -384,7 +425,8 @@
     s.nose = Math.atan(-(s.gx * sin + s.gz * cos)) * s.lie; // how far that tips them back. Head and gun make up for it
     const reel = b.reeling && !b.wall; // somebody on a wall keeps running along it
     s.rope = !!b.rope;
-    s.free = ease(s.free, b.rope || b.reloading || b.parryAge < b.guardEnd || reel ? 0 : 1, 14, dt);
+    const rifle = carry(s, v, b, dt);
+    s.free = ease(s.free, rifle || b.rope || b.reloading || b.parryAge < b.guardEnd || reel ? 0 : 1, 14, dt);
 
     // On their feet: the stride they are taking, as a direction and a length in their own space. Turning back on themselves
     // brings their feet together first, and then out the other way.
@@ -429,9 +471,15 @@
   function pose(v, b) {
     const s = v.low, j = v.joints, feet = s.w + (1 - s.w) * s.run, all = 1 - (1 - feet) * (1 - (s.flung = s.reel * (1 - s.w)));
     solid(s);
-    if (all < 0.001) { s.pelvis.identity(); s.chest.identity(); return; }
+    if (all < 0.001) { s.pelvis.identity(); s.chest.identity(); }
+    if (all < 0.001 && s.both < 0.001) return;
     s.kept = { y: j.rig.position.y, at: j.head.position.clone() };
     for (const n of KEEP) s.kept[n] = j[n].rotation.clone();
+    if (all >= 0.001) whole(v, b, all, feet);
+    if (s.both >= 0.001) shoulder(v, s.aim, s.both, Math.min(s.both, s.fore), s.mag, s.pull, s.sag);
+  }
+  function whole(v, b, all, feet) {
+    const s = v.low, j = v.joints;
     const up = s.w > 0.999 || s.run < 0.001 ? null : upright(s, j.legL.position.y, legs(j));
     let P = s.w < 0.001 ? up : s.slide > 0.995 ? null : crouching(s.way, s.go, s.step);
     if (s.w >= 0.001) {
@@ -450,5 +498,5 @@
     return P;
   }
 
-  TV.Stance = { track, pose, hang, plumb, against };
+  TV.Stance = { track, pose, shoulder, hang, plumb, against };
 })();
