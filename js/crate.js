@@ -51,7 +51,17 @@
   function turn(to) {
     view = to; since = performance.now();
     $('crate').dataset.view = to;
-    place();
+    zoom(-99); place();
+  }
+  // The weapon up close. Everything else gets out of its way
+  const near = () => $('crate').classList.contains('near');
+  function zoom(by) { $('crate').classList.toggle('near', TV.Vault.zoom(by) > 1); }
+  function wheel(e) {
+    if (e.ctrlKey || !e.deltaY) return; // that one zooms the whole page
+    if (busy()) { e.preventDefault(); return; }
+    if (!near() && (e.deltaY > 0 || (view === 'contents' && e.target.id !== 'drop-free' && $('crate').scrollHeight > $('crate').clientHeight + 1))) return; // on a small screen the wheel scrolls the page as well
+    e.preventDefault();
+    zoom(-Math.max(-1, Math.min(1, e.deltaY * [0.01, 0.34, 1][e.deltaMode]))); // a touchpad goes in small steps
   }
   // The weapon goes wherever the screen is empty
   function place() {
@@ -190,13 +200,13 @@
     paintOpen($('prize-again'), 'Open another');
   }
 
-  // Left and right walk along the cards. Drag the weapon to turn it
+  // Left and right walk along the cards. Drag the weapon to turn it, and scroll to see it up close
   function keys(e) {
     if (!game || $('crate').hidden) return;
     const press = e.key === 'Enter' || e.key === ' ', by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (busy()) { if (press || e.key === 'Escape') { e.preventDefault(); if (!e.repeat) skip(); } }
     else if (press && e.repeat) e.preventDefault(); // held down since before
-    else if (e.key === 'Escape') { e.preventDefault(); if (view === 'prize') back(); else game.leave(); }
+    else if (e.key === 'Escape') { e.preventDefault(); if (near()) zoom(-99); else if (view === 'prize') back(); else game.leave(); }
     else if (by && view === 'contents') { e.preventDefault(); const all = [...$('drop-finds').querySelectorAll('button')], b = all[(all.findIndex((q) => q.dataset.id === chosen) + by + all.length) % all.length]; b.click(); b.focus(); }
   }
   function back() { if (busy()) return; chosen = won || chosen; contents(); $('drop-open').focus({ preventScroll: true }); }
@@ -205,7 +215,7 @@
     const end = () => { from = null; $('crate').classList.remove('turning'); };
     $('crate').addEventListener('pointerdown', (e) => {
       if (busy()) { skip(); return; }
-      if (e.button !== 0 || e.target.closest('button') || (view === 'contents' && e.target.id !== 'drop-free')) return;
+      if (e.button !== 0 || e.target.closest('button') || (view === 'contents' && !near() && e.target.id !== 'drop-free')) return;
       from = e.clientX; $('crate').setPointerCapture(e.pointerId); $('crate').classList.add('turning');
     });
     $('crate').addEventListener('pointermove', (e) => { if (from === null) return; TV.Vault.turnBy((e.clientX - from) * 0.011); from = e.clientX; });
@@ -216,7 +226,7 @@
   function init(g) {
     game = g;
     addEventListener('keydown', keys);
-    dragging();
+    dragging(); $('crate').addEventListener('wheel', wheel, { passive: false });
     addEventListener('resize', place); $('crate').addEventListener('scroll', place, { passive: true });
     $('drop-open').addEventListener('click', open); $('prize-again').addEventListener('click', open); $('prize-back').addEventListener('click', back);
     $('drop-use').addEventListener('click', () => { use(chosen); describe(chosen); });

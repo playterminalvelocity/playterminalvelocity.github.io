@@ -8,13 +8,14 @@
   const FOCUS = [0, 1.18, 0], SPAN = [2.5, 2.3], EYE = [0, 1.75, 5.6];
   const HANG = 1.58, FROM = 15, FALL = 0.42; // how high a weapon floats, where the crate comes from and how long it takes, in seconds
   const W = 1.9, D = 0.95, MOTES = 150, SPARKS = 150, PUFFS = 14;
+  const NEAR = 2.6; // as close as you can get
   // How each weapon is held up: size, then where its middle is
   const HOLD = { pistol: [5.4, -0.058, 0.021], rifle: [2.3, -0.19, 0.039], katana: [2.15, -0.48, 0], dagger: [4.2, -0.144, 0] };
   // The light of each rank, stronger in colour than its name on the screen, because bright light fades to white
   const LIGHT = { drift: 0xb4c4ec, surge: 0x1c90ff, sever: 0x7420ff, mach: 0xff8a0a, terminal: 0xff0818 };
 
   let T, K, scene, cam, crate, lid, seam, core, turn, weapon, shaft, rays, motes, sparks, puffs, crack, lamps, key, red;
-  let on = false, phase = 'rest', t = 0, clock = 0, shake = 0, power = 0, wide = 0, look = 0, spin = 0, drag = 0, pop = 1, slammed = null, left = 0, area = null; // area: where the weapon goes on the screen, on its way to `free`
+  let on = false, phase = 'rest', t = 0, clock = 0, shake = 0, power = 0, wide = 0, look = 0, spin = 0, drag = 0, pop = 1, slammed = null, left = 0, area = null, near = 1, nearTo = 1; // near: how far it is zoomed in, on its way to `nearTo`. area: where the weapon goes on the screen, on its way to `free`
   const tone = { now: null, to: null }; // the colour of whatever is inside
 
   // ---------- Building it ----------
@@ -222,12 +223,22 @@
     cam.lookAt(FOCUS[0], FOCUS[1] + look, FOCUS[2]);
     cam.fov = 2 * Math.atan(innerHeight / metre / 2 / cam.position.distanceTo(key.target.position)) * 180 / PI; cam.aspect = innerWidth / innerHeight;
     cam.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - x, innerHeight / 2 - y, innerWidth, innerHeight); // this also updates its projection
+
+    // Zoomed in: only a part of that picture, and the weapon goes to the middle of the window
+    near = calm || abs(nearTo - near) < 0.001 ? nearTo : lerp(near, nearTo, 1 - exp(-dt * 12));
+    if (near > 1) {
+      cam.updateMatrixWorld();
+      const at = new T.Vector3(0, HANG, 0.05).project(cam), px = (at.x + 1) / 2 * innerWidth, py = (1 - at.y) / 2 * innerHeight, s = sat((near - 1) / 0.6);
+      cam.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - x + px - lerp(px, innerWidth / 2, s) / near, innerHeight / 2 - y + py - lerp(py, innerHeight / 2, s) / near, innerWidth / near, innerHeight / near);
+    }
   }
+  // Closer, or back. by: 1 is one notch of the wheel. Says how close it is going to be, 1 is not at all
+  function zoom(by) { nearTo = min(NEAR, nearTo * 1.18 ** by); if (nearTo < 1.02) nearTo = 1; return nearTo; }
 
   TV.Vault = {
-    build, tick, show, drop, burst, shut, tint, turnBy: (a) => { drag += a; },
+    build, tick, show, drop, burst, shut, tint, zoom, turnBy: (a) => { drag += a; },
     get built() { return !!scene; }, get scene() { return scene; }, get cam() { return cam; }, get phase() { return phase; },
-    get on() { return on; }, set on(v) { on = v; if (v && scene) { shut(); put(null); wide = look = shake = 0; area = null; } },
+    get on() { return on; }, set on(v) { on = v; if (v && scene) { shut(); put(null); wide = look = shake = 0; near = nearTo = 1; area = null; } },
     free: null, // where the weapon goes on the screen, see tick()
   };
 })();
