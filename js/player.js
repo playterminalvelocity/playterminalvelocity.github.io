@@ -39,8 +39,8 @@
       this.fatigueT = 0;                  // can't parry
       this.stunT = -9;                    // destabilized: can't attack or parry
       this.clashAge = 9;                  // since something threw your blade back
-      this.emote = null;                  // dancing: { id, t: for how long, yaw: which way your body faces, from, to: how far round you the camera goes by itself, held: until the mouse turned it }
-      this.emoteBuf = 0; this.spin = 0;   // G was pressed a moment ago, and how far your body still has to turn to where you look, after a dance
+      this.emote = null;                  // dancing: { id, t: for how long, out: how long the camera has been out, yaw: which way your body faces, from, to: how far round you the camera goes by itself, held: until the mouse turned it }
+      this.emoteBuf = 0; this.wanted = ''; this.spin = 0; // the key was pressed a moment ago, for which dance, and how far your body still has to turn to where you look, after one
     }
 
     get first() { return this.loadout.first === 'gun' ? GUN : BLADE; }
@@ -382,23 +382,27 @@
     }
 
     // ---------- Emotes ----------
-    // G starts one and G ends it, and so does anything else you do, or anyone does to you. You have to stand still, with nothing in
-    // progress. If you are still running, it waits a moment for you to stop
+    // Each has a key that starts it and ends it, and the key of another goes straight over to that one. Anything else you do ends it too,
+    // and so does anything done to you. You have to stand still, with nothing in progress. If you are still running, it waits a moment
+    // for you to stop
     updateEmote(input, dt) {
       const e = this.emote, acts = ['f', 's', 'jump', 'jumpP', 'slide', 'dashP', 'grapple', 'grappleP', 'fire', 'fireP', 'parryP', 'reloadP', 'cycle'].some((k) => input[k]) || input.slot >= 0 || !!this.wish;
       const able = this.coyote > 0 && !this.crouched && this.stunT <= 0 && !this.finish && !this.grapple && this.dashT <= 0;
       this.emoteBuf -= dt; this.spin *= Math.exp(-dt * 18);
       if (e) {
-        e.t += dt; this.switchT = C.weapons.switch; // both hands are empty, and your weapon comes up again afterwards
-        if (!input.emoteP && !acts && able) return;
+        e.t += dt; e.out += dt; this.switchT = C.weapons.switch; // both hands are empty, and your weapon comes up again afterwards
+        if (!acts && able && input.emoteP !== e.id) {
+          if (input.emoteP) { e.id = input.emoteP; e.t = 0; TV.emit('emote', { id: e.id }); }
+          return;
+        }
         this.endEmote();
         if (input.fireP) this.slashBuf = this.shotBuf = C.weapons.switch + 0.06; // that click still counts
         return;
       }
-      if (input.emoteP) this.emoteBuf = E.wait;
+      if (input.emoteP) { this.emoteBuf = E.wait; this.wanted = input.emoteP; }
       if (this.emoteBuf <= 0 || acts || !able || this.flatSpeed > E.speed || this.guarding || this.slashAge < 0.3) return;
       this.emoteBuf = 0; this.reloadT = 0; this.comboT = 0; this.struck = true;
-      this.emote = { id: 'jiggy', t: 0, yaw: this.viewYaw, from: 0, to: 0, held: false }; this.planRound();
+      this.emote = { id: this.wanted, t: 0, out: 0, yaw: this.viewYaw, from: 0, to: 0, held: false }; this.planRound();
       TV.emit('emote', { id: this.emote.id });
     }
 
@@ -415,7 +419,7 @@
       }
     }
     // How far round it is now, and which way
-    get round() { const e = this.emote; if (!e || e.held) return 0; const k = TV.clamp((e.t - E.behind) / E.glide, 0, 1); return e.from + (e.to - e.from) * k * k * (3 - 2 * k); }
+    get round() { const e = this.emote; if (!e || e.held) return 0; const k = TV.clamp((e.out - E.behind) / E.glide, 0, 1); return e.from + (e.to - e.from) * k * k * (3 - 2 * k); }
     // From now on you turn it, starting from wherever it is
     hold() { const k = this.round; this.yaw += E.front * k; this.pitch += (E.level - this.pitch) * Math.abs(k); this.emote.held = true; }
     endEmote() {

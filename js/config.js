@@ -78,7 +78,7 @@ TV.C = {
     broken: 5, reel: 0.4,     // destabilized: this long without attacking or parrying. You can still move, but not dash in the first moment
   },
   player: { hp: 100, killHeal: 15, waveHeal: 30, fallDamage: 25, killY: -28 },
-  // Emotes, see emotes.js. speed: the fastest you can still be going to start one. wait: how long G counts while you come to a stop.
+  // Emotes, see emotes.js. speed: the fastest you can still be going to start one. wait: how long the key counts while you come to a stop.
   // away, drop, tilt: the camera comes out behind you, this far, this much lower than your eyes, and tipped down a little.
   // behind, glide: after that long it goes round by itself, and takes this long over it. front, level: it ends up that many radians
   // further, nearly in front of you. room: how far away it has to be to see all of you. Move the mouse, and it is yours

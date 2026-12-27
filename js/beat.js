@@ -4,9 +4,10 @@
   const HALF = 9, GONE = 60; // metres: where it is half as loud as your own, and where it can't be heard any more
   const LEVEL = 0.6;         // next to the other sounds
 
-  // The songs are in TV.Songs, see jiggy.js. late: how far into the recording the dance begins. loop: once it has played to the second
-  // of these it goes back to the first, in seconds from there. That is two rounds of the dance, from one short silence to another
-  const TRACKS = { jiggy: { late: 0.012, loop: [3.604, 10.9327] } };
+  // The songs are in TV.Songs, see jiggy.js and pharaoh.js. late: how far into the recording the dance begins. loop: once it has played to
+  // the second of these it goes back to the first, in seconds from there. That is a whole number of rounds of the dance: two for the Jiggy,
+  // from one short silence to another, and one for the Pharaoh, whose recording goes on into its beginning
+  const TRACKS = { jiggy: { late: 0.012, loop: [3.604, 10.9327] }, pharaoh: { late: 0.072, loop: [0.633, 16.92291] } };
 
   async function open(id) {
     const text = atob(TV.Songs[id]), bytes = new Uint8Array(text.length);
@@ -51,9 +52,10 @@
     if (now) {
       if (Math.abs(at - (t - now.zero)) < 0.07) now.off = 0; else if (!now.off) now.off = t; else if (t - now.off > 0.25) stop(t); // the game stumbled: pick it up again where they are
     }
-    if (!now) play(g, best, e.id, t, at);
+    const fresh = !now; if (fresh) play(g, best, e.id, t, at);
     const x = best.pos.x - ear.pos.x, z = best.pos.z - ear.pos.z, yaw = ear.viewYaw === undefined ? ear.yaw : ear.viewYaw, flat = Math.hypot(x, z);
-    now.gain.gain.setTargetAtTime(k * LEVEL * TV.settings.vol * (behind ? 0.4 : 1), t, 0.03);
+    const level = k * LEVEL * TV.settings.vol * (behind ? 0.4 : 1);
+    if (fresh && at < 0.1) now.gain.gain.value = level; else now.gain.gain.setTargetAtTime(level, t, 0.03); // the very first beat isn't faded in
     now.dull.frequency.setTargetAtTime(behind ? 420 : 17000 / (1 + far / 7), t, 0.08);
     now.pan.pan.setTargetAtTime(flat > 0.5 ? (x * Math.cos(yaw) - z * Math.sin(yaw)) / flat * 0.65 * Math.min(1, flat / 4) : 0, t, 0.05);
   }

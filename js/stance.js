@@ -313,7 +313,11 @@
     }
     if (low.jig > 0.001) for (const n of ['R', 'L']) { // dancing: see emotes.js
       if (n === 'L' && b.rope) continue;
-      const q = low.dance[n], A = armOf(q.slice(0, 3), q.slice(3, 6), q.slice(6, 9), facing(q, n));
+      const { [n]: q, arms, old, over } = low.dance, A = arms[n] = armOf(q.slice(0, 3), q.slice(3, 6), q.slice(6, 9), facing(q, n));
+      if (old && old.arms[n]) { // straight from another dance: as far off as the arm was at that moment, and then less and less
+        if (!old.off[n]) { old.off[n] = {}; for (const k in A) old.off[n][k] = A[k].clone().invert().multiply(old.arms[n][k]); }
+        for (const k in A) A[k].multiply(spare.identity().slerp(old.off[n][k], 1 - over));
+      }
       j[`arm${n}`].quaternion.slerp(line.copy(inverse).multiply(A.arm), low.jig);
       j[`elbow${n}`].quaternion.slerp(A.elbow, low.jig); j[`hand${n}`].quaternion.slerp(A.hand, low.jig);
     }
@@ -419,13 +423,13 @@
     const s = v.low || (v.low = {
       w: 0, slide: 0, air: 0, wall: 0, nx: 1, nz: 0, wx: -1, wz: 0, climb: 0, at: [0, 0, 0, 0, 0, 0, 0, 0, 0], go: 0, way: 0, lead: -1, side: -1, step: 0, free: 1, kept: null, nape: 0, knee: { L: 0, R: 0 }, hips: new T.Vector3(), pelvis: new T.Quaternion(), chest: new T.Quaternion(),
       run: 0, plant: 1, fly: 0, dash: 0, fall: 0, dip: 0, vy: 0, hop: 1, brace: 0, speed: 0, tx: 0, tz: 0, far: 0, x: 0, z: -1, rev: 0, back: 0, turn: 0, sx: 0, sz: 0, px: 0, pz: 0,
-      reel: 0, flung: 0, kick: 0, rock: 0, jig: 0, emote: null, beat: 0, dance: null, grips: {}, planes: [], rope: false, gx: 0, gz: 0, rx: 0, rz: 0, lie: 0, nose: 0,
+      reel: 0, flung: 0, kick: 0, rock: 0, jig: 0, emote: null, beat: 0, old: null, over: 0, dance: null, grips: {}, planes: [], rope: false, gx: 0, gz: 0, rx: 0, rz: 0, lie: 0, nose: 0,
       both: 0, fore: 0, aim: 0, bow: 0, clip: 0, mag: 0, pull: 0, sag: 0,
     }), j = v.joints;
     unbend(s, j);
     const down = b.h < 1.5, vx = b.vel.x, vz = b.vel.z, sp = Math.hypot(vx, vz), cos = Math.cos(b.yaw), sin = Math.sin(b.yaw);
     const fresh = s.w < 0.03, still = s.run < 0.03;
-    if (fresh && still) s.knee.L = s.knee.R = 0;
+    if (fresh && still && !s.jig) s.knee.L = s.knee.R = 0;
     soft = 1 - Math.exp(-dt * 24);
     if (sp > 0.4) { const to = Math.atan2(vz * sin - vx * cos, -vx * sin - vz * cos); s.way = fresh ? to : wrap(s.way + wrap(to - s.way) * (1 - Math.exp(-dt * 15))); }
     const left = Math.sin(s.way);
@@ -469,8 +473,14 @@
     s.fly = ramp(3, !b.grounded, b.grounded ? 0.12 : 0.14, still); s.dash = ramp(4, b.grounded && sp > 18, 0.09, still);
     if (reel) { if (!s.at[7]) { s.kick = b.brokenT > 0.3 ? 0 : 1; s.rock = 0; } s.kick *= Math.exp(-dt / 0.17); }
     s.rock += dt; s.reel = ramp(7, reel, reel ? 0.1 : 0.24);
-    if (b.emote) { s.emote = b.emote.id; s.beat = b.emote.t; } else s.beat += dt; // it goes on in time while they are getting out of it
+    if (b.emote) {
+      const { id, t } = b.emote;
+      if (s.jig && (id !== s.emote || Math.abs(t - s.beat) > 0.5)) { s.old = { id: s.emote, t: s.beat, arms: (s.dance || {}).arms || {}, off: {} }; s.over = 0; } // straight from one dance into another
+      s.emote = id; s.beat = t;
+    } else s.beat += dt; // it goes on in time while they are getting out of it
+    if (s.old) { s.old.t += dt; s.over += dt / 0.25; if (s.over >= 1 || !s.jig) s.old = null; }
     s.jig = ramp(8, b.emote, b.emote ? 0.22 : 0.2);
+    if (s.jig) soft = 1; // a dance is smooth as it is, and anything slower would be out of time
     const want = b.state === 'lunge' || reel ? 0 : b.grounded ? Math.max(smooth(s.speed / 1.3), smooth(s.dip * 20)) : 1;
     s.at[5] += clamp(want - s.at[5], -dt / 0.16, dt / 0.13); s.run = smooth(s.at[5]);
     // Leaning into it as they speed up, and back as they stop
@@ -508,8 +518,14 @@
     }
     if (s.wall > 0.005) { const W = walling(s, j.legL.position.y, legs(j)); P = !P || s.wall > 0.995 ? W : { ...blend(P, W, s.wall), hand: P.hand ? blend(P.hand, W.hand, s.wall) : W.hand }; }
     if (!P && s.jig <= 0.001 || s.flung > 0.001) { const R = reeling(s, j.legL.position.y, legs(j)); P = P ? { ...blend(R, P, 1 - s.flung / up), hand: P.hand } : R; }
-    if (s.jig > 0.001) { const D = s.dance = TV.Emotes.pose(s.emote, s.beat, j.legL.position.y, legs(j)); P = P ? { ...blend(D.body, P, 1 - s.jig / all), hand: P.hand } : D.body; }
+    if (s.jig > 0.001) { const D = s.dance = dancing(s, j.legL.position.y, legs(j)); P = P ? { ...blend(D.body, P, 1 - s.jig / all), hand: P.hand } : D.body; }
     fit(v, b, P, all, P.hand ? s.free * Math.max(s.w, s.wall) : 0); // on their feet the free hand has nowhere to be
+  }
+  // Where a dance has them by now, or somewhere between that and the one they were doing before
+  function dancing(s, tall, size) {
+    const { L, R, fists, ...now } = TV.Emotes.pose(s.emote, s.beat, tall, size); if (!s.old) return { ...now, L, R, fists, arms: {} };
+    const arms = { L: [...L], R: [...R], arms: {}, old: s.old, over: smooth(s.over) }, old = TV.Emotes.pose(s.old.id, s.old.t, tall, size);
+    return { ...blend(now, old, 1 - arms.over), ...arms, fists: arms.over < 0.5 ? old.fists : fists }; // the arms go over in fit()
   }
   function upright(s, tall, size) {
     let P = s.fly > 0.995 ? null : running(s, tall, size);

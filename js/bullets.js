@@ -54,7 +54,7 @@
           const at = { x: b.pos.x + b.dir.x * best, y: b.pos.y + b.dir.y * best, z: b.pos.z + b.dir.z * best };
           if (target.guards(b.dir)) { this.deflect(b, target, game); return; }
           if (!b.parried && target.blocks(b.dir)) { TV.emit('block', at); return; }
-          const head = at.y > target.pos.y + (target.emote ? 1.36 : 1.5); // they duck as they dance
+          const head = at.y > target.pos.y + (target.emote ? TV.Emotes.chin(target.emote.id, target.emote.t) : 1.5); // they duck as they dance
           game.hurtBot(target, b.damage * (head ? b.head : 1), { head, reflected: b.parried, dir: { ...b.dir }, bullet: b, ...at });
           return;
         }

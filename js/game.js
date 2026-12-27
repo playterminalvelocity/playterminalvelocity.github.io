@@ -61,7 +61,7 @@
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.dashP = true;
     if (e.code === 'KeyF') input.parryP = true;
     if (e.code === 'KeyR') input.reloadP = true;
-    if (e.code === 'KeyG' && !TV.Pick.open) input.emoteP = true;
+    if (!TV.Pick.open) for (const id in TV.Emotes.LIST) if (e.code === `Key${TV.Emotes.LIST[id].key}`) input.emoteP = id;
     if (e.code === 'KeyQ') { TV.Pick.toggle(match); input.fire = false; }
     const n = ['Digit1', 'Digit2'].indexOf(e.code);
     if (n >= 0) { if (TV.Pick.open) TV.Pick.take(n); else input.slot = n; }

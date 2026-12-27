@@ -435,7 +435,7 @@
     const armed = (n) => j[`hand${n}`].children.some((q) => q.name === 'weapon');
     go.grips.R = v.weapons ? v.weapons[0].visible : false; if (go.grips.L === undefined) go.grips.L = armed('L'); // a gun in that hand
     TV.Stance.pose(v, b);
-    if (v.hands && v.hands.L.palm) for (const n of ['L', 'R']) { const { fist, palm } = v.hands[n]; palm.visible = go.jig > 0.3 || n === 'L' && go.flung > 0.3 && !go.grips.L && !b.rope; fist.visible = !palm.visible; }
+    if (v.hands && v.hands.L.palm) for (const n of ['L', 'R']) { const { fist, palm } = v.hands[n]; palm.visible = go.jig > 0.3 && !go.dance.fists[n] || n === 'L' && go.flung > 0.3 && !go.grips.L && !b.rope; fist.visible = !palm.visible; }
     v.sore = b.hurtT > 0 ? 0.3 : Math.max(0, (v.sore || 0) - dt);
     const mood = v.sore ? 'hurt' : b.state === 'stagger' || go.flung > 0.3 ? 'strain' : aim && b.attacking || cut || ['windup', 'burst', 'lunge', 'roar', 'zip'].includes(b.state) ? 'angry' : null;
     const s = Math.sin(b.yaw), c = Math.cos(b.yaw);

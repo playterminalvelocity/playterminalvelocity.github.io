@@ -9,7 +9,7 @@
   let hit, hurts, callout, title, parryT, missT, feed, rankT, bossFill, clock = 0, song = { t: 0 }, kills = [];
   let sides, beat, burn; // for the Vigil: the red at both sides, the pulse of the ring, and the white when a shot gets you
   let turnY = 0; // where TURN BACK is
-  let danceT = 0, dance = ''; // while you dance: how much of its name shows, and the name
+  let danceT = 0, dance = null; // while you dance: how much of its name shows, and which it is, see emotes.js
   let bal; // the instability bar. v: what it shows, tail: what was just taken off, glow, kick and nudge: how it reacts, free: just cleared
   const STILL = { v: 0, tail: 0, seen: 0, glow: 0, kick: 0, nudge: 0, free: 0, why: '' };
 
@@ -699,12 +699,12 @@
 
   // What you are dancing, and how to stop. The rest of the time there is only you
   function dancing(p) {
-    if (p.emote) dance = TV.Emotes.LIST[p.emote.id].name.toUpperCase();
+    if (p.emote) dance = TV.Emotes.LIST[p.emote.id];
     const y = h - Math.max(64, h * 0.12);
     g.save();
     g.globalAlpha = danceT;
-    text(dance, w / 2, y, 30, INK, 'center', 700);
-    text('MOUSE TO LOOK AROUND     G TO STOP', w / 2, y + 27, 13, DIM, 'center', 600);
+    text(dance.name.toUpperCase(), w / 2, y, 30, INK, 'center', 700);
+    text(`MOUSE TO LOOK AROUND     ${dance.key} TO STOP`, w / 2, y + 27, 13, DIM, 'center', 600);
     g.restore();
   }
 
