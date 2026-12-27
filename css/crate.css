@@ -6,6 +6,10 @@
 #crate:not([data-view=contents])::before { opacity: 0; }
 #crate .frame, #drop-strip, #drop-prize { transition: opacity .2s; }
 #crate:not([data-view=contents]) .frame, #crate:not([data-view=roll]) #drop-strip, #crate:not([data-view=prize]) #drop-prize { opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; } /* what appears can be used at once */
+#crate.near { cursor: grab; }
+#crate.near::before { opacity: 0; }
+#crate .top, #drop-about, #drop-deal, #drop-finds { transition: opacity .2s; }
+#crate.near :is(.top, #drop-about, #drop-deal, #drop-finds), #crate.near #drop-prize { opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; } /* zoomed in on the weapon */
 #crate.turning { cursor: grabbing; }
 
 /* Choosing: what is in the crate, what the chances are and what it costs */
