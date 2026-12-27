@@ -79,7 +79,7 @@ body:has(dialog.board[open]) :is(#menu, #purse, #toasts) { opacity: 0; transitio
 #about-box strong { display: block; margin-bottom: .15rem; color: var(--ink); text-transform: uppercase; }
 
 /* The row underneath */
-.foot { display: grid; grid-column: 1 / -1; grid-template-columns: calc(346 * var(--u)) 1fr calc(174 * var(--u)) calc(174 * var(--u)) calc(300 * var(--u)); align-items: center; gap: calc(13 * var(--u)); height: calc(79 * var(--u)); margin-top: calc(43 * var(--u)); padding-top: calc(11 * var(--u)); border-top: 1px solid var(--line); }
+.foot { display: grid; grid-column: 1 / -1; grid-template-columns: calc(240 * var(--u)) 1fr calc(380 * var(--u)) calc(174 * var(--u)) calc(174 * var(--u)) calc(300 * var(--u)); align-items: center; gap: calc(13 * var(--u)); height: calc(79 * var(--u)); margin-top: calc(43 * var(--u)); padding-top: calc(11 * var(--u)); border-top: 1px solid var(--line); }
 .foot button { min-height: 0; height: calc(67 * var(--u)); }
 .private { display: flex; align-items: center; justify-self: start; gap: calc(19 * var(--u)); padding: 0 calc(16 * var(--u)) 0 0; font-size: calc(20 * var(--u)); background: none; border: 0; clip-path: none; }
 .private svg { width: calc(32 * var(--u)); height: calc(32 * var(--u)); fill: none; stroke: currentColor; stroke-width: 2; transition: transform .1s; }
@@ -88,6 +88,14 @@ body:has(dialog.board[open]) :is(#menu, #purse, #toasts) { opacity: 0; transitio
 .chosen { font-size: var(--small); line-height: 1.1; text-transform: uppercase; color: var(--dim); }
 .chosen strong { display: block; margin-top: calc(4 * var(--u)); font-size: calc(28 * var(--u)); line-height: 1; }
 .chosen .set { color: var(--ink); }
+/* Blader or Gunner, here and in the lobby */
+.kit { display: grid; grid-template-columns: 1fr 1fr; }
+.kit button { display: grid; align-content: center; gap: calc(6 * var(--u)); padding: 0 calc(15 * var(--u)); line-height: 1; text-align: left; color: var(--dim); background: rgb(0 0 0 / .6); border: 1px solid #35353c; clip-path: none; }
+.kit button + button { margin-left: -1px; }
+.kit button:hover { color: var(--ink); background: #17171b; }
+.kit button[aria-pressed=true] { z-index: 1; color: var(--ink); background: #1d1d22; border-color: #77777f; box-shadow: inset 0 calc(-3 * var(--u)) var(--red); }
+.kit b { font-size: calc(20 * var(--u)); }
+.kit small { font-size: var(--tiny); font-weight: 500; letter-spacing: 0; white-space: nowrap; }
 .mini { padding: 0 0 calc(12 * var(--u)) calc(13 * var(--u)); display: flex; align-items: flex-end; font-size: calc(18 * var(--u)); line-height: 1; border-left: calc(3 * var(--u)) solid var(--ink); }
 .mini:hover, .mini:focus-visible { background: #000; border-color: #77777f; border-left-color: var(--ink); }
 .mini b { position: relative; text-shadow: 0 0 5px #000, 0 0 9px #000; }
@@ -118,8 +126,13 @@ body:has(dialog.board[open]) :is(#menu, #purse, #toasts) { opacity: 0; transitio
 .invite p { font-size: var(--tiny); line-height: 1.2; color: var(--dim); text-transform: uppercase; }
 .code { display: block; margin: calc(3 * var(--u)) 0 0; font-size: calc(31 * var(--u)); font-weight: 700; line-height: 1; letter-spacing: .14em; color: var(--ink); user-select: all; }
 .invite button { min-height: 0; height: calc(64 * var(--u)); padding: 0 calc(16 * var(--u)); font-size: var(--small); clip-path: none; border-width: 0 0 0 1px; }
-.stack { display: grid; align-content: start; gap: calc(16 * var(--u)); margin-top: calc(69 * var(--u)); }
-.stack button { min-height: 0; height: calc(60 * var(--u)); padding: 0; font-size: calc(24 * var(--u)); }
+.stack { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: calc(16 * var(--u)); margin-top: calc(69 * var(--u)); }
+.stack > * { grid-column: 1 / -1; }
+.stack > button { min-height: 0; height: calc(60 * var(--u)); padding: 0; font-size: calc(24 * var(--u)); }
+.stack > [data-act=wardrobe]:has(+ #swap:not([hidden])) { grid-column: 1; } /* side by side in the modes with teams */
+.stack > #swap { grid-column: 2; }
+.stack > [data-act=wardrobe]:has(+ #swap:not([hidden])), .stack > #swap { font-size: calc(20 * var(--u)); }
+.stack .kit button { min-height: 0; height: calc(60 * var(--u)); }
 .players { display: grid; align-content: start; gap: calc(14 * var(--u)); margin: calc(48 * var(--u)) 0 0; }
 .players.sides { grid-template-columns: 1fr 1fr; }
 .players h3 { height: calc(21 * var(--u)); font-size: var(--small); font-weight: 600; line-height: 1; color: #c9c9d0; }
@@ -176,6 +189,8 @@ body:has(dialog.board[open]) :is(#menu, #purse, #toasts) { opacity: 0; transitio
   .foot .private svg { width: 24px; height: 24px; }
   .foot .chosen { text-align: right; }
   .foot .chosen strong { font-size: 18px; }
+  .foot .kit { grid-column: 1 / -1; }
+  .foot .kit button { height: 54px; gap: 4px; }
   .foot .mini { height: 52px; }
   .foot .go { grid-column: 1 / -1; height: 54px; margin: 0; }
   .banner { height: 150px; }
