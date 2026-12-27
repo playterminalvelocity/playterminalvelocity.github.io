@@ -174,27 +174,31 @@ Coins, kits and finishes are saved in the browser, like settings and best runs. 
 
 ### The Dead Drop
 
-A crate for 250 coins with one weapon finish in it. The first one is free. There are 15 finishes, five each for the pistol, the rifle and the blade, and they only change how a weapon looks. A blade finish goes on the katana and the dagger. Put them on in the locker, where you can also try on the ones you don't have. Everyone online sees them.
+A crate for 250 coins with one weapon finish in it. The first one is free. There are 20 finishes, five each for the pistol, the rifle, the katana and the dagger, and they only change how a weapon looks. A crate can hold any of them, whichever loadout you play. Put them on in the locker, where you can also try on the ones you don't have. Everyone online sees them.
 
 | Rank | Finishes | Chance | Coins back for a repeat |
 | --- | --- | --- | --- |
-| Drift | 5 | 50% | 75 |
-| Surge | 4 | 28% | 100 |
-| Sever | 3 | 13.5% | 150 |
-| Mach | 2 | 6% | 300 |
+| Drift | 7 | 50% | 75 |
+| Surge | 5 | 28% | 100 |
+| Sever | 4 | 13.5% | 150 |
+| Mach | 3 | 6% | 300 |
 | Terminal | 1 | 2.5% | 750 |
 
 - Nothing comes twice until you have everything of its rank. After that, a repeat pays coins back.
 - At least one crate in every ten is Sever or better.
 - The chances on the screen are the ones the crate is drawn with, and the strip of finishes is never arranged to look like a near miss.
 - The result is decided and saved the moment a crate is opened, so closing the page loses nothing. A click, Space, Enter or Esc skips to it.
-- All 15 take about 50 crates on average. Whoever has them all can't open any more, so nobody pays for nothing.
+- All 20 take about 60 crates on average. Whoever has them all can't open any more, so nobody pays for nothing.
 
-Long Stare, for the rifle, is alive. Every eye on it blinks on its own, some that are shut look out for a few seconds now and then, and the big one blinks slowly about every ten seconds, which puts its red line out as well. When its owner eliminates somebody, every eye snaps open and glows, then they drift shut again one by one. Everyone else sees that too. With less movement switched on in the system settings the eyes stay still.
+Long Stare, for the rifle, is alive. Every eye on it blinks on its own, some that are shut look out for a few seconds now and then, and the big one blinks slowly about every ten seconds, which puts its red line out as well. When its owner eliminates somebody, every eye snaps open and glows, then they drift shut again one by one.
+
+Still Beating, for the dagger, has a heart in it. Its veins light up in a slow double beat that runs from the hand to the tip, and race for a few seconds when its owner eliminates somebody.
+
+Everyone else sees both of these too. With less movement switched on in the system settings the eyes and the light stay still.
 
 Coins can only be earned. Think twice before ever selling them: in some countries, crates bought with real money count as gambling.
 
-To change the price or the guarantee, edit `crate` under `store` in `js/config.js`. The chances and the coins back are in `RANKS` at the top of `js/finishes.js`. To add a finish, add a line to `LIST` there and draw it under the same name in `PAINT`. One with eyes needs `eyes: true` and is drawn twice, with all of them open and with all of them shut: `lids()` in the same file and `coatEye` in `js/weapons.js` do the rest. Then make `art/finishes.webp` again with `tools/posters.js`: the cards cut their pictures out of that one sheet, in the order of the list.
+To change the price or the guarantee, edit `crate` under `store` in `js/config.js`. The chances and the coins back are in `RANKS` at the top of `js/finishes.js`. To add a finish, add a line to `LIST` there and draw it under the same name in `PAINT`. One with eyes needs `eyes: true` and is drawn twice, with all of them open and with all of them shut: `lids()` in the same file and `coatEye` in `js/weapons.js` do the rest. One with a heartbeat needs `pulse`, and its light is what beats: see `coatHeart` in `js/weapons.js`. Then make `art/finishes.webp` again with `tools/posters.js`: the cards cut their pictures out of that one sheet, in the order of the list.
 
 ## Contracts and achievements
 
