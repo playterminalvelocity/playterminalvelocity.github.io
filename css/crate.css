@@ -117,7 +117,7 @@ button:disabled .coins { color: inherit; }
 
 /* Pictures: every finish is on one sheet, see picture() in js/crate.js. --fill: how much larger a picture can be than its card.
    A pistol leaves a lot of it empty on both sides, a rifle nothing */
-.finish { --fill: 1.05; display: block; width: 100%; aspect-ratio: 8 / 5; background: url(../art/finishes.webp) no-repeat; }
+.finish { --fill: 1.05; display: block; width: 100%; aspect-ratio: 8 / 5; background: url(../art/finishes.webp?v=2a564ee0) no-repeat; }
 .finish.pistol { --fill: 1.36; }
 .finish.katana, .finish.dagger { --fill: 1.18; }
 
