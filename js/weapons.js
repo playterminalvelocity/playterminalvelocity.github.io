@@ -1,5 +1,5 @@
-// Pistol, rifles and blade. Guns are cut out as side profiles with bevelled edges that catch
-// the light. Barrels point along -Z with the grip at the origin; the blade points along +Y.
+// Pistol, rifles, katana and dagger. Guns are cut out as side profiles with bevelled edges that catch
+// the light. Barrels point along -Z with the grip at the origin; blades point along +Y.
 // Any of them can be painted with one of the drawings in finishes.js.
 (() => {
   let T, K, Metal, Finish, BLIND;
@@ -48,18 +48,19 @@
   const bent = (b, pts, r, color) => K.tube(b, pts.map(([z, y]) => new T.Vector3(0, y, z)), () => r, { seg: 6, color, uv: [0, 0], normal: new T.Vector3(1, 0, 0) });
 
   // Where every corner is on the drawings, which show a weapon from the side. The top, the underside and the ends carry on from
-  // the nearest edge, as if the drawing were folded over: b.past is how far past that edge a corner is. up, back: where the part goes
-  function lay(b, sheet, up, back) {
+  // the nearest edge, as if the drawing were folded over: b.past is how far past that edge a corner is. up, back: where the part goes.
+  // along: for a short blade, which height on the drawing one of its own stands for
+  function lay(b, sheet, up, back, along = (y) => y) {
     const [x0, y0, x1, y1] = TV.Finishes.SHEETS[sheet];
     for (let i = 0; i < b.p.length / 3; i++) {
-      const over = b.past[i] || [0, 0], y = b.p[i * 3 + 1] + over[1] + up, z = b.p[i * 3 + 2] + over[0] + back, [across, down] = sheet === 'blade' ? [y, z] : [-z, -y];
+      const over = b.past[i] || [0, 0], y = b.p[i * 3 + 1] + over[1] + up, z = b.p[i * 3 + 2] + over[0] + back, [across, down] = sheet === 'blade' ? [along(y), z] : [-z, -y];
       b.u[i * 2] = (across * 1000 - x0) / (x1 - x0); b.u[i * 2 + 1] = 1 - (down * 1000 - y0) / (y1 - y0);
     }
   }
 
   const METAL = () => ({ vertexColors: true, side: T.DoubleSide, specular: 0x30353e, shininess: 30 });
-  function part(key, sheet, draw, up = 0, back = 0) {
-    const g = once(key, () => { const b = K.buffer(); b.past = []; draw(b); lay(b, sheet, up, back); return K.toGeometry(b); });
+  function part(key, sheet, draw, up = 0, back = 0, along) {
+    const g = once(key, () => { const b = K.buffer(); b.past = []; draw(b); lay(b, sheet, up, back, along); return K.toGeometry(b); });
     const m = new T.Mesh(g, metal());
     m.castShadow = true; m.userData.metal = true;
     return m;
@@ -149,36 +150,64 @@
     return g;
   }
 
-  // Straight single-edged sword. The cutting edge glows and faces -Z.
-  function blade(edge) {
-    const g = new T.Group(), top = 0.98, tip = 1.09;
-    g.add(part('blade', 'blade', (b) => {
-      const wrap = (t, a) => (Math.sin(t * 26 + a * 2) * Math.sin(t * 26 - a * 2) > 0.12 ? 0.35 : 1.6); // crossed cord
-      K.loft(b, [[-0.11, 0.0195, 0.023], [0, 0.018, 0.0215], [0.108, 0.02, 0.0235]], { seg: 20, sub: 14, color: 0x26262b, uv: [0, 0], shade: wrap });
-      K.loft(b, [[-0.13, 0.002, 0.002], [-0.13, 0.017, 0.02], [-0.122, 0.0225, 0.026], [-0.104, 0.0225, 0.026], [-0.1, 0.019, 0.022]], { seg: 16, sub: 1, color: STEEL, uv: [0, 0] });
-      K.loft(b, [[0.106, 0.012, 0.016], [0.106, 0.03, 0.047], [0.11, 0.034, 0.052], [0.122, 0.034, 0.052], [0.126, 0.03, 0.047], [0.126, 0.01, 0.014]], { seg: 24, sub: 1, box: 3.4, color: 0x5c616b, uv: [0, 0] }); // guard
-      K.loft(b, [[0.124, 0.0125, 0.034], [0.16, 0.0105, 0.0325], [0.163, 0.006, 0.028], [0.1635, 0.001, 0.001]], { seg: 16, sub: 1, box: 4, color: STEEL, uv: [0, 0] });
-      const V = (x, y, z) => new T.Vector3(x, y, z), dark = new T.Color(0x3c4049), pale = new T.Color(0xa2a9b5);
-      for (const s of [-1, 1]) {
-        const o = V(s, 0, 0);
-        flat(b, [V(0, 0.13, -0.03), V(0, top, -0.03), V(s * 0.0062, top, -0.004), V(s * 0.0072, 0.13, -0.004)], o, pale, 1);       // ground edge
-        flat(b, [V(s * 0.0072, 0.13, -0.004), V(s * 0.0062, top, -0.004), V(s * 0.004, top, 0.0275), V(s * 0.0048, 0.13, 0.0275)], o, dark, 1); // flat
-        flat(b, [V(0, top, -0.03), V(0, tip, 0.024), V(s * 0.0062, top, -0.004)], o, pale, 1.15);                                          // tip
-        flat(b, [V(s * 0.0062, top, -0.004), V(0, tip, 0.024), V(s * 0.004, top, 0.0275)], o, dark, 1.3);
-      }
-      flat(b, [V(-0.0048, 0.13, 0.0275), V(0.0048, 0.13, 0.0275), V(0.004, top, 0.0275), V(-0.004, top, 0.0275)], V(0, 0, 1), pale, 0.8);
-      flat(b, [V(-0.004, top, 0.0275), V(0.004, top, 0.0275), V(0, tip, 0.024)], V(0, 0, 1), pale, 0.8);
-    }));
-    const line = light('edge', edge, (b) => {
-      const V = (x, y, z) => new T.Vector3(x, y, z), c = new T.Color(1, 1, 1), run = [[0.16, -0.0315], [top, -0.0315], [tip + 0.002, 0.0235]];
+  // ---------- Blades ----------
+  // Single-edged. The cutting edge glows and faces -Z. userData.span: the stretch of the blade that leaves light behind in a slash
+  const cord = (b, rings, sub, turns) => K.loft(b, rings, { seg: 20, sub, color: 0x26262b, uv: [0, 0], shade: (t, a) => (Math.sin(t * turns + a * 2) * Math.sin(t * turns - a * 2) > 0.12 ? 0.35 : 1.6) }); // crossed
+  // The steel, straight from root to top and then back to the tip. k: how broad and thick it is
+  function steel(b, root, top, tip, k = 1) {
+    const V = (x, y, z) => new T.Vector3(x * k, y, z * k), dark = new T.Color(0x3c4049), pale = new T.Color(0xa2a9b5);
+    for (const s of [-1, 1]) {
+      const o = V(s, 0, 0);
+      flat(b, [V(0, root, -0.03), V(0, top, -0.03), V(s * 0.0062, top, -0.004), V(s * 0.0072, root, -0.004)], o, pale, 1);       // ground edge
+      flat(b, [V(s * 0.0072, root, -0.004), V(s * 0.0062, top, -0.004), V(s * 0.004, top, 0.0275), V(s * 0.0048, root, 0.0275)], o, dark, 1); // flat
+      flat(b, [V(0, top, -0.03), V(0, tip, 0.024), V(s * 0.0062, top, -0.004)], o, pale, 1.15);                                          // tip
+      flat(b, [V(s * 0.0062, top, -0.004), V(0, tip, 0.024), V(s * 0.004, top, 0.0275)], o, dark, 1.3);
+    }
+    flat(b, [V(-0.0048, root, 0.0275), V(0.0048, root, 0.0275), V(0.004, top, 0.0275), V(-0.004, top, 0.0275)], V(0, 0, 1), pale, 0.8);
+    flat(b, [V(-0.004, top, 0.0275), V(0.004, top, 0.0275), V(0, tip, 0.024)], V(0, 0, 1), pale, 0.8);
+  }
+  // And its light, which starts at `root`
+  function shine(key, edge, root, top, tip, k = 1) {
+    const line = light(key, edge, (b) => {
+      const V = (x, y, z) => new T.Vector3(x, y, z * k), c = new T.Color(1, 1, 1), run = [[root, -0.0315], [top, -0.0315], [tip + 0.002, 0.0235]];
       for (let i = 0; i < 2; i++) for (const s of [-1, 1]) {
         const [y0, z0] = run[i], [y1, z1] = run[i + 1];
         flat(b, [V(0, y0, z0 - 0.0035), V(0, y1, z1 - (i ? 0 : 0.0035)), V(s * (i ? 0.0008 : 0.0036), y1 - i * 0.008, z1 + (i ? 0.001 : 0.009)), V(s * 0.0036, y0, z0 + 0.009)], V(s, 0, -0.3), c, 1);
       }
-      flat(b, [V(-0.0005, 0.17, 0.0285), V(0.0005, 0.17, 0.0285), V(0.0004, top, 0.0285), V(-0.0004, top, 0.0285)], V(0, 0, 1), c, 1); // seen from behind, as when guarding
+      flat(b, [V(-0.0005, root + 0.01, 0.0285), V(0.0005, root + 0.01, 0.0285), V(0.0004, top, 0.0285), V(-0.0004, top, 0.0285)], V(0, 0, 1), c, 1); // seen from behind, as when guarding
     });
     line.name = 'edge';
-    g.add(line);
+    return line;
+  }
+
+  function katana(edge) {
+    const g = new T.Group(), top = 0.98, tip = 1.09;
+    g.add(part('katana', 'blade', (b) => {
+      cord(b, [[-0.11, 0.0195, 0.023], [0, 0.018, 0.0215], [0.108, 0.02, 0.0235]], 14, 26);
+      K.loft(b, [[-0.13, 0.002, 0.002], [-0.13, 0.017, 0.02], [-0.122, 0.0225, 0.026], [-0.104, 0.0225, 0.026], [-0.1, 0.019, 0.022]], { seg: 16, sub: 1, color: STEEL, uv: [0, 0] });
+      K.loft(b, [[0.106, 0.012, 0.016], [0.106, 0.03, 0.047], [0.11, 0.034, 0.052], [0.122, 0.034, 0.052], [0.126, 0.03, 0.047], [0.126, 0.01, 0.014]], { seg: 24, sub: 1, box: 3.4, color: 0x5c616b, uv: [0, 0] }); // guard
+      K.loft(b, [[0.124, 0.0125, 0.034], [0.16, 0.0105, 0.0325], [0.163, 0.006, 0.028], [0.1635, 0.001, 0.001]], { seg: 16, sub: 1, box: 4, color: STEEL, uv: [0, 0] });
+      steel(b, 0.13, top, tip);
+    }), shine('katana-line', edge, 0.16, top, tip));
+    g.userData.span = [0.68, tip];
+    return g;
+  }
+
+  // What a gunner carries: the same steel cut short, with teeth along the back and a ring to spin it by. The painted ones get the far
+  // end of the drawing, where most of them are at their best
+  function dagger(edge) {
+    const g = new T.Group(), root = 0.072, top = 0.3, tip = 0.4;
+    g.add(part('dagger', 'blade', (b) => {
+      const V = (x, y, z) => new T.Vector3(x, y, z), black = new T.Color(0x08080a);
+      cord(b, [[-0.056, 0.0185, 0.022], [0, 0.0175, 0.021], [0.056, 0.019, 0.0225]], 8, 14);
+      K.loft(b, [[-0.07, 0.002, 0.002], [-0.07, 0.0135, 0.0165], [-0.064, 0.0205, 0.0245], [-0.054, 0.0205, 0.0245], [-0.05, 0.0175, 0.021]], { seg: 16, sub: 1, color: STEEL, uv: [0, 0] });
+      bent(b, Array.from({ length: 17 }, (_, i) => [Math.sin(i * PI / 8) * 0.0205, Math.cos(i * PI / 8) * 0.0205 - 0.087]), 0.0046, STEEL);
+      K.loft(b, [[0.054, 0.012, 0.016], [0.054, 0.023, 0.039], [0.058, 0.026, 0.043], [0.068, 0.026, 0.043], [root, 0.023, 0.039], [root, 0.01, 0.014]], { seg: 24, sub: 1, box: 3.4, color: 0x5c616b, uv: [0, 0] }); // guard
+      steel(b, root, top, tip, 0.9);
+      for (let i = 0; i < 4; i++) plate(b, [[0.0235, 0.09 + i * 0.02], [0.0315, 0.099 + i * 0.02], [0.0315, 0.104 + i * 0.02], [0.0235, 0.107 + i * 0.02]], 0.0076, STEEL, 0.0012);
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const y = 0.2 + i * 0.03; flat(b, [V(s * 0.0066, y, 0.003), V(s * 0.0066, y + 0.015, 0.003), V(s * 0.0055, y + 0.023, 0.017), V(s * 0.0055, y + 0.008, 0.017)], V(s, 0, 0), black, 1); }
+    }, 0, 0, (y) => (y > root ? 1.09 - (tip - y) * 1.6 : y > 0.05 ? y + 0.053 : y)), shine('dagger-line', edge, 0.088, top, tip, 0.9));
+    g.userData.span = [0.26, tip];
     return g;
   }
 
@@ -253,5 +282,5 @@
     };
   }
 
-  TV.Weapons = { init, pistol, rifle, blade, paint, alert, metal };
+  TV.Weapons = { init, pistol, rifle, katana, dagger, paint, alert, metal };
 })();

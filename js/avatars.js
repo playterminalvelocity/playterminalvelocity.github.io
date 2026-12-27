@@ -200,9 +200,9 @@
   const painted = (weapon, finish) => (finish ? TV.Weapons.paint(weapon, finish) : weapon);
   const rifle = (long, finish) => painted(TV.Weapons.rifle(long, red()), finish);
   const pistol = (finish) => painted(TV.Weapons.pistol(red()), finish);
-  function blade(edge, finish) {
+  function blade(edge, finish, kind = 'katana') {
     const rgb = finish ? edge.map((v) => v * 0.35) : edge; // a painted one glows less, or nobody could see the paint
-    return painted(TV.Weapons.blade(once(`edge${rgb}`, () => glow(rgb))), finish);
+    return painted(TV.Weapons[kind](once(`edge${rgb}`, () => glow(rgb))), finish);
   }
 
   // ---------- Bodies ----------
@@ -363,8 +363,8 @@
         const hand = root.getObjectByName(h);
         for (const w of hand.children.filter((c) => c.name === 'weapon')) hand.remove(w);
       }
-      const on = (w) => TV.Looks.finishOf(look, w), gun = look.gun === 'rifle' ? rifle(false, on('rifle')) : pistol(on('pistol')), sword = blade(TV.Looks.EDGES[look.edge].rgb, on('blade'));
-      if (look.gun !== 'rifle') gun.scale.setScalar(1.5);
+      const on = (w) => TV.Looks.finishOf(look, w), has = TV.Looks.loadoutOf(look), gun = has.gun === 'rifle' ? rifle(false, on('rifle')) : pistol(on('pistol')), sword = blade(TV.Looks.EDGES[look.edge].rgb, on('blade'), has.blade);
+      if (has.gun !== 'rifle') gun.scale.setScalar(1.5);
       weapons = [gun, sword];
       for (const w of weapons) { w.rotation.x = -Math.PI / 2; root.getObjectByName('handR').add(w); }
     }
@@ -391,5 +391,5 @@
   }
 
   // rifle() is what the gunners and snipers carry; the player's sidearm is pistol().
-  TV.Avatars = { init, make, use, get style() { return style; }, rifle: (long, finish) => (init(), rifle(long, finish)), pistol: (finish) => (init(), pistol(finish)), blade: (edge, finish) => (init(), blade(edge, finish)), RED };
+  TV.Avatars = { init, make, use, get style() { return style; }, rifle: (long, finish) => (init(), rifle(long, finish)), pistol: (finish) => (init(), pistol(finish)), blade: (edge, finish, kind) => (init(), blade(edge, finish, kind)), RED };
 })();

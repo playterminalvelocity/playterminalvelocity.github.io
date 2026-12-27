@@ -6,7 +6,7 @@
 // The host is the referee: who is in, on which team, when rounds start and who won.
 // Everything received is range-checked.
 (() => {
-  const C = TV.C, D = C.online, W = TV.World, VERSION = `8-${D.mapScale}`;
+  const C = TV.C, D = C.online, W = TV.World, VERSION = `9-${D.mapScale}`;
   const num = (v, lo, hi, or = 0) => (Number.isFinite(v) ? TV.clamp(v, lo, hi) : or);
   const whole = (v, lo, hi) => Math.floor(num(v, lo, hi, lo));
   const vec = (a, lim) => {
@@ -29,7 +29,7 @@
   // Another player, played back a moment behind what we last heard
   class Remote {
     constructor(who, look) {
-      this.id = `r${nextId++}`; this.type = 'remote'; this.who = who; this.look = look; this.life = -1;
+      this.id = `r${nextId++}`; this.type = 'remote'; this.who = who; this.look = look; this.loadout = TV.Looks.loadoutOf(look); this.life = -1;
       this.pos = { x: 0, y: -99, z: 0 }; this.prev = { ...this.pos }; this.vel = { x: 0, y: 0, z: 0 };
       this.hw = 0.4; this.h = 1.8; this.hp = D.hp; this.yaw = 0; this.pitch = 0;
       this.dead = true; // until we hear where they are
@@ -40,6 +40,7 @@
       this.brokenT = 9; this.slowest = 9; this.running = false; // destabilized: for how long, the slowest they have gone since, and whether they are on the move
       this.buf = []; this.off = null; this.last = -1; this.aim = { x: 0, y: 0, z: -1 };
     }
+    get blade() { return C.blades[this.loadout.blade]; }
     get attacking() { return false; }
     get open() { return this.state === 'stagger' && !this.dead; }
     get destabilized() { return this.state === 'stagger'; }
@@ -49,7 +50,7 @@
     guards() { return false; }
     // Is their slash in the way of ours? If their guard is up they will answer for themselves
     meets(dir) {
-      if (this.weapon !== 1 || this.slash > 1 || this.slashAge > C.clash.live || this.parryAge < C.parry.window || this.state === 'stagger') return false;
+      if (this.weapon !== 1 || this.slash > 1 || this.slashAge > this.blade.live || this.parryAge < this.blade.window || this.state === 'stagger') return false;
       const c = Math.cos(this.pitch);
       return (dir.x * Math.sin(this.yaw) + dir.z * Math.cos(this.yaw)) * c - dir.y * Math.sin(this.pitch) > C.parry.facing;
     }
@@ -281,7 +282,7 @@
     dress(look) {
       const l = TV.Looks.clean(look);
       if (this.me.in || same(l, this.me.look)) return;
-      this.loadout = this.me.look = l;
+      this.look = this.me.look = l;
       this.place();
       if (this.host) this.tellList(); else this.room.event({ k: 'look', look: l }, 0);
     }
@@ -310,9 +311,9 @@
 
     place() {
       this.home = this.spot();
-      const weapon = this.player.weapon;
-      this.player = new TV.Player(this.loadout, this.home);
-      this.player.weapon = weapon;
+      const { weapon, loadout } = this.player;
+      this.player = new TV.Player(this.look, this.home);
+      if (this.player.loadout === loadout) this.player.weapon = weapon; // whichever you were holding
       this.life++; this.downT = 0; this.killer = null;
       if (this.fighting) this.player.safeT = D.safe;
     }
@@ -557,7 +558,7 @@
       if (by) by.kills++;
       const tag = (q) => (q.id === this.meId ? 'you' : { name: q.name.toUpperCase(), ally: !this.enemy(q) });
       TV.emit('slain', by
-        ? { who: tag(who), by: tag(by), hand: by.bot && by.bot.id, way: how.m ? 'blade' : how.rf ? 'parry' : by.look.gun, head: !!how.h, finisher: !!how.fin }
+        ? { who: tag(who), by: tag(by), hand: by.bot && by.bot.id, way: how.m ? 'blade' : how.rf ? 'parry' : by.look.gun, blade: how.m && TV.Looks.loadoutOf(by.look).blade, head: !!how.h, finisher: !!how.fin }
         : how.by === 'vigil' ? { who: tag(who), by: 'vigil', way: 'rifle' } : { who: tag(who), way: 'fall' });
     }
 
@@ -632,7 +633,7 @@
           this.record(who, fair, m);
           if (fair && fair.id === this.meId) { this.landed(m, b, true); if (!p.dead && !this.teams) p.hp = Math.min(D.hp, p.hp + D.killHeal); } else if (fair) {
             const yaw = fair.bot.yaw;
-            TV.emit('cutdown', { bot: b, melee: !!m.m, finisher: !!m.fin, step: whole(m.st, 0, 2), head: !!m.h, dir: { x: -Math.sin(yaw), y: 0, z: -Math.cos(yaw) }, x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z });
+            TV.emit('cutdown', { bot: b, melee: !!m.m, blade: fair.bot.loadout.blade, finisher: !!m.fin, step: whole(m.st, 0, 2), head: !!m.h, dir: { x: -Math.sin(yaw), y: 0, z: -Math.cos(yaw) }, x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z });
           }
           if (!fair && m.by === 'vigil' && !b.dead) {
             const d = unit(m.d), at = { x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z };
@@ -664,7 +665,7 @@
       if (m.fin) this.finishers++;
       if (kill && !this.player.dead) this.player.recover(); else if (m.m) this.player.steady(C.instability.hit);
       TV.emit('hit', {
-        kill, bot: foe, damage: num(m.dm, 0, 200), head: !!m.h, melee: !!m.m, finisher: !!m.fin, reflected: !!m.rf, stolen: !!m.vg, step: whole(m.st, 0, 2),
+        kill, bot: foe, damage: num(m.dm, 0, 200), head: !!m.h, melee: !!m.m, blade: this.player.loadout.blade, finisher: !!m.fin, reflected: !!m.rf, stolen: !!m.vg, step: whole(m.st, 0, 2),
         dir: this.player.look(), x: foe.pos.x, y: foe.pos.y + 1.2, z: foe.pos.z,
       });
     }

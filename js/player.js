@@ -1,13 +1,14 @@
 // Player movement and weapons. Driven only by an input object and a timestep.
 (() => {
-  const C = TV.C, W = TV.World, M = C.move, WR = C.wallRun, S = C.sword, P = C.parry, F = C.finisher, K = C.clash, I = C.instability;
+  const C = TV.C, W = TV.World, M = C.move, WR = C.wallRun, P = C.parry, F = C.finisher, K = C.clash, I = C.instability;
   const GUN = 0, BLADE = 1;
   // What speed is worth: 1 when slow, up to speedDamage.max
   const force = (speed) => { const s = C.speedDamage; return 1 + TV.clamp((speed - s.from) / (s.to - s.from), 0, 1) * (s.max - 1); };
 
   class Player {
-    constructor(loadout = {}, spawn = W.spawns[0]) {
-      this.gunKind = C.guns[loadout.gun] ? loadout.gun : 'pistol';
+    constructor(look = {}, spawn = W.spawns[0]) {
+      this.loadout = TV.Looks.loadoutOf(look);
+      this.first = this.loadout.first === 'gun' ? GUN : BLADE;
       this.pos = { x: spawn.x, y: spawn.y, z: spawn.z };
       this.prev = { ...this.pos };
       this.vel = { x: 0, y: 0, z: 0 };
@@ -23,7 +24,7 @@
       this.dashT = 0; this.dashDir = { x: 0, z: 0 }; this.dashFrom = 0;
       this.dashCharges = C.dash.charges; this.dashRe = 0;
       this.grapple = null; this.grappleCd = 0; this.swungT = 9; // time since the grapple let go
-      this.weapon = GUN; this.switchT = 0;
+      this.weapon = this.first; this.switchT = 0;
       this.ammo = this.gun.mag; this.fireCd = 0; this.reloadT = 0; this.shotBuf = 0;
       this.spray = 0; this.side = 1;    // shots in a row, and the side this spray swings to first
       this.aim = { x: 0, y: 0 };        // where recoil sends the bullets, off from where you point, in radians
@@ -40,11 +41,13 @@
       this.clashAge = 9;                  // since something threw your blade back
     }
 
-    get gun() { return C.guns[this.gunKind]; }
+    get gun() { return C.guns[this.loadout.gun]; }
+    get blade() { return C.blades[this.loadout.blade]; }
 
     get speed() { return Math.hypot(this.vel.x, this.vel.y, this.vel.z); }
     get flatSpeed() { return Math.hypot(this.vel.x, this.vel.z); }
     get mult() { return force(this.speed); }
+    get force() { return this.mult * this.blade.weight; } // in a clash
     // While the parry window is open you can't attack. The pose itself lingers a little longer.
     get guarding() { return this.parryT > 0; }
     // The middle of the screen
@@ -91,7 +94,7 @@
       const wl = Math.hypot(wish.x, wish.z);
       if (wl > 0) { wish.x /= wl; wish.z /= wl; }
 
-      this.updateLoadout(input, dt);
+      this.updateWeapon(input, dt);
       this.updateCrouch(input);
       this.updateDash(input, wish, wl);
       this.updateWallRun(input, dt);
@@ -341,10 +344,10 @@
     }
     calm() { this.instability = this.wasted = 0; this.fatigueT = Math.min(this.fatigueT, 0); this.stunT = Math.min(this.stunT, 0); }
 
-    // Blades met. theirs: what their speed is worth, (x, z): the way from them to you. The slower one is shaken more, and with no
+    // Blades met. theirs: what their speed and their blade are worth, (x, z): the way from them to you. The slower one is shaken more, and with no
     // room left, or no strength to hold on, you are destabilized
     clash(theirs, x, z) {
-      const shaken = TV.clamp(I.clash[1] * theirs / this.mult, I.clash[0], I.clash[2]);
+      const shaken = TV.clamp(I.clash[1] * theirs / this.force, I.clash[0], I.clash[2]);
       this.knock(x, z, K.push, K.up);
       if (this.clashAge < K.same) return; // the same slash met a second blade
       this.struck = true; this.comboT = 0; this.slashBuf = 0; this.slashCd = Math.max(0, this.slashCd) + K.rest;
@@ -374,10 +377,10 @@
 
     // ---------- Weapons ----------
 
-    updateLoadout(input, dt) {
+    updateWeapon(input, dt) {
       this.switchT -= dt;
       let want = this.weapon;
-      if (input.slot === GUN || input.slot === BLADE) want = input.slot;
+      if (input.slot === 0) want = this.first; else if (input.slot === 1) want = 1 - this.first;
       if (input.cycle) want = 1 - this.weapon;
       if (want === this.weapon) return;
       this.weapon = want;
@@ -444,7 +447,7 @@
     // A staggered enemy you are looking at, close enough to finish
     finishTarget(game) {
       const e = this.eyePos(), d = this.look();
-      let best = null, bl = F.range;
+      let best = null, bl = this.blade.reach;
       for (const b of game.bots) {
         if (!b.open || b.dead) continue;
         const dx = b.pos.x - e.x, dy = b.pos.y + 1.1 - e.y, dz = b.pos.z - e.z, l = Math.hypot(dx, dy, dz) || 1;
@@ -482,6 +485,7 @@
     updateBlade(input, dt, game) {
       this.slashAge += dt; this.swungAge += dt; this.slashCd -= dt; this.slashBuf -= dt; this.comboT -= dt;
       if (this.weapon !== BLADE) return;
+      const S = this.blade, kind = this.loadout.blade;
       if (input.fireP) this.slashBuf = 0.15;
       if ((this.slashBuf > 0 || input.fire) && this.slashCd <= 0 && this.ready) {
         const open = this.finishTarget(game);
@@ -491,33 +495,33 @@
         this.slashStep = 1 - this.slashStep;
         this.slashAge = this.swungAge = 0; this.struck = false; this.slashBuf = 0;
         this.slashCd = S.slash;
-        this.comboT = S.slash + S.comboGap;
+        this.comboT = S.slash + S.gap;
         if (this.grounded && this.flatSpeed < M.runSpeed) {
           this.vel.x -= Math.sin(this.yaw) * S.lunge; this.vel.z -= Math.cos(this.yaw) * S.lunge;
         }
-        TV.emit('slash', { step: this.slash });
+        TV.emit('slash', { step: this.slash, blade: kind });
       }
-      if (this.struck || this.slashAge < (this.slash === 2 ? F.strikeAt : S.strikeAt)) return;
+      if (this.struck || this.slashAge < (this.slash === 2 ? F.strikeAt : S.strike)) return;
       this.struck = true;
       const e = this.eyePos(), d = this.look();
       if (this.slash === 2) {
         const b = this.finish && this.finish.bot;
         if (!b || b.dead || !game.bots.includes(b)) return;
         this.vel.y = 3;
-        game.hurtBot(b, b.k.finisher || b.hp + 1, { melee: true, finisher: true, dir: d, step: 2, x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z });
+        game.hurtBot(b, b.k.finisher ? b.k.finisher * S.blow : b.hp + 1, { melee: true, blade: kind, finisher: true, dir: d, step: 2, x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z });
         return;
       }
       for (const b of game.bots) {
         const dx = b.pos.x - e.x, dy = b.pos.y + 1.1 - e.y, dz = b.pos.z - e.z, l = Math.hypot(dx, dy, dz);
         if (l > S.range || (dx * d.x + dy * d.y + dz * d.z) / (l || 1) < S.cone) continue;
         if (b.guards(d) || b.meets(d)) { game.clash(b); if (this.stunT > 0) return; continue; }
-        game.hurtBot(b, S.damage[this.slash] * this.mult, { melee: true, dir: d, step: this.slash, x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z });
+        game.hurtBot(b, S.damage[this.slash] * this.mult, { melee: true, blade: kind, dir: d, step: this.slash, x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z });
       }
     }
 
     // Is your own slash in the way of a blade that comes along dir? late: how long ago that was
     meets(dir, late = 0) {
-      return this.weapon === BLADE && this.slash < 2 && this.slashAge < K.live + late && !this.guarding && this.stunT <= 0 && this.faces(dir);
+      return this.weapon === BLADE && this.slash < 2 && this.slashAge < this.blade.live + late && !this.guarding && this.stunT <= 0 && this.faces(dir);
     }
 
     updateParry(input, dt) {
@@ -527,9 +531,9 @@
       if (!input.parryP || this.parryCd > 0 || this.finish || this.stunT > 0 || this.fatigueT > 0) return;
       this.caught = false;
       this.parryAge = 0;
-      this.parryT = P.window;
+      this.parryT = this.blade.window;
       this.parryCd = P.cooldown;
-      this.guardEnd = P.window + P.hold;
+      this.guardEnd = this.blade.window + P.hold;
       TV.emit('guard');
     }
 
@@ -539,11 +543,11 @@
     canParry(dir) { return this.guarding && this.faces(dir); }
 
     parried() {
-      const perfect = this.parryAge <= P.perfect;
+      const S = this.blade, perfect = this.parryAge <= S.perfect;
       if (!this.caught) { this.caught = true; this.wasted = 0; this.steady(I.parry); } // once for each press, however many bullets it turns
-      this.parryT = Math.max(this.parryT, P.window); // one good parry carries through a burst
+      this.parryT = Math.max(this.parryT, S.window); // one good parry carries through a burst
       this.parryCd = Math.min(this.parryCd, 0.08);
-      this.guardEnd = Math.max(this.guardEnd, this.parryAge + P.window + P.hold);
+      this.guardEnd = Math.max(this.guardEnd, this.parryAge + S.window + P.hold);
       this.ammo = perfect ? this.gun.mag : Math.min(this.gun.mag, this.ammo + Math.ceil(this.gun.mag * P.ammo));
       if (this.ammo > 0) this.reloadT = 0;
       return perfect;

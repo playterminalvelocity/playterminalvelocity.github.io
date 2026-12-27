@@ -65,6 +65,8 @@
   };
   // What a finish can go on, see finishes.js. Bare metal isn't written down
   const finishOf = (l, weapon) => (l.finish || {})[weapon] || '';
+  // What somebody fights with, see config.js. Each gun belongs to one of the loadouts, so that is all a look has to say
+  const loadoutOf = (l) => Object.values(TV.C.loadouts).find((q) => q.gun === l.gun) || TV.C.loadouts.blader;
   const finishes = (f) => { const out = {}; if (f && typeof f === 'object') for (const w of Object.keys(TV.Finishes.WEAPONS)) if (TV.Finishes.has(w, f[w])) out[w] = f[w]; return out; };
   const own = (table, key) => Object.prototype.hasOwnProperty.call(table, key), has = (table, key) => (typeof key === 'string' && own(table, key) ? key : null);
 
@@ -107,5 +109,5 @@
     return clean(out);
   }
 
-  TV.Looks = { SLOTS, ITEMS, KITS, LOCKED, FOES, BUILDS, TONES, EDGES, dyes, wearing, closest, clean, enemy, wear, kitOf, earned, finishOf };
+  TV.Looks = { SLOTS, ITEMS, KITS, LOCKED, FOES, BUILDS, TONES, EDGES, dyes, wearing, closest, clean, enemy, wear, kitOf, earned, finishOf, loadoutOf };
 })();

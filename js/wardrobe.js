@@ -168,9 +168,10 @@
 
   function init(g) {
     game = g; shown = game.look();
+    const kit = group('Loadout', Object.values(TV.C.loadouts).map(({ gun, name }) => [gun, name]), () => shown.gun, (gun) => put({ ...shown, gun })), note = make('p');
+    kit[0].box.parentElement.append(note); groups.push(() => { note.textContent = L.loadoutOf(shown).note; });
     group('Body', Object.entries(L.BUILDS), () => shown.build, (build) => put({ ...shown, build }));
     group('Blade', Object.entries(L.EDGES).map(([id, { name, css }]) => [id, name, css]), () => shown.edge, (edge) => put({ ...shown, edge }), 'tones blades'); // some clothes have lights in the same colour
-    group('Gun', [['pistol', 'Pistol'], ['rifle', 'Rifle']], () => shown.gun, (gun) => put({ ...shown, gun }));
     for (const [w, name] of Object.entries(TV.Finishes.WEAPONS)) finishes(w, `${name} finish`);
     group('Skin', L.TONES.map((hex, i) => [i, `Skin tone ${i + 1} of ${L.TONES.length}`, `#${hex.toString(16)}`]), () => shown.tone, (tone) => put({ ...shown, tone }), 'tones');
     const kits = group('Kits', Object.entries(L.KITS).map(([k, { name }]) => [k, name]), () => L.kitOf(shown), (k) => put(L.wear(shown, k), false, locked(k)));

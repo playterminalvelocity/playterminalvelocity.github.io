@@ -21,6 +21,12 @@ TV.C = {
   // The twist: damage scales with how fast you are moving.
   speedDamage: { from: 9.5, to: 30, max: 2.5 },
 
+  // What you go into a match with: a gun and a blade, and which of them comes first. That one is in your hands at the start and on
+  // key 1. A look only says which gun, and the rest goes with it, see loadoutOf in looks.js
+  loadouts: {
+    blader: { name: 'Blader', gun: 'pistol', blade: 'katana', first: 'blade', note: 'Katana first, pistol second. A long reach, and time to parry.' },
+    gunner: { name: 'Gunner', gun: 'rifle', blade: 'dagger', first: 'gun', note: 'Rifle first, dagger second. The dagger is short and weaker, and only a very well timed parry works.' },
+  },
   weapons: { switch: 0.28 },
   // tap: one shot for each click. The rest of what recoil does, in degrees:
   //   steady        this many shots in a row go exactly where you aim, with your feet on the ground
@@ -37,24 +43,34 @@ TV.C = {
   // view: how much of the climb the camera shows, the bullets go all the way. follow, settle: how fast it gets there and back.
   // land: how long after landing until shots are steady again
   recoil: { view: 0.5, follow: 26, settle: 9, land: 0.12 },
-  // Two slashes that loop: left to right, then back again
-  sword: { damage: [30, 38], range: 5, cone: 0.35, slash: 0.32, comboGap: 0.45, strikeAt: 0.07, lunge: 3 },
+  // The blades. Each has two slashes that loop. The dagger is a little quicker, and worse at everything else.
+  //   damage, range, cone   of the two slashes, how far they reach, and how far to the side: the cosine of that angle
+  //   slash, gap            how long one takes, and how soon after it the next has to come to be the second one
+  //   strike, lunge         when it cuts, and the push forward it gives you
+  //   live, weight          how far into a slash it can still meet another blade, and how well it holds its own against one
+  //   reach, blow           how far away it can finish somebody, and how much of a finisher's damage it does
+  //   window, perfect       how long a parry turns things away, and how long that is a perfect one
+  blades: {
+    katana: { name: 'KATANA', damage: [30, 38], range: 5, cone: 0.35, slash: 0.32, gap: 0.45, strike: 0.07, lunge: 3, live: 0.24, weight: 1, reach: 7, blow: 1, window: 0.2, perfect: 0.09 },
+    dagger: { name: 'DAGGER', damage: [18, 22], range: 3.2, cone: 0.5, slash: 0.27, gap: 0.4, strike: 0.06, lunge: 3, live: 0.12, weight: 0.6, reach: 5.5, blow: 0.7, window: 0.1, perfect: 0.045 },
+  },
   // A slash at a staggered enemy pulls you in for a finishing blow
-  finisher: { range: 7, cone: 0.6, travel: 0.12, strikeAt: 0.13, length: 0.45, safe: 0.5 },
+  finisher: { cone: 0.6, travel: 0.12, strikeAt: 0.13, length: 0.45, safe: 0.5 },
+  // hold: how long the guard stays up after it stops turning anything
   parry: {
-    window: 0.2, perfect: 0.09, hold: 0.2, cooldown: 0.5, radius: 2.4, facing: 0.2,
+    hold: 0.2, cooldown: 0.5, radius: 2.4, facing: 0.2,
     speedMult: 1.7, minSpeed: 75, damageMult: 2, perfectMult: 3.5,
     ammo: 0.3, aimAssist: 0.9, // cosine of the cone that snaps a reflected bullet to its shooter
   },
-  // Two slashes that meet cut nobody. live: how far into your slash the blade can still meet theirs. push, up: how hard both are
-  // thrown apart. rest: added to the wait before the next slash. same: online, reports this close together are about one clash
-  clash: { live: 0.24, push: 9, up: 3, rest: 0.15, same: 0.3 },
+  // Two slashes that meet cut nobody. push, up: how hard both are thrown apart. rest: added to the wait before the next slash.
+  // same: online, reports this close together are about one clash
+  clash: { push: 9, up: 3, rest: 0.15, same: 0.3 },
   // Instability, from 0 to 1. Clashes fill it, and so does a parry that catches nothing. It drains by itself, faster if you land
   // hits and parries, and an elimination clears it.
   instability: {
     drain: 0.024,             // a second, always
     miss: 0.2, rise: 0.4,     // a wasted parry, and how much dearer each one after it gets, until the bar has been empty
-    clash: [0.1, 0.18, 0.27], // the least, what both take when they are equally fast, and the most. The slower one takes more
+    clash: [0.1, 0.18, 0.27], // the least, what both take when they are equally fast, and the most. The slower one takes more, and so does the lighter blade
     hit: 0.15, parry: 0.25,   // what cutting someone and a good parry take off
     fatigue: 3,               // a wasted parry there is no room for: this long before you can parry again
     brink: 0.95,              // a clash with the bar this full, or while fatigued, destabilizes you. So does having your slash parried

@@ -127,7 +127,7 @@
 
     // Parry window ring. Thick while the timing would still be perfect.
     if (p.parryT > 0) {
-      const k = p.parryT / C.parry.window, perfect = p.parryAge <= C.parry.perfect;
+      const k = p.parryT / p.blade.window, perfect = p.parryAge <= p.blade.perfect;
       arc(x, y, 34, -Math.PI / 2, -Math.PI / 2 + k * 6.283, INK, perfect ? 6 : 3);
     }
     if (parryT > 0) arc(x, y, 34 + (0.3 - parryT) * 160, 0, 6.283, `rgba(255,255,255,${parryT / 0.3})`, 2);
@@ -297,7 +297,7 @@
     if (!v.warned) return;
     let say = 'The Vigil shoots anyone out here';
     if (v.from) {
-      const d = v.line(p), l = p.look(), faced = -(d.x * l.x + d.y * l.y + d.z * l.z) > C.parry.facing, now = v.left <= C.parry.window;
+      const d = v.line(p), l = p.look(), faced = -(d.x * l.x + d.y * l.y + d.z * l.z) > C.parry.facing, now = v.left <= p.blade.window;
       const r = 34 + Math.max(0, v.left) * (out - 50), tone = now ? '#fff' : RED;
       say = faced ? 'Parry as the ring closes' : 'Turn to face the shot';
       g.globalAlpha = 0.75;
@@ -342,7 +342,7 @@
       g.save(); g.translate(x, y); g.rotate(Math.PI / 4);
       for (const [c, k] of [[EDGE, 5], [RED, 3]]) { g.strokeStyle = c; g.lineWidth = k; g.strokeRect(-r / 1.4, -r / 1.4, r * 1.42, r * 1.42); }
       g.restore();
-      if (on) text(p.weapon === 1 ? 'FINISH' : 'DRAW BLADE', x, y + r + 20, 16, RED, 'center', 700);
+      if (on) text(p.weapon === 1 ? 'FINISH' : `DRAW ${p.blade.name}`, x, y + r + 20, 16, RED, 'center', 700);
     }
   }
 
@@ -359,6 +359,7 @@
     pistol: [20, () => shape([[-9, -5], [9, -5], [9, -1], [-2, -1], [-4, 7], [-9, 7], [-7, -1], [-9, -1]])],
     rifle: [34, () => shape([[-16, -3], [-7, -4], [5, -4], [5, -3], [16, -3], [16, -1], [5, -1], [3, 1], [0, 1], [2, 7], [-2, 7], [-4, 1], [-8, 1], [-16, 4]])],
     blade: [22, () => sword(1)],
+    dagger: [17, () => { stroke([-6, 6], [-2, 1.5]); stroke([-5, -1], [1, 4]); shape([[-3.5, -0.5], [7, -7], [0.5, 3.5]]); }],
     finisher: [22, () => { sword(1); sword(-1); }], // crossed blades
     parry: [20, () => { stroke([8, 5], [8, -3], [-6, -3]); shape([[-10, -3], [-4, -8], [-4, 2]]); }], // sent back
     head: [18, () => { g.beginPath(); g.arc(0, 0, 5, 0, 6.283); g.stroke(); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) stroke([x * 3, y * 3], [x * 8, y * 8]); }],
@@ -368,7 +369,7 @@
     const size = 15, row = 28, gap = 8;
     kills.forEach((k, i) => {
       const y = m + i * (row + 4), mine = k.who === 'you';
-      const icons = k.way === 'fall' ? [] : [k.finisher ? 'finisher' : k.way, ...(k.head ? ['head'] : [])].filter((n) => ICONS[n]);
+      const icons = k.way === 'fall' ? [] : [k.finisher ? 'finisher' : k.blade === 'dagger' ? 'dagger' : k.way, ...(k.head ? ['head'] : [])].filter((n) => ICONS[n]);
       const parts = [
         ...(k.by ? [{ name: k.by }] : []), ...icons.map((icon) => ({ icon })), { name: k.who }, ...(k.way === 'fall' ? [{ plain: 'FELL' }] : []),
       ];
@@ -505,10 +506,10 @@
 
     // Weapon: slot list above, then ammo or combo
     const right = w - m;
-    const names = [p.gun.name, 'BLADE'];
+    const carried = [p.first, 1 - p.first];
     let sx = right;
-    for (let i = names.length - 1; i >= 0; i--) {
-      const on = p.weapon === i, label = `${i + 1} ${names[i]}`;
+    for (let i = 1; i >= 0; i--) {
+      const on = p.weapon === carried[i], label = `${i + 1} ${carried[i] ? p.blade.name : p.gun.name}`;
       g.font = `600 13px ${FONT}`;
       const tw = g.measureText(label).width;
       text(label, sx, by - 76, 13, on ? INK : DIM, 'right', on ? 700 : 500);

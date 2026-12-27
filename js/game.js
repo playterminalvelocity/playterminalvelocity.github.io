@@ -557,9 +557,10 @@
     for (const i of nameBoxes) i.addEventListener('input', () => { settings.name = i.value.trim() ? TV.Online.cleanName(i.value) : ''; save('tv.settings', settings); });
     nameBoxes[0].addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); TV.Board.open('', true); } });
     prefer(settings.mode);
-    TV.Board.init({ best: () => best, prefer, waves: () => start('waves'), find: () => findMatch() });
     TV.Render.setLook(settings.look);
     const wear = (l) => { settings.look = l; save('tv.settings', settings); };
+    const carry = (gun) => { wear({ ...settings.look, gun }); TV.Render.setLook(settings.look); TV.emit('wear', {}); if (inLobby()) match.dress(settings.look); }; // another loadout
+    TV.Board.init({ best: () => best, prefer, look: () => settings.look, carry, waves: () => start('waves'), find: () => findMatch() });
     TV.Store.init({ look: () => settings.look, wear, unlocked, match: () => match, leave: showMenu });
     TV.Crate.init({ look: () => settings.look, wear, leave: openStore });
     TV.Goals.init({ match: () => match, best: () => best });

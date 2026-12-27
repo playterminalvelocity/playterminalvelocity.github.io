@@ -73,6 +73,7 @@
     else { noise('bandpass', 1800, 500, 0.1, 0.3); tone('square', 420, 120, 0.08, 0.08); }
   });
   TV.on('slash', (e) => {
+    if (e.blade === 'dagger') { noise('bandpass', e.step ? 1900 : 1500, e.step ? 6800 : 5600, 0.1, 0.34, 1.6); tone('sine', e.step ? 560 : 470, 280, 0.07, 0.08); return; } // short and thin
     noise('bandpass', e.step ? 900 : 650, e.step ? 4200 : 3400, 0.17, 0.42, 1.4);
     tone('sine', e.step ? 330 : 260, e.step ? 180 : 140, 0.12, 0.12);
   });

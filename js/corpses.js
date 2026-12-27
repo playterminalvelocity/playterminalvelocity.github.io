@@ -57,7 +57,7 @@
     return c;
   }
 
-  // info: { dir, melee, step, finisher }, vel = how the body was moving
+  // info: { dir, melee, blade, step, finisher }, vel = how the body was moving. A dagger is too short to cut anyone in two
   function add(root, info, vel) {
     const at = root.position.clone(), yaw = root.rotation.y;
     const d = info.dir || { x: 0, y: 0, z: 0 }, side = new T.Vector3(-d.z, 0, d.x);
@@ -69,7 +69,7 @@
     TV.Wings.shed(root, 9, vel.x * 0.6 + d.x * 5, 2, vel.z * 0.6 + d.z * 5, 1.5);
     const waist = spot('chest', 0, -0.05, 0), up = spot('chest', 0, 1, 0).sub(spot('chest', 0, 0, 0)).normalize();
 
-    if (!info.melee) {
+    if (!info.melee || info.blade === 'dagger') {
       // Someone low stays curled up, unless they are going over onto their knees
       const low = waist.y < 0.7, curl = low && d.x * Math.sin(yaw) + d.z * Math.cos(yaw) > -0.5, limp = [], some = (a, b) => a + Math.random() * (b - a);
       const loose = (n, x, z) => { const j = root.getObjectByName(n); if (j) limp.push([j, j.quaternion.clone(), new T.Quaternion().setFromEuler(new T.Euler(x, 0, z))]); };

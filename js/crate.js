@@ -72,7 +72,7 @@
     const on = worn(id), { weapon } = LIST[id];
     b.disabled = on; b.textContent = on ? 'In use' : 'Use it';
     b.setAttribute('aria-label', `${b.textContent}: ${LIST[id].name}`);
-    return on && weapon !== 'blade' && game.look().gun !== weapon ? `You carry the ${game.look().gun} now. Pick the ${weapon} in the Locker to see it.` : '';
+    return on && weapon !== 'blade' && game.look().gun !== weapon ? `Only a ${Object.values(TV.C.loadouts).find((k) => k.gun === weapon).name} carries the ${weapon}. Change your loadout in the Locker to see it.` : '';
   }
   // The button that opens a crate, with what it costs. word: what it says
   function paintOpen(b, word) {

@@ -3,12 +3,12 @@
   const C = TV.C, W = TV.World, VIGIL = { name: 'The Vigil' };
 
   class Match {
-    constructor(mode, loadout = {}, map = 'runway') {
+    constructor(mode, look = {}, map = 'runway') {
       this.mode = mode; // 'waves', 'practice' or 'online'
       this.online = false;
-      this.loadout = loadout;
+      this.look = look;
       W.load(map);
-      this.player = new TV.Player(loadout);
+      this.player = new TV.Player(look);
       this.bots = [];
       this.bullets = new TV.Bullets();
       this.nav = mode === 'online' ? null : new TV.Nav();
@@ -146,7 +146,7 @@
       }
       b.dead = true;
       this.kills++; this.tally[b.type]++;
-      TV.emit('slain', { who: b.type, by: 'you', way: info.melee ? 'blade' : info.reflected ? 'parry' : this.player.gunKind, head: !!info.head, finisher: !!info.finisher });
+      TV.emit('slain', { who: b.type, by: 'you', way: info.melee ? 'blade' : info.reflected ? 'parry' : this.player.loadout.gun, blade: info.blade, head: !!info.head, finisher: !!info.finisher });
       this.style.kill(info, this.player);
       const boss = b.type === 'rival';
       this.score += Math.round((boss ? 1500 : 100) * this.player.mult * this.style.mult);
@@ -159,11 +159,11 @@
     clash(b) {
       const p = this.player, dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z, l = Math.hypot(dx, dz), v = b.vel;
       const x = l > 0.3 ? dx / l : -Math.sin(p.yaw), z = l > 0.3 ? dz / l : -Math.cos(p.yaw); // towards them
-      const ours = p.mult, theirs = TV.Player.force(Math.hypot(v.x, v.y, v.z)), far = TV.clamp(l / 2, 1.1, 1.8);
+      const theirs = TV.Player.force(Math.hypot(v.x, v.y, v.z)) * (b.blade || C.blades.katana).weight, far = TV.clamp(l / 2, 1.1, 1.8);
       const guarded = b.state === 'guard';
       if (!guarded) this.style.clash();
       TV.emit('clash', { x: p.pos.x + x * far, y: (p.pos.y + p.eye + b.eye().y) / 2 - 0.2, z: p.pos.z + z * far, bot: b, guarded });
-      b.clashed(x, z, ours / theirs);
+      b.clashed(x, z, p.force / theirs);
       p.clash(theirs, -x, -z);
     }
 
