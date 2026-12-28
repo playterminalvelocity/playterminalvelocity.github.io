@@ -382,7 +382,7 @@
     const w = p.wallRun;
     return Object.assign(self || (self = { ...NOTHING }), {
       look, loadout: p.loadout, blade: p.blade, pos: p.pos, prev: p.prev, vel: p.vel, yaw: p.bodyYaw, pitch: p.emote ? 0 : p.viewPitch, h: p.h, grounded: p.grounded, sliding: p.sliding,
-      weapon: p.weapon, reloading: p.reloadT > 0, slash: p.slash, slashAge: p.slashAge, parryAge: p.parryAge, guardEnd: p.guardEnd, state: p.stunT > 0 ? 'stagger' : 'move', rope: null, wall: w ? [w.nx, w.nz] : null, emote: p.emote,
+      weapon: p.weapon, reloading: p.reloadT > 0, slash: p.slash, slashAge: p.slashAge, parryAge: p.parryAge, guardEnd: p.guardEnd, state: p.helpless ? 'stagger' : 'move', rope: null, wall: w ? [w.nx, w.nz] : null, emote: p.emote,
     });
   }
   // Away from you, as far as there is room. Apart from going round, it looks the way you do, so nothing jumps when it returns
@@ -870,7 +870,7 @@
         [0, 0.52, 0.63, 0.45, 1.02, 0.32, 0.02, -0.86, 0.5], [0.025, 0.62, 0.55, 0.42, 1.06, 0.02, 0.1, -0.84, 0.5], [0.06, 0.71, 0.51, 0.4, 1.02, -0.3, 0.2, -0.8, 0.52], [0.11, 0.72, 0.53, 0.4, 0.9, -0.42, 0.26, -0.76, 0.54],
         [0.17, 0.71, 0.6, 0.42, 0.66, -0.3, 0.34, -0.68, 0.56], [0.25, 0.69, 0.7, 0.45, 0.32, 0.25, 0.44, -0.57, 0.58], [0.33, ...HELD], [0.38, ...HELD],
       ],
-      slack: [[0, ...SLACK], [1, ...SLACK]], // destabilized: it hangs from your hand
+      slack: [[0, ...SLACK], [1, ...SLACK]], // staggered or destabilized: it hangs from your hand
       regain: [[0, ...SLACK], [0.08, 0.7, 0.86, 0.46, 0.2, 0.9, 0.5, -0.5, 0.6], [0.2, 0.66, 0.73, 0.46, 0.14, 0.64, 0.5, -0.5, 0.6], [0.3, ...HELD], [0.36, ...HELD]],
       twirl: [ // turned one: a quick spin through the bottom, straight back to the start
         [0, 0.25, 0.48, 0.42, 0.77, 0.67, 0.58, -0.5, 0.55], [0.035, 0.38, 0.44, 0.42, 0.74, 1.0, 0.35, -0.75, 0.5], [0.065, 0.48, 0.45, 0.42, 0.56, 1.3, 0.25, -0.8, 0.45], [0.095, 0.56, 0.5, 0.43, 0.38, 1.25, 0.3, -0.75, 0.5],
@@ -967,8 +967,8 @@
     const held = p.weapon === 1, back = (t) => (!held || t < 0 ? null : t < until('back') ? ['back', t] : ['held', 0]);
     const thrown = held && p.slash < 2 && p.clashAge < p.slashAge && p.clashAge < p.parryAge;
     if (thrown && p.clashAge < until(`thrown${p.slash}`)) return [`thrown${p.slash}`, p.clashAge];
-    if (held && p.stunT > 0) return ['slack', 0];
-    if (held && -p.stunT < Math.min(until('regain'), p.slashAge, p.parryAge)) return ['regain', -p.stunT];
+    if (held && p.helpless) return ['slack', 0];
+    if (held && -p.loose < Math.min(until('regain'), p.slashAge, p.parryAge)) return ['regain', -p.loose];
     if (thrown) return ['held', 0]; // that slash is over
     if (p.parryAge <= p.slashAge) {
       const { won, end } = guardOf(p), t = p.parryAge - Math.min(end, dropAt);
@@ -1013,7 +1013,7 @@
     lift = lerp(lift, TV.clamp(-p.vel.y * 0.003, -0.04, 0.05), Math.min(1, dt * 10));
     const swap = Math.max(0, p.switchT) / C.weapons.switch;
     const dip = swap * swap * 0.55; // lowered while switching
-    slack = lerp(slack, p.stunT > 0.2 ? 1 : 0, 1 - Math.exp(-dt * 10));
+    slack = lerp(slack, p.loose > 0.2 ? 1 : 0, 1 - Math.exp(-dt * 10));
     const weak = Math.sin(clock * 27) * 0.0035 * slack; // it trembles
 
     // A gun makes way for the parry, and comes back sooner if you fire it
@@ -1652,6 +1652,7 @@
     met = { x: e.x, y: e.y, z: e.z, t: 0, seed: Math.random() * 40 };
   });
   TV.on('destabilized', () => { jolt(1.2); cut = 1; punch = 1.5; });
+  TV.on('parriedBack', () => { jolt(0.8); punch = 0.9; });
   TV.on('steadied', () => { punch = 0.6; });
   TV.on('refused', () => { guardKick = Math.max(guardKick, 0.7); });
   TV.on('broken', (e) => { const p = e.bot.pos; burst(p.x, p.y + 1.2, p.z, WHITE, 26, 11, 0.45, 0.05); burst(p.x, p.y + 1.2, p.z, EMBER, 30, 8, 0.6, 0.06); });

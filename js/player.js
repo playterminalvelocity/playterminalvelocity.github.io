@@ -38,8 +38,8 @@
       this.wasted = 0; this.caught = true; // parries in a row that caught nothing, and whether the latest one did
       this.fatigueT = 0;                  // can't parry
       this.stunT = -9;                    // destabilized: can't attack or parry
+      this.reelT = -9;                    // staggered, because somebody parried your slash: the same, but short
       this.clashAge = 9;                  // since something threw your blade back
-      this.duel = null;                  // the rules for parrying shots against people, see online.js
       this.emote = null;                  // dancing: { id, t: for how long, out: how long the camera has been out, yaw: which way your body faces, from, to: how far round you the camera goes by itself, held: until the mouse turned it }
       this.emoteBuf = 0; this.wanted = ''; this.spin = 0; // the key was pressed a moment ago, for which dance, and how far your body still has to turn to where you look, after one
     }
@@ -178,7 +178,7 @@
     }
 
     updateDash(input, wish, wl) {
-      if (!input.dashP || this.dashCharges < 1 || this.dashT > 0 || this.finish || this.stunT > I.broken - I.reel) return;
+      if (!input.dashP || this.dashCharges < 1 || this.dashT > 0 || this.finish || this.stunT > I.broken - I.reel || this.reelT > P.stagger - I.reel) return;
       this.dashDir = wl > 0 ? { ...wish } : { x: -Math.sin(this.yaw), z: -Math.cos(this.yaw) };
       this.dashFrom = this.flatSpeed;
       this.dashT = C.dash.time;
@@ -319,13 +319,17 @@
 
     updateBalance(input, dt) {
       const tired = this.fatigueT > 0, stunned = this.stunT > 0;
-      this.fatigueT -= dt; this.stunT -= dt; this.clashAge += dt;
+      this.fatigueT -= dt; this.stunT -= dt; this.reelT -= dt; this.clashAge += dt;
       this.instability = Math.max(0, this.instability - I.drain * dt);
       if (!this.instability) this.wasted = 0;
       if (stunned && this.stunT <= 0) TV.emit('steadied');
       else if (tired && this.fatigueT <= 0) TV.emit('rested');
-      if (this.stunT > 0 && input.fireP || (this.stunT > 0 || this.fatigueT > 0) && input.parryP) TV.emit('refused');
+      if (this.helpless && input.fireP || (this.helpless || this.fatigueT > 0) && input.parryP) TV.emit('refused');
     }
+
+    // Staggered or destabilized: no attacking or parrying. loose: how much longer, or how long ago that was, below zero
+    get loose() { return Math.max(this.stunT, this.reelT); }
+    get helpless() { return this.loose > 0; }
 
     // What the next parry costs if it catches nothing, and whether there is no room for that
     get missCost() { return I.miss * (1 + I.rise * this.wasted); }
@@ -349,7 +353,7 @@
       this.calm();
       if (had > 0.02) TV.emit('recovered', { had });
     }
-    calm() { this.instability = this.wasted = 0; this.fatigueT = Math.min(this.fatigueT, 0); this.stunT = Math.min(this.stunT, 0); }
+    calm() { this.instability = this.wasted = 0; this.fatigueT = Math.min(this.fatigueT, 0); this.stunT = Math.min(this.stunT, 0); this.reelT = Math.min(this.reelT, 0); }
 
     // Blades met. theirs: what their speed and their blade are worth, (x, z): the way from them to you. The slower one is shaken more, and with no
     // room left, or no strength to hold on, you are destabilized
@@ -359,17 +363,27 @@
       if (this.clashAge < K.same) return; // the same slash met a second blade
       this.struck = true; this.comboT = 0; this.slashBuf = 0; this.slashCd = Math.max(0, this.slashCd) + K.rest;
       this.clashAge = 0;
-      if (this.fatigueT > 0 || this.instability >= I.brink) this.destabilize('clash');
+      if (this.fatigueT > 0 || this.instability >= I.brink) this.destabilize();
       else this.instability = Math.min(1, this.instability + shaken);
     }
 
-    // why: 'clash', or 'parried' when somebody turned your slash
-    destabilize(why) {
-      this.calm(); this.endEmote();
-      this.stunT = I.broken; if (why === 'parried') this.clashAge = 0;
+    destabilize() {
+      this.calm();
+      this.stunT = I.broken; this.drop();
+      TV.emit('destabilized');
+    }
+
+    // Somebody parried your slash. The bar stays as it is
+    stagger() {
+      this.reelT = P.stagger; this.clashAge = 0; this.drop();
+      TV.emit('parriedBack');
+    }
+
+    // Whatever you were doing ends here
+    drop() {
+      this.endEmote();
       this.parryT = 0; this.caught = true; this.guardEnd = Math.min(this.guardEnd, this.parryAge);
       this.finish = null; this.safeT = 0; this.slashBuf = 0; this.struck = true;
-      TV.emit('destabilized', { why });
     }
 
     // Thrown along (x, z), whatever you were doing. Speed across that line stays
@@ -388,7 +402,7 @@
     // for you to stop
     updateEmote(input, dt) {
       const e = this.emote, acts = ['f', 's', 'jump', 'jumpP', 'slide', 'dashP', 'grapple', 'grappleP', 'fire', 'fireP', 'parryP', 'reloadP', 'cycle'].some((k) => input[k]) || input.slot >= 0 || !!this.wish;
-      const able = this.coyote > 0 && !this.crouched && this.stunT <= 0 && !this.finish && !this.grapple && this.dashT <= 0;
+      const able = this.coyote > 0 && !this.crouched && !this.helpless && !this.finish && !this.grapple && this.dashT <= 0;
       this.emoteBuf -= dt; this.spin *= Math.exp(-dt * 18);
       if (e) {
         e.t += dt; e.out += dt; this.switchT = C.weapons.switch; // both hands are empty, and your weapon comes up again afterwards
@@ -437,10 +451,10 @@
       this.slashAge = 9; this.struck = true; this.comboT = 0;
     }
 
-    // The other loadout, starting with its first weapon. Not in the middle of a parry or a finisher, or while you are destabilized
+    // The other loadout, starting with its first weapon. Not in the middle of a parry or a finisher, or while you are staggered or destabilized
     change() {
       const to = this.wish;
-      if (this.guarding || this.finish || this.stunT > 0) return;
+      if (this.guarding || this.finish || this.helpless) return;
       this.wish = null;
       if (to === this.loadout) return;
       this.mags[this.loadout.gun] = this.ammo; // so it is no quick way to reload
@@ -462,7 +476,7 @@
       TV.emit('switch', { weapon: want });
     }
 
-    get ready() { return this.switchT <= 0 && !this.guarding && this.stunT <= 0 && !this.finish; }
+    get ready() { return this.switchT <= 0 && !this.guarding && !this.helpless && !this.finish; }
 
     // How far off the next shot can land by chance, in degrees
     get stray() { const r = this.gun.recoil; return r.air * this.unsteady + (this.spray >= r.steady ? r.loose : 0); }
@@ -593,14 +607,14 @@
 
     // Is your own slash in the way of a blade that comes along dir? late: how long ago that was
     meets(dir, late = 0) {
-      return this.weapon === BLADE && this.slash < 2 && this.slashAge < this.blade.live + late && !this.guarding && this.stunT <= 0 && this.faces(dir);
+      return this.weapon === BLADE && this.slash < 2 && this.slashAge < this.blade.live + late && !this.guarding && !this.helpless && this.faces(dir);
     }
 
     updateParry(input, dt) {
       const open = this.guarding;
       this.parryAge += dt; this.parryT -= dt; this.parryCd -= dt;
       if (open && !this.guarding && !this.caught) this.waste();
-      if (!input.parryP || this.parryCd > 0 || this.finish || this.stunT > 0 || this.fatigueT > 0) return;
+      if (!input.parryP || this.parryCd > 0 || this.finish || this.helpless || this.fatigueT > 0) return;
       this.caught = false;
       this.parryAge = 0;
       this.parryT = this.blade.window;
@@ -614,9 +628,9 @@
     // And if the guard is up as well
     canParry(dir) { return this.guarding && this.faces(dir); }
 
-    // It turned something. bullet: a shot, not a blade. Against people a shot gives less, see online.parry in config.js
+    // It turned something. bullet: a shot, not a blade. A shot gives less, see parry.shot in config.js
     parried(bullet) {
-      const S = this.blade, perfect = this.parryAge <= S.perfect, R = bullet && this.duel;
+      const S = this.blade, perfect = this.parryAge <= S.perfect, R = bullet && P.shot;
       if (!this.caught) { this.caught = true; this.wasted = 0; this.steady(R && !perfect ? R.steady : I.parry); } // once for each press, however many bullets it turns
       this.parryT = Math.max(this.parryT, R ? Math.min(S.window, R.guard - this.parryAge) : S.window); // one good parry carries through a burst
       this.parryCd = R ? this.parryT + R.gap : Math.min(this.parryCd, 0.08);

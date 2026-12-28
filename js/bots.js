@@ -23,7 +23,7 @@
       this.strafe = Math.random() < 0.5 ? -1 : 1; this.strafeT = 1;
       this.sees = false; this.seeT = 0; this.blind = 0;
       this.shots = 0; this.leapCd = 0; this.hurtT = 0; this.struck = false;
-      this.instability = 0; this.full = false; // from clashes and parries, like yours. Full: wide open
+      this.instability = 0; this.full = false; // from clashes, like yours. full: that is why they stagger
       this.aim = { x: 0, y: 0, z: -1 };
     }
 
@@ -46,15 +46,16 @@
     clashed(x, z, edge) {
       this.struck = true;
       this.vel = { x: x * K.push, y: K.up, z: z * K.push };
-      if (this.shake(this.k.clash * TV.clamp(edge, 0.6, 1.5))) this.stagger(this.k.stagger, true); else this.set('recover', 0.6);
+      if (this.shake(this.k.clash * TV.clamp(edge, 0.6, 1.5))) this.stagger(this.k.broken, true); else this.set('recover', 0.6);
     }
 
     // True if that was more than it could take
     shake(by) { this.instability += by; return this.instability >= 1; }
 
-    // full: their own bar overflowed, so they are destabilized. A parried slash only throws them off balance
+    // full: their own bar overflowed, so they are destabilized. A parried slash only throws them off balance for a moment
     stagger(t, full = false) {
-      this.instability = 0; this.full = full;
+      if (full) this.instability = 0;
+      this.full = full;
       this.set('stagger', t);
       TV.emit('staggered', { bot: this, full });
       if (full) TV.emit('broken', { bot: this });
@@ -209,7 +210,7 @@
             const perfect = p.parried();
             game.onParry(perfect, { x: p.pos.x - dir.x * 0.8, y: p.pos.y + 1.3, z: p.pos.z - dir.z * 0.8 });
             this.vel.x = -dir.x * 9; this.vel.z = -dir.z * 9; this.vel.y = 4;
-            this.stagger(k.stagger * (perfect ? 1.5 : 1));
+            this.stagger(C.parry.stagger);
             return;
           }
           if (p.meets(hit)) { game.clash(this); return; }

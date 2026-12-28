@@ -135,7 +135,7 @@
   TV.on('reload', () => tone('square', 340, 240, 0.05, 0.09));
   TV.on('reloaded', () => tone('square', 420, 640, 0.06, 0.1));
   TV.on('finish', () => { noise('bandpass', 300, 3600, 0.16, 0.6, 1.2); tone('sawtooth', 110, 440, 0.14, 0.12); });
-  TV.on('staggered', () => { tone('triangle', 1400, 320, 0.4, 0.35); noise('highpass', 3500, 7000, 0.15, 0.4); });
+  TV.on('staggered', (e) => { const k = e.near === undefined ? 1 : e.near; tone('triangle', 1400, 320, 0.4, 0.35 * k); noise('highpass', 3500, 7000, 0.15, 0.4 * k); });
   TV.on('deflect', () => { tone('triangle', 1700, 1500, 0.22, 0.25); noise('highpass', 4000, 6500, 0.06, 0.3); });
   // near: 1 when it is yours, less the further away it is
   TV.on('clash', (e) => {
@@ -151,6 +151,7 @@
     tone('sine', 120, 24, 1.1, 0.9); noise('lowpass', 2200, 50, 0.8, 0.7); noise('highpass', 6500, 2200, 0.35, 0.5); ring(330, 0.34, 1.5, 0.86);
     for (const ms of [30, 95, 180, 240]) later(ms, () => tone('sine', TV.rand(2600, 5200), 2200, 0.09, 0.1)); // glass
   });
+  TV.on('parriedBack', () => { ring(520, 0.4, 0.7); tone('sine', 190, 48, 0.3, 0.6); noise('highpass', 4200, 1600, 0.2, 0.45); }); // yours was parried
   TV.on('broken', (e) => { const k = e.near === undefined ? 1 : e.near; tone('sine', 150, 34, 0.5, 0.5 * k); noise('highpass', 5200, 2400, 0.25, 0.4 * k); ring(420, 0.22 * k, 0.8, 0.88); });
   TV.on('steadied', () => { noise('bandpass', 380, 5200, 0.4, 0.3, 1); tone('sine', 300, 620, 0.34, 0.22); later(180, () => tone('triangle', 930, 940, 0.3, 0.12)); });
   TV.on('recovered', (e) => { const k = 0.35 + e.had * 0.65; noise('bandpass', 900, 6200, 0.22, 0.22 * k, 1); [0, 70, 150].forEach((ms, i) => later(ms, () => tone('triangle', 440 * [1, 1.5, 2][i], 441 * [1, 1.5, 2][i], 0.22, 0.16 * k))); });

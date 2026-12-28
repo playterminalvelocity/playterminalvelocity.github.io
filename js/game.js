@@ -409,6 +409,7 @@
   TV.on('parry', (e) => freeze(e.perfect ? C.stop.perfect : C.stop.parry));
   TV.on('clash', (e) => { if (!e.far) freeze(C.stop.clash); });
   TV.on('destabilized', () => freeze(C.stop.broken));
+  TV.on('parriedBack', () => freeze(C.stop.clash));
   TV.on('hit', (e) => {
     if (e.finisher) { freeze(C.stop.finisher); slow = C.stop.slow; } else if (e.kill && e.melee) freeze(C.stop.cut);
   });

@@ -6,7 +6,7 @@
 // The host is the referee: who is in, on which team, when rounds start and who won.
 // Everything received is range-checked.
 (() => {
-  const C = TV.C, D = C.online, W = TV.World, VERSION = `13-${D.mapScale}`;
+  const C = TV.C, D = C.online, W = TV.World, VERSION = `14-${D.mapScale}`;
   const num = (v, lo, hi, or = 0) => (Number.isFinite(v) ? TV.clamp(v, lo, hi) : or);
   const whole = (v, lo, hi) => Math.floor(num(v, lo, hi, lo));
   const vec = (a, lim) => {
@@ -37,14 +37,14 @@
       this.state = 'move'; this.t = 0; this.hurtT = 0; this.k = { finisher: D.finisher };
       this.weapon = 0; this.slash = 0; this.slashAge = 9; this.parryAge = 9; this.guardEnd = 0; this.shotAge = 9; this.rope = null;
       this.wall = null; // the way the wall they are running along faces
-      this.brokenT = 9; this.slowest = 9; this.running = false; // destabilized: for how long, the slowest they have gone since, and whether they are on the move
+      this.full = false; this.brokenT = 9; this.slowest = 9; this.running = false; // staggered, and full: destabilized. For how long, the slowest they have gone since, and whether they are on the move
       this.emote = null; this.dance = null; // dancing: { id, t: for how long }, and the same with from, when it began by their own clock
       this.buf = []; this.off = null; this.last = -1; this.aim = { x: 0, y: 0, z: -1 };
     }
     get blade() { return C.blades[this.loadout.blade]; }
     get attacking() { return false; }
     get open() { return this.state === 'stagger' && !this.dead; }
-    get destabilized() { return this.state === 'stagger'; }
+    get destabilized() { return this.state === 'stagger' && this.full; }
     get reeling() { return this.state === 'stagger' && !this.running; }
     eye() { return { x: this.pos.x, y: this.pos.y + this.h * 0.86, z: this.pos.z }; }
     blocks() { return false; }
@@ -72,10 +72,11 @@
       if (back) { this.pos = { ...this.buf[0].p }; this.prev = { ...this.pos }; }
       const f = whole(d[11], 0, 1023);
       this.grounded = !!(f & 1); this.sliding = !!(f & 2); this.h = f & 4 ? C.move.crouchH : C.move.standH;
-      if (f & 8 && this.state !== 'stagger') { this.brokenT = 0; this.slowest = 99; this.running = false; }
-      this.state = f & 8 ? 'stagger' : 'move'; this.reloading = !!(f & 16);
+      const fazed = f & 520; // 8: destabilized, 512: only staggered
+      if (fazed && this.state !== 'stagger') { this.brokenT = 0; this.slowest = 99; this.running = false; }
+      this.state = fazed ? 'stagger' : 'move'; this.full = !!(f & 8); this.reloading = !!(f & 16);
       this.wall = f & 32 ? FACING[f >> 6 & 3] : null;
-      this.loadout = KITS[f >> 8] || this.loadout; this.weapon = d[12] === 1 ? 1 : 0;
+      this.loadout = KITS[f >> 8 & 1] || this.loadout; this.weapon = d[12] === 1 ? 1 : 0;
       this.slash = whole(d[13], 0, 2); this.slashAge = num(d[14], 0, 9, 9);
       this.parryAge = num(d[15], 0, 9, 9); this.guardEnd = num(d[16], 0, 9);
       this.hp = num(d[17], 0, D.hp);
@@ -130,7 +131,6 @@
       this.life = 0; this.lost = null; this.judgeT = 0; this.downT = 0; this.killer = null; this.watchN = 0;
       this.sendT = 0; this.sent = 0; this.heard = new Map(); this.pingT = 0; this.ping = null;
       this.bulletSpeed = D.bullet;
-      this.player.duel = D.parry;
       this.turned = new Set(); // bullets we have parried
       this.crossed = new Map(); // when two players last clashed
       if (welcome) {
@@ -329,7 +329,7 @@
     place() {
       this.home = this.spot();
       const { weapon, loadout } = this.player;
-      this.player = new TV.Player(this.look, this.home); this.player.duel = D.parry;
+      this.player = new TV.Player(this.look, this.home);
       if (this.player.loadout === loadout) this.player.weapon = weapon; // whichever you were holding
       this.life++; this.downT = 0; this.killer = null;
       if (this.fighting) this.player.safeT = D.safe;
@@ -486,7 +486,7 @@
 
     sendState() {
       const p = this.player, g = p.grapple, r = p.wallRun, e = p.emote;
-      const f = (p.grounded ? 1 : 0) | (p.sliding ? 2 : 0) | (p.crouched ? 4 : 0) | (p.stunT > 0 ? 8 : 0) | (p.reloadT > 0 ? 16 : 0)
+      const f = (p.grounded ? 1 : 0) | (p.sliding ? 2 : 0) | (p.crouched ? 4 : 0) | (p.stunT > 0 ? 8 : p.reelT > 0 ? 512 : 0) | (p.reloadT > 0 ? 16 : 0)
         | (r ? 32 | FACING.findIndex(([x, z]) => x === r.nx && z === r.nz) << 6 : 0) | KITS.indexOf(p.loadout) << 8;
       this.room.state([
         this.sent++, this.life, cut(this.time, 1000), cut(p.pos.x), cut(p.pos.y), cut(p.pos.z), cut(p.vel.x, 10), cut(p.vel.y, 10), cut(p.vel.z, 10),
@@ -537,7 +537,7 @@
       return { x: x / l, y: y / l, z: z / l };
     }
 
-    // We turned somebody's slash, and that destabilizes them. dir: the way it came
+    // We turned somebody's slash, and that staggers them. dir: the way it came
     parryBlade(dir, who) {
       const p = this.player;
       this.onParry(p.parried(), { x: p.pos.x - dir.x * 0.8, y: p.pos.y + 1.3, z: p.pos.z - dir.z * 0.8 });
@@ -563,7 +563,7 @@
       p.hp = Math.max(0, p.hp - damage);
       if (p.hp > 0) {
         if (by) this.room.event({ k: 'ow', dm: damage, ...how }, by.id);
-        if (how.fin) p.recover(); // one execution for each mistake
+        if (how.fin) { if (p.stunT > 0) p.recover(); else p.reelT = Math.min(p.reelT, 0); } // one execution for each mistake
         return;
       }
       p.dead = true; p.grapple = null; p.finish = null; this.downT = 0; this.killer = by || (how.by === 'vigil' ? TV.Match.VIGIL : null);
@@ -604,9 +604,10 @@
         case 'ping': if (this.host) this.room.send({ k: 'pong', t: num(m.t, 0, 1e7) }, from); return;
         // From anyone
         case 's': {
-          const b = who.bot, fine = !b.dead && b.state !== 'stagger';
+          const b = who.bot, was = b.state === 'stagger', full = b.destabilized, fine = !b.dead;
           b.hear(m.d, this.time);
-          if (fine && b.state === 'stagger') TV.emit('broken', { bot: b, near: this.near(b.pos) });
+          if (!fine || b.state !== 'stagger') return;
+          if (b.destabilized && !full) TV.emit('broken', { bot: b, near: this.near(b.pos) }); else if (!was) TV.emit('staggered', { bot: b, near: this.near(b.pos) });
           return;
         }
         case 'st': if (Array.isArray(m.st)) who.st = [0, 1, 2, 3].map((i) => whole(m.st[i], 0, 9999)); who.ping = m.pg >= 0 ? whole(m.pg, 0, 9999) : null; return;
@@ -639,10 +640,10 @@
           return;
         }
         case 'parried': { // they turned our slash
-          if (!foe || p.dead || p.stunT > 0 || p.swungAge > 1.5 || this.phase === 'over') return;
+          if (!foe || p.dead || p.helpless || p.swungAge > 1.5 || this.phase === 'over') return;
           const d = this.wayFrom(foe), flat = Math.hypot(d.x, d.z) || 1;
           p.knock(d.x / flat, d.z / flat, C.clash.push, C.clash.up);
-          p.destabilize('parried');
+          p.stagger();
           return;
         }
         case 'ow': if (foe) { foe.hurtT = 0.12; this.landed(m, foe, false); } return;

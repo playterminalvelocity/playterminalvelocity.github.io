@@ -57,11 +57,17 @@ TV.C = {
   },
   // A slash at a staggered enemy pulls you in for a finishing blow
   finisher: { cone: 0.6, travel: 0.12, strikeAt: 0.13, length: 0.45, safe: 0.5 },
-  // hold: how long the guard stays up after it stops turning anything. Bullets follow other rules against people, see online.parry
+  // hold: how long the guard stays up after it stops turning anything.
+  // ammo: how much of a magazine turning a blade gives back. A perfect parry always fills it
+  // stagger: anyone whose slash is parried, you or them, can't attack or parry for this long. It has nothing to do with the instability bar
+  // shot: turning bullets, the same in every mode. damage: next to what it would have done to you, however fast you are and however good
+  //   the parry. guard: one press turns them for this long at most. gap: then this long before you can parry again. ammo, steady: what one
+  //   that isn't perfect gives back, of a magazine and of the instability bar. Only a perfect one finds the shooter by itself, and aim is
+  //   how close to them you have to look for that: the cosine of 10 degrees
   parry: {
     hold: 0.2, cooldown: 0.5, radius: 2.4, facing: 0.2,
-    speedMult: 1.7, minSpeed: 75, damageMult: 2, perfectMult: 3.5,
-    ammo: 0.3, aimAssist: 0.9, // cosine of the cone that snaps a reflected bullet to its shooter
+    speedMult: 1.7, minSpeed: 75, ammo: 0.3, stagger: 1.2,
+    shot: { damage: 1, guard: 0.3, gap: 0.4, ammo: 0.15, steady: 0.1, aim: 0.985 },
   },
   // Two slashes that meet cut nobody. push, up: how hard both are thrown apart. rest: added to the wait before the next slash.
   // same: online, reports this close together are about one clash
@@ -74,7 +80,7 @@ TV.C = {
     clash: [0.1, 0.18, 0.27], // the least, what both take when they are equally fast, and the most. The slower one takes more, and so does the lighter blade
     hit: 0.15, parry: 0.25,   // what cutting someone and a good parry take off
     fatigue: 3,               // a wasted parry there is no room for: this long before you can parry again
-    brink: 0.95,              // a clash with the bar this full, or while fatigued, destabilizes you. So does having your slash parried
+    brink: 0.95,              // a clash with the bar this full, or while fatigued, destabilizes you
     broken: 5, reel: 0.4,     // destabilized: this long without attacking or parrying. You can still move, but not dash in the first moment
   },
   player: { hp: 100, killHeal: 15, waveHeal: 30, fallDamage: 25, killY: -28 },
@@ -89,18 +95,19 @@ TV.C = {
   // to whoever you send it into, before the usual parry bonus.
   vigil: { warn: 2, aim: 1, flight: 0.12, again: 1.6, haste: 0.88, least: 0.5, ease: 1, notice: 0.15, deep: -6, far: 120, speed: 200, damage: 45 },
 
+  // broken: how long they are destabilized once clashes have filled their bar
   bots: {
     gunner:  { hp: 60, speed: 4.5, near: 11, far: 22, windup: 0.5, shots: 3, gap: 0.16, cooldown: [1.5, 2.6], bullet: 34, damage: 11, lead: 0.7 },
     sniper:  { hp: 45, speed: 0, windup: 1.25, lock: 0.25, cooldown: [2.6, 3.8], bullet: 95, damage: 38, lead: 0.5 },
-    duelist: { hp: 90, speed: 8.2, reach: 3.4, windup: 0.4, lunge: 0.2, lungeSpeed: 19, recover: 0.8, damage: 28, stagger: 1.7, guard: 0.35, clash: 0.7 },
+    duelist: { hp: 90, speed: 8.2, reach: 3.4, windup: 0.4, lunge: 0.2, lungeSpeed: 19, recover: 0.8, damage: 28, broken: 1.7, guard: 0.35, clash: 0.7 },
     // The boss. Turns up every fifth wave with more health each time.
     rival: {
       hp: 420, hpPer: 140, speed: 8.6, near: 7, far: 12, reach: 4.6, cooldown: [0.7, 1.3],
-      windup: 0.38, second: 0.28, lunge: 0.2, lungeSpeed: 23, damage: 22, recover: 0.8, stagger: 2,
+      windup: 0.38, second: 0.28, lunge: 0.2, lungeSpeed: 23, damage: 22, recover: 0.8, broken: 2,
       shotWind: 0.42, shots: 4, gap: 0.13, bullet: 58, shotDamage: 9, lead: 0.7,
       zipSpeed: 30, zipWind: 0.32, dash: 26, guardTime: 0.65, guardCd: 2.8, dodgeCd: 1.7, guard: 0.2,
       finisher: 140, fallDamage: 40,
-      parried: 0.55, clash: 0.3, steady: 0.05, // instability: from a parry (a perfect one fills it) and a clash, and how fast it drains
+      clash: 0.3, steady: 0.05, // instability: from a clash, and how fast it drains. broken: how long they are destabilized once it is full
     },
   },
   bossEvery: 5,
@@ -151,11 +158,6 @@ TV.C = {
   // mapScale: how large the maps in maps.js are built, along each side. 1.75 gives about 3x the floor space of 1.
   // Everyone in a match needs the same value.
   online: {
-    // A parried bullet against people. damage: next to what it would have done to you, however fast you are and however good the parry.
-    // guard: one press turns bullets for this long at most. gap: then this long before you can parry again.
-    // ammo, steady: what one that isn't perfect gives back, of a magazine and of the instability bar. Only a perfect one finds the shooter by itself,
-    // and aim is how close to them you have to look for that: the cosine of 10 degrees
-    parry: { damage: 1, guard: 0.3, gap: 0.4, ammo: 0.15, steady: 0.1, aim: 0.985 },
     mapScale: 1.75,
     hp: 100, bullet: 95, countdown: 2.5, endTime: 2.4, overTime: 12, soon: 5, tradeTime: 0.5, finisher: 70, safe: 1.5, killHeal: 35,
     sendRate: 1 / 40, delay: 0.06, relayDelay: 0.03, timeout: 9,

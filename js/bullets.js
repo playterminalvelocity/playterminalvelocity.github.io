@@ -94,13 +94,13 @@
 
     // Turns bullet b into the player's own.
     reflect(b, p, game) {
-      const R = p.duel, perfect = p.parried(true);
+      const R = C.parry.shot, perfect = p.parried(true);
       const from = p.eyePos();
       let dir = p.look();
       const s = b.shooter;
-      if (s && !s.dead && (perfect || !R)) { // snap back to the shooter if roughly aimed at them
+      if (s && !s.dead && perfect) { // snap back to the shooter if roughly aimed at them
         const tx = s.pos.x - from.x, ty = s.pos.y + 1.2 - from.y, tz = s.pos.z - from.z, l = Math.hypot(tx, ty, tz) || 1;
-        if ((tx * dir.x + ty * dir.y + tz * dir.z) / l > (R ? R.aim : C.parry.aimAssist)) dir = { x: tx / l, y: ty / l, z: tz / l };
+        if ((tx * dir.x + ty * dir.y + tz * dir.z) / l > R.aim) dir = { x: tx / l, y: ty / l, z: tz / l };
       }
       b.pos = { x: from.x + dir.x * 0.8, y: from.y + dir.y * 0.8, z: from.z + dir.z * 0.8 };
       if (W.overlap(b.pos.x, b.pos.y, b.pos.z, 0.02, 0.02)) b.pos = { ...from };
@@ -110,7 +110,7 @@
       b.parried = true;
       b.age = 0;
       b.speed = Math.max(C.parry.minSpeed, b.speed * C.parry.speedMult);
-      b.damage *= R ? R.damage : (perfect ? C.parry.perfectMult : C.parry.damageMult) * p.mult;
+      b.damage *= R.damage;
       b.shooter = null;
       game.onParry(perfect, b.pos, b);
     }
