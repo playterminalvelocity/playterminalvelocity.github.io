@@ -96,8 +96,9 @@ TV.C = {
   vigil: { warn: 2, aim: 1, flight: 0.12, again: 1.6, haste: 0.88, least: 0.5, ease: 1, notice: 0.15, deep: -6, far: 120, speed: 200, damage: 45 },
 
   // broken: how long they are destabilized once clashes have filled their bar
+  // The gunner's gap is short enough for one perfect parry to turn all three shots
   bots: {
-    gunner:  { hp: 60, speed: 4.5, near: 11, far: 22, windup: 0.5, shots: 3, gap: 0.16, cooldown: [1.5, 2.6], bullet: 34, damage: 11, lead: 0.7 },
+    gunner:  { hp: 60, speed: 4.5, near: 11, far: 22, windup: 0.5, shots: 3, gap: 0.1, cooldown: [1.5, 2.6], bullet: 34, damage: 11, lead: 0.7 },
     sniper:  { hp: 45, speed: 0, windup: 1.25, lock: 0.25, cooldown: [2.6, 3.8], bullet: 95, damage: 38, lead: 0.5 },
     duelist: { hp: 90, speed: 8.2, reach: 3.4, windup: 0.4, lunge: 0.2, lungeSpeed: 19, recover: 0.8, damage: 28, broken: 1.7, guard: 0.35, clash: 0.7 },
     // The boss. Turns up every fifth wave with more health each time.
