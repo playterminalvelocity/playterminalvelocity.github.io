@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- Settings ----------
-  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', map: 'random', light: false, wheel: null };
+  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', map: 'random', light: false, wheel: null, emotes: 2 }; // emotes: how many there were when the wheel was last set
   const best = { wave: 0, score: 0, boss: false, fresh: '' }; // fresh: a kit that has been won and not looked at yet
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem('tv.settings') || '{}'));
@@ -588,12 +588,12 @@
     settings.name = typeof settings.name === 'string' && settings.name ? TV.Online.cleanName(settings.name) : '';
     for (const i of nameBoxes) i.addEventListener('input', () => { settings.name = i.value.trim() ? TV.Online.cleanName(i.value) : ''; save('tv.settings', settings); });
     nameBoxes[0].addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); TV.Board.open('', true); } });
-    if (settings.wheel) settings.wheel = TV.Wheel.clean(settings.wheel);
+    if (settings.wheel) settings.wheel = TV.Wheel.clean(settings.wheel, settings.emotes);
     prefer(settings.mode);
     TV.Render.setLook(settings.look);
     const wear = (l) => { settings.look = l; save('tv.settings', settings); };
     TV.Pick.init({ choose: (gun) => { wear({ ...settings.look, gun }); match.choose(gun); } });
-    TV.Wheel.init({ wheel: () => settings.wheel || TV.Wheel.clean(), keep: (w) => { settings.wheel = w; save('tv.settings', settings); } });
+    TV.Wheel.init({ wheel: () => settings.wheel || TV.Wheel.clean(), keep: (w) => { settings.wheel = w; settings.emotes = Object.keys(TV.Emotes.LIST).length; save('tv.settings', settings); } });
     TV.Board.init({ best: () => best, prefer, waves: () => start('waves'), find: () => findMatch() });
     TV.Store.init({ look: () => settings.look, wear, unlocked, match: () => match, leave: showMenu });
     TV.Crate.init({ look: () => settings.look, wear, leave: openStore });

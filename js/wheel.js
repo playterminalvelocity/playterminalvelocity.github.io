@@ -7,10 +7,13 @@
   let game, over, set, open = false, lit = -1, x = 0, y = 0; // lit: the place you point at, or none. x, y: where the mouse has gone
   let chosen = 0; // the place you are filling in the Locker
 
-  // Eight places, clockwise from the top: an emote in each, or nothing. Each emote is on it once at most. New players get them all
-  function clean(list) {
+  // Eight places, clockwise from the top: an emote in each, or nothing. Each emote is on it once at most. New players get them all, and
+  // whoever has set their own gets the ones that have come since then, in places that are empty. knew: how many there were at that time
+  function clean(list, knew) {
     if (!Array.isArray(list)) return Array.from({ length: PLACES }, (_, i) => IDS[i] || '');
-    return Array.from({ length: PLACES }, (_, i) => (IDS.includes(list[i]) && list.indexOf(list[i]) === i ? list[i] : ''));
+    const w = Array.from({ length: PLACES }, (_, i) => (IDS.includes(list[i]) && list.indexOf(list[i]) === i ? list[i] : ''));
+    for (const id of IDS.slice(knew)) if (!w.includes(id) && w.includes('')) w[w.indexOf('')] = id;
+    return w;
   }
   const nameOf = (id) => (id ? LIST[id].name : 'Empty');
 
