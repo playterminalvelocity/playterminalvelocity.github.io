@@ -37,13 +37,13 @@
   }
   const settle = () => { late = 0; paintCoins(); };
 
-  // Coins for whatever just happened in the match. Practice and warming up pay nothing.
+  // Coins for whatever just happened in the match. Practice, warming up and matches with bots pay nothing.
   function earn(match) {
-    const waves = () => match().mode === 'waves', live = () => match().online && match().phase === 'live';
+    const waves = () => match().mode === 'waves', live = () => match().online && match().phase === 'live' && !match().botted;
     TV.on('slain', (e) => { if (e.by === 'you' && e.who !== 'you') pay(waves() ? S.pay.kill : live() ? S.pay.player : 0); });
     TV.on('bossDown', (e) => { if (!e.practice) pay(S.pay.boss); });
     TV.on('wave', (e) => { if (e.n > 1) pay(S.pay.wave); });
-    TV.on('matchOver', (e) => pay(e.won ? S.pay.win : S.pay.played));
+    TV.on('matchOver', (e) => { if (!match().botted) pay(e.won ? S.pay.win : S.pay.played); });
     TV.on('round', (e) => { if (e.n === 1) run = 0; });
   }
 

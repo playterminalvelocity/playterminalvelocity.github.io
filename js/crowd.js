@@ -1,0 +1,313 @@
+// Bots for private matches. Each one is a player like any other: it joins the host's match over a connection that never leaves the
+// host's own browser, runs the same rules as everybody (js/online.js, js/player.js), and only its hands are different. think() below
+// decides which keys to press and where to look, and that is all it can do. So they can't break a rule a person couldn't.
+// The numbers that make them good or bad are in config.js, under crowd.
+(() => {
+  const C = TV.C, B = C.crowd, W = TV.World, { IDLE } = TV.Match, AI = Symbol('bot'); // a stranger's message can't have this in it
+  const { rand, clamp } = TV, any = (l) => l[Math.floor(Math.random() * l.length)], chance = (perSec, dt) => Math.random() < perSec * dt;
+  const near = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // an angle, the short way round
+  const bell = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.155 * 1.73; // mostly small, sometimes big. About 1 on average
+  const GUN = 0, BLADE = 1;
+
+  // What a bot's game does is not for our screen, speakers or purse. The match itself tells us what we should see of it.
+  // And it never gets to change the map: that is the host's, and already done
+  function quietly(f) {
+    const { emit } = TV, { load } = W;
+    TV.emit = (name, data) => { if (name === 'fault') emit(name, data); };
+    W.load = () => {};
+    try { f(); } catch (e) { TV.fault('bot', e); } finally { TV.emit = emit; W.load = load; }
+  }
+
+  // ---------- One bot ----------
+  class Bot {
+    constructor(crowd, name, look) {
+      this.crowd = crowd; this.name = name; this.look = look; this.o = null; this.joinT = rand(0.2, 0.9);
+      this.reset();
+    }
+    // Back on their feet
+    reset() {
+      this.t = 0; this.life = -1;
+      this.foe = null; this.seenT = 0; this.sees = false; this.lookT = 0; // who they are after, and for how long they have had them in sight
+      this.off = { x: 0, y: 0 }; this.offTo = { x: 0, y: 0 }; this.offT = 0; this.high = false; // how far off their aim is, and whether they go for the head
+      this.shots = 0; this.restT = 0; this.tapT = 0; this.cutT = 0;
+      this.way = null; this.wayT = 0; this.goal = -1; this.side = Math.random() < 0.5 ? -1 : 1; this.sideT = 0; this.leap = null;
+      this.stuckT = 0; this.wild = null; this.wildT = 0; this.slideT = 0; this.hookT = 0; this.hooking = false; this.dodgeT = 0;
+      this.shotT = 0; this.turns = false; this.wasSlash = 9; this.guardIn = -1;
+    }
+    get skill() { return B.levels[this.crowd.o.fill] || B.levels.medium; }
+
+    step(dt) {
+      if (this.o && !this.o.lost) this.o.tick(this.think(dt), dt);
+    }
+
+    think(dt) {
+      const o = this.o, p = o.player, i = { ...IDLE, slot: -1, cycle: false, reloadP: false };
+      if (!o.me.in) { // ready as soon as the host is
+        if (this.crowd.o.me.in && (this.joinT -= dt) <= 0) { this.joinT = 0.6; o.enterArena(); }
+        return i;
+      }
+      if (o.askT > 0) o.choose(any(Object.keys(C.guns)));
+      if (o.life !== this.life) { this.reset(); this.life = o.life; }
+      if (p.dead || o.phase === 'over' || o.phase === 'end') return i;
+      this.t += dt;
+      const k = this.skill;
+      this.watch(o, p, k, dt);
+      const b = this.foe;
+      if (!b) { const to = this.travel(o, p, null, i, dt); this.face(p, this.heading(p, to), 0, k, dt); this.steer(p, to, i); return i; }
+      const e = p.eyePos(), gap = Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z), rise = b.pos.y - p.pos.y, far = Math.hypot(gap, rise);
+      const main = this.arms(p, gap, rise, i);
+      const want = this.move(o, p, b, gap, rise, main, i, k, dt);
+      if (this.sees || gap < 6) this.aim(p, b, e, far, k, dt); else this.face(p, this.heading(p, want), 0, k, dt);
+      this.steer(p, want, i);
+      if (o.phase === 'count') return i;
+      this.fight(o, p, b, e, far, i, k, dt);
+      this.defend(o, p, b, far, i, k, dt);
+      this.hook(p, b, far, i, k, dt);
+      return i;
+    }
+
+    // Who to go after: whoever is close, sooner if in sight, and not somebody else every moment
+    watch(o, p, k, dt) {
+      this.lookT -= dt;
+      if (this.foe && this.foe.dead) { this.foe = null; this.lookT = 0; }
+      if (this.lookT <= 0) {
+        this.lookT = rand(0.15, 0.25);
+        const e = p.eyePos(), was = this.foe;
+        let best = null, least = 1e9, seen = false;
+        for (const b of o.enemies.map((q) => q.bot)) {
+          if (b.dead || b.life < 0) continue;
+          const d = Math.hypot(b.pos.x - e.x, b.pos.y - e.y, b.pos.z - e.z), s = W.canSee(e, b.eye()) || W.canSee(e, { x: b.pos.x, y: b.pos.y + 0.6, z: b.pos.z });
+          const v = d + (s ? 0 : 30) - (b === was ? 8 : 0) - (b.open && d < 9 ? 10 : 0);
+          if (v < least) { least = v; best = b; seen = s; }
+        }
+        this.foe = best;
+        if (best !== was) this.seenT = 0;
+        this.sees = seen;
+      }
+      this.seenT = this.sees ? this.seenT + dt : Math.max(0, this.seenT - dt * 2);
+    }
+
+    // The right thing in their hands. Returns whether they fight with a blade for now
+    arms(p, gap, rise, i) {
+      const blader = p.first === BLADE, held = p.weapon === BLADE, up = Math.abs(rise) > 2.5;
+      const blade = blader ? !this.sees || (gap < (held ? 13 : 9) && !up) || (p.ammo <= 0 && gap < 20) : gap < (held ? 4.5 : 2.8) && !up;
+      if (blade !== held && p.switchT <= 0 && !p.guarding) i.slot = (blade ? BLADE : GUN) === p.first ? 0 : 1;
+      return blade;
+    }
+
+    // ---------- Feet ----------
+    // Is there ground that way, and is it inside the map?
+    safe(p, x, z, d) {
+      const at = { x: p.pos.x + x * d, y: p.pos.y, z: p.pos.z + z * d };
+      return !!W.groundBelow(at.x, at.y + 0.7, at.z, 4) && !W.outside(at);
+    }
+
+    // Which way to go, as a flat direction
+    move(o, p, b, gap, rise, blade, i, k, dt) {
+      const x = (b.pos.x - p.pos.x) / (gap || 1), z = (b.pos.z - p.pos.z) / (gap || 1), blader = p.first === BLADE;
+      if (this.wildT > 0) { this.wildT -= dt; return this.wild; } // getting unstuck
+      if ((this.sideT -= dt) <= 0) { this.sideT = rand(0.5, 1.5); this.side = -this.side; }
+      const level = Math.abs(rise) < 1.6 && this.sees && !this.leap;
+      const round = (toward) => { // sideways, and a little closer or further
+        for (const s of [this.side, -this.side]) {
+          const l = Math.hypot(1, toward), wx = (-z * s + x * toward) / l, wz = (x * s + z * toward) / l;
+          if (this.safe(p, wx, wz, 1.3)) { if (s !== this.side) { this.side = s; this.sideT = rand(0.5, 1.2); } return { x: wx, z: wz }; }
+        }
+        return null;
+      };
+      let to = null;
+      if (level && p.helpless && gap < 14) to = round(-1.5);
+      else if (level && blade && gap < 7) to = gap < 2 ? round(0.1) : this.safe(p, x, z, 1.3) ? { x, z } : null;
+      else if (this.sees && !blader && !blade && gap < k.far && !this.leap) to = round(gap < k.near ? -0.9 : gap > k.far * 0.8 ? 0.5 : 0);
+      if (to) {
+        this.way = null;
+        if (p.grounded && chance(k.hop, dt)) i.jumpP = true;
+        if (p.dashCharges >= 1 && p.grounded && chance(k.dash, dt) && this.safe(p, to.x, to.z, 5.5)) i.dashP = true;
+        this.press(p, i, dt, to);
+        return to;
+      }
+      return this.travel(o, p, b, i, dt);
+    }
+
+    // Follow the way there, over gaps and up and down floors
+    travel(o, p, b, i, dt) {
+      const k = this.skill, R = TV.Routes.here;
+      if ((this.wayT -= dt) <= 0 && !this.leap) {
+        this.wayT = rand(0.09, 0.14);
+        if (b) this.goal = R.at(b.pos); else if (!(this.goal >= 0) || Math.hypot(R.x[this.goal] - p.pos.x, R.z[this.goal] - p.pos.z) < 4) this.goal = Math.floor(Math.random() * R.n); // nobody to be seen: wander
+        this.way = this.goal >= 0 && this.goal < R.n ? R.next(p.pos, R.field(this.goal, o.time)) : null;
+        if (this.way && this.way.leap) this.leap = { ...this.way, t: 0, held: 0, x0: p.pos.x, z0: p.pos.z, dx: this.way.x - p.pos.x, dz: this.way.z - p.pos.z };
+      }
+      const w = this.leap || this.way;
+      if (!w) return b ? { x: b.pos.x - p.pos.x, z: b.pos.z - p.pos.z } : null;
+      const past = this.leap && Math.hypot(w.x - p.pos.x, w.z - p.pos.z) < 0.8 && p.pos.y > w.y + 1; // right above it, on a railing say: on over the edge
+      const x = past ? w.dx : w.x - p.pos.x, z = past ? w.dz : w.z - p.pos.z, l = Math.hypot(x, z) || 1, to = { x: x / l, z: z / l };
+      if (this.leap) { // up to the edge, over it, and on until they land
+        this.leap.t += dt; this.leap.held = p.grounded && Math.hypot(p.vel.x, p.vel.z) < 2 ? this.leap.held + dt : 0;
+        if (this.leap.t > 1.2 && p.grounded && !this.leap.up) { R.avoid(this.leap.link); this.leap = null; this.wayT = 0; return to; }
+        if (p.grounded && this.leap.up && this.leap.t > 0.25 || this.leap.t > 2.5) { if (Math.hypot(p.pos.x - this.leap.x0, p.pos.z - this.leap.z0) < 1) R.avoid(this.leap.link); this.leap = null; this.wayT = 0; }
+        else if (p.grounded && !this.leap.up && (this.leap.held > 0.12 || !W.groundBelow(p.pos.x + to.x * 0.75, p.pos.y + 0.6, p.pos.z + to.z * 0.75, 1.5))) { i.jumpP = true; this.leap.up = true; this.leap.t = 0; }
+        else if (!p.grounded) { this.leap.up = true; if (p.pos.y < w.y - 0.5 && p.vel.y < 0 && l > 1 && p.dashCharges >= 1) i.dashP = true; } // coming up short
+        return to;
+      }
+      if (p.grounded && w.y > p.pos.y + 0.6 && l < 2.6) i.jumpP = true;
+      const run = w.left > 10 && p.grounded && p.flatSpeed > 7;
+      if (run && p.dashCharges >= 1 && chance(k.dash, dt) && this.safe(p, to.x, to.z, 5.5)) i.dashP = true;
+      if (run && this.slideT <= 0 && chance(k.slide, dt)) this.slideT = rand(0.35, 0.7);
+      if (this.slideT > 0) { this.slideT -= dt; i.slide = true; if (this.slideT <= 0 && p.grounded && this.safe(p, to.x, to.z, 5)) i.jumpP = true; }
+      this.press(p, i, dt, to);
+      return to;
+    }
+
+    // Against a wall and getting nowhere: hop, then try somewhere else for a moment
+    press(p, i, dt, to) {
+      this.stuckT = to && !p.grapple && !p.helpless && Math.hypot(p.vel.x, p.vel.z) < 2 ? this.stuckT + dt : 0;
+      if (this.stuckT > 0.25 && p.grounded) i.jumpP = true;
+      if (this.stuckT > 0.8) {
+        this.stuckT = 0; this.wildT = rand(0.3, 0.6);
+        const a = Math.random() * 6.28, x = Math.cos(a), z = Math.sin(a);
+        this.wild = this.safe(p, x, z, 2.5) ? { x, z } : null;
+      }
+    }
+
+    // From a direction to the keys for it, whichever way they are looking
+    steer(p, to, i) {
+      if (!to) return;
+      const l = Math.hypot(to.x, to.z) || 1, sn = Math.sin(p.yaw), cs = Math.cos(p.yaw);
+      i.f = (-sn * to.x - cs * to.z) / l; i.s = (cs * to.x - sn * to.z) / l;
+    }
+    heading(p, to = this.way && { x: this.way.x - p.pos.x, z: this.way.z - p.pos.z }) { return to && Math.hypot(to.x, to.z) > 0.2 ? Math.atan2(-to.x, -to.z) : p.yaw; }
+
+    // ---------- Eyes and hands ----------
+    face(p, yaw, pitch, k, dt) {
+      const f = 1 - Math.exp(-k.track * dt), most = k.turn * dt;
+      p.yaw += clamp(near(yaw - p.yaw) * f, -most, most);
+      p.pitch = clamp(p.pitch + clamp((pitch - p.pitch) * f, -most, most), -1.5, 1.5);
+    }
+
+    aim(p, b, e, far, k, dt) {
+      const deg = Math.PI / 180;
+      if ((this.offT -= dt) <= 0) { this.offT = rand(0.18, 0.45); this.offTo = { x: bell() * k.miss * deg, y: bell() * k.miss * 0.6 * deg }; }
+      const s = 1 - Math.exp(-9 * dt), wide = 1 + 1.5 * Math.max(0, 1 - this.seenT / 0.8); // worse in the first moment
+      this.off.x += (this.offTo.x * wide - this.off.x) * s; this.off.y += (this.offTo.y * wide - this.off.y) * s;
+      const ahead = (p.weapon === GUN ? far / this.o.bulletSpeed * k.lead : 0) + k.lead / k.track;
+      const x = b.pos.x + b.vel.x * ahead - e.x, z = b.pos.z + b.vel.z * ahead - e.z;
+      const y = b.pos.y + b.h * (this.high && p.weapon === GUN ? 0.92 : 0.62) + clamp(b.vel.y, -12, 12) * ahead * 0.6 - e.y;
+      const back = p.weapon === GUN ? k.recoil : 0; // pulling down against the recoil
+      this.face(p, Math.atan2(-x, -z) + this.off.x - p.aim.x * back, Math.atan2(y, Math.hypot(x, z)) + this.off.y - p.aim.y * back, k, dt);
+    }
+
+    fight(o, p, b, e, far, i, k, dt) {
+      this.restT -= dt; this.tapT -= dt; this.cutT -= dt;
+      if (!this.sees || this.seenT < k.react || p.guarding || p.helpless || p.switchT > 0) return;
+      const l = p.look(), x = b.pos.x - e.x, y = b.pos.y + 1.1 - e.y, z = b.pos.z - e.z, d = Math.hypot(x, y, z) || 1, on = (x * l.x + y * l.y + z * l.z) / d;
+      if (p.weapon === BLADE) {
+        const S = p.blade, reach = b.open ? S.reach : S.range + 0.4;
+        if (d > reach || on < 0.75 || this.cutT > 0) return;
+        if (b.parryAge < b.blade.window && !b.open && Math.random() < k.wary) { this.cutT = 0.12; return; } // their guard is up: wait for it
+        i.fireP = true; this.cutT = rand(k.cut[0], k.cut[1]);
+        return;
+      }
+      if (this.restT > 0) return;
+      if (on < Math.cos(Math.min(0.5, 0.9 / d + 0.05))) return;
+      if (p.gun.tap) { if (this.tapT > 0) return; this.tapT = p.gun.interval + rand(k.tap[0], k.tap[1]); i.fireP = true; this.shots++; } else { i.fire = true; if (p.fireCd <= 0) this.shots++; }
+      if (this.shots >= k.burst) { this.shots = 0; this.restT = rand(k.rest[0], k.rest[1]); this.high = Math.random() < k.head; }
+    }
+
+    // Parries. Whether they get one is decided once for each attack, and then it still has to be timed
+    defend(o, p, b, far, i, k, dt) {
+      this.shotT -= dt;
+      const c = p.chest(), can = p.parryCd <= 0 && !p.helpless && !p.finish && p.fatigueT <= 0 && !(p.tiring && Math.random() < 0.9);
+      let coming = null;
+      for (const q of o.bullets.list) {
+        if (q.owner !== 'bot' || q.dead) continue;
+        const x = c.x - q.pos.x, y = c.y - q.pos.y, z = c.z - q.pos.z, along = x * q.dir.x + y * q.dir.y + z * q.dir.z;
+        if (along < 0 || along / q.speed > 0.1 || Math.hypot(x - q.dir.x * along, y - q.dir.y * along, z - q.dir.z * along) > 1) continue;
+        coming = q; break;
+      }
+      if (coming) {
+        if (this.shotT <= 0) this.turns = Math.random() < k.parry;
+        this.shotT = 0.6;
+        if (this.turns && can && p.faces(coming.dir)) { i.parryP = true; i.fire = i.fireP = false; this.turns = false; }
+      }
+      const age = b.slash < 2 && b.weapon === BLADE ? b.slashAge : 9;
+      if (age < this.wasSlash - 0.02 && age < 0.1 && far < b.blade.range + 1.2 && Math.random() < k.turnBlade) this.guardIn = rand(0, k.slow);
+      this.wasSlash = age;
+      if (this.guardIn >= 0 && (this.guardIn -= dt) < 0 && can) { i.parryP = true; i.fire = i.fireP = false; }
+    }
+
+    // The grapple, thrown at whoever they are after
+    hook(p, b, far, i, k, dt) {
+      if (this.hooking) {
+        this.hookT += dt;
+        if (!p.grapple || far < 5 || this.hookT > 1.4) this.hooking = false; else i.grapple = true;
+        return;
+      }
+      const l = p.look(), e = p.eyePos(), on = ((b.pos.x - e.x) * l.x + (b.pos.y + 1.1 - e.y) * l.y + (b.pos.z - e.z) * l.z) / (far || 1);
+      if (!this.sees || p.first !== BLADE || far < 11 || far > 42 || on < 0.995 || p.grapple || p.grappleCd > 0 || p.helpless || !chance(k.hook, dt)) return;
+      i.grappleP = i.grapple = true; this.hooking = true; this.hookT = 0;
+    }
+  }
+
+  // ---------- All of them ----------
+  class Crowd {
+    // o: the host's match
+    constructor(o) { this.o = o; this.bots = []; this.post = []; this.n = 0; }
+
+    // Two ends of a connection within this page. What goes in at one end comes out at the other a step later
+    wire() {
+      const { post } = this;
+      const end = () => ({ open: true, heard: {}, on(name, f) { this.heard[name] = f; }, send(m) { post.push([this.far, m]); }, close() { if (!this.open) return; this.open = this.far.open = false; for (const e of [this, this.far]) if (e.heard.close) e.heard.close(); } });
+      const a = end(), b = end();
+      a.far = b; b.far = a; a.bot = true;
+      return [a, b];
+    }
+
+    add() {
+      const taken = new Set([...this.o.people.values()].map((p) => p.name).concat(this.bots.map((b) => b.name)));
+      const L = TV.Looks, kits = Object.keys(L.KITS).filter((k) => !L.LOCKED[k]), used = this.bots.map((b) => b.kit).concat([...this.o.people.values()].map((p) => L.closest(p.look))), fresh = kits.filter((k) => !used.includes(k));
+      const kit = any(fresh.length ? fresh : kits), { build, tone } = L.KITS[kit];
+      const look = { ...L.wear(L.clean({ build, tone }), kit), edge: any(Object.keys(L.EDGES)), gun: any(Object.keys(C.guns)) };
+      const bot = new Bot(this, any(B.names.filter((q) => !taken.has(q))), look), [mine, theirs] = this.wire();
+      bot.kit = kit; this.bots.push(bot);
+      this.o.room.accept(theirs);
+      const link = new TV.Net.Link(mine);
+      link.onClose = () => this.gone(bot);
+      link.onMessage = (m) => {
+        if (m.k !== 'welcome') { this.gone(bot); return; }
+        const room = new TV.Net.Room(false);
+        room.use(link, m.you);
+        bot.id = m.you;
+        bot.o = new TV.Online({ mode: this.o.kind, map: 'random', name: bot.name, look }, room, { ...m, map: W.map });
+        room.onClose = () => this.gone(bot);
+      };
+      link.event({ k: 'hi', v: TV.Online.VERSION, mode: '', name: bot.name, look, ai: AI });
+    }
+    gone(bot) { if (bot.o) bot.o.lost = 'quit'; this.bots = this.bots.filter((b) => b !== bot); }
+
+    // One of them leaves, so that a person can have the place. False if there is none
+    spare() {
+      const bot = [...this.bots].reverse().find((b) => b.id);
+      if (!bot) return false;
+      this.gone(bot); this.o.room.drop(bot.id);
+      return true;
+    }
+    // Send away as many as it takes to have this many in the match at most
+    trim(most) { while (this.o.people.size > most && this.spare()); }
+
+    tick(dt) {
+      const { o } = this;
+      if (!o.fill) this.trim(0); else for (let n = o.people.size + this.bots.filter((b) => !b.id).length; n < o.rules.max; n++) this.add();
+      for (const [to, m] of this.post.splice(0)) {
+        if (!to.open || !to.heard.data) continue;
+        if (to.bot) quietly(() => to.heard.data(m)); else to.heard.data(m);
+      }
+      // They take turns, each a longer step now and then, which is a lot less work
+      this.n++;
+      this.bots.forEach((b, i) => { if ((this.n + i) % B.every === 0) quietly(() => b.step(dt * B.every)); });
+    }
+  }
+
+  TV.Crowd = Crowd;
+  Crowd.AI = AI;
+})();

@@ -111,18 +111,19 @@
   }
 
   // ---------- The lobby ----------
-  // r: { mode, map (a name, or random), people, me, team (ours), tune (can we still change things), going, code }
+  // r: { mode, map (a name, or random), people, me, team (ours), bots (how good, or '' for none), tune (can we still change things), going, code }
   function room(r) {
     const m = O.modes[r.mode], map = r.map === 'random' ? 'Random map' : TV.World.maps[r.map].name;
     const src = `art/${r.mode}-wide.webp`;
     if (!$('banner').src.endsWith(src)) $('banner').src = src;
     $('room-mode').textContent = m.name; $('room-mode').style.setProperty('--fit', fit(m.name, 58, 640)); $('room-map').textContent = map;
     $('mode-now').textContent = `Mode: ${m.name}`; $('map-now').textContent = r.map === 'random' ? 'Map: Random' : `Map: ${map}`;
+    $('bots-now').textContent = `Bots: ${r.bots ? C.crowd.levels[r.bots].name : 'None'}`;
     for (const b of $('online').querySelectorAll('[data-tune]')) b.disabled = !r.tune;
     const at = document.activeElement, was = at && at.closest('#players') ? [...$('players').querySelectorAll('button')].indexOf(at) : -1;
     const row = (p) => {
-      const li = make('li', { className: `person${p.id === r.me ? ' me' : ''}` }, make('strong', { textContent: p.name }), make('span', { textContent: (p.id === r.me ? ['You, in the lobby', 'You, ready'] : ['In the lobby', 'Ready'])[+p.in] }));
-      li.classList.toggle('ready', !!p.in);
+      const li = make('li', { className: `person${p.id === r.me ? ' me' : ''}` }, make('strong', { textContent: p.name }), make('span', { textContent: p.ai ? `${C.crowd.levels[p.ai].name} bot` : (p.id === r.me ? ['You, in the lobby', 'You, ready'] : ['In the lobby', 'Ready'])[+p.in] }));
+      li.classList.toggle('ready', !!p.in || !!p.ai);
       li.append(TV.Render.portrait(p.look));
       return li;
     };

@@ -346,7 +346,7 @@
     tell(performance.now() < newsT ? news : !match.code ? 'Setting up the match' : going ? 'The match has started, and you can still join in'
       : people.length < 2 ? 'Waiting for friends to join. Keep this page open' : 'Starts when everyone is ready');
     $('copy').dataset.text = match.code && hosted ? joinUrl(match.code) : match.code;
-    TV.Board.room({ mode: match.kind, map: match.pick, people, me: match.meId, team: match.me.team, tune: match.tunable, going, code: match.code });
+    TV.Board.room({ mode: match.kind, map: match.pick, people, me: match.meId, team: match.me.team, bots: match.fill, tune: match.tunable, going, code: match.code });
   }
   TV.on('roster', () => setTimeout(paintLobby, 0));
   // The match is off and everyone is back in the lobby. news: why, for long enough to read it
@@ -369,7 +369,7 @@
   function tune(what, by) {
     if (!inLobby() || !match.tunable) return;
     const step = (list, now) => list[(list.indexOf(now) + by + list.length) % list.length];
-    if (what === 'mode') match.tune(step(match.fits, match.kind), match.pick); else match.tune(match.kind, step(['random', ...match.rules.maps], match.pick));
+    if (what === 'bots') match.setFill(step(['', ...Object.keys(C.crowd.levels)], match.fill)); else if (what === 'mode') match.tune(step(match.fits, match.kind), match.pick); else match.tune(match.kind, step(['random', ...match.rules.maps], match.pick));
     prefer(match.kind, match.pick);
   }
 

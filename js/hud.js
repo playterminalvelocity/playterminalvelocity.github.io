@@ -589,7 +589,7 @@
     text(head, PAD, 40, 28, over && head.startsWith('YOU WIN') ? RED : INK, 'left', 700);
     text(right, BW - PAD, 40, 16, DIM, 'right', 600);
     const cols = [['PLAYER', PAD, 'left'], ['KILLS', 262, 'right'], ['DEATHS', 332, 'right'], ['PARRIES', 406, 'right'], ['FINISH', 474, 'right'], ['TOP M/S', 546, 'right'], ['PING', BW - PAD, 'right']];
-    const row = (p) => ({ mark: p.id === match.meId, cells: [p.name.toUpperCase(), p.kills, p.deaths, p.st[0], p.st[2], p.st[3], p.id === 0 ? 'HOST' : p.ping === null ? '-' : p.ping] });
+    const row = (p) => ({ mark: p.id === match.meId, cells: [p.name.toUpperCase(), p.kills, p.deaths, p.st[0], p.st[2], p.st[3], p.id === 0 ? 'HOST' : p.ai ? 'BOT' : p.ping === null ? '-' : p.ping] });
     if (!match.teams) { table(cols, order.map(row), 88); return; }
     const us = order.filter((p) => !match.enemy(p)), them = order.filter((p) => match.enemy(p));
     table(cols, us.map(row), 88);

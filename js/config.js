@@ -111,6 +111,26 @@ TV.C = {
       clash: 0.3, steady: 0.05, // instability: from a clash, and how fast it drains. broken: how long they are destabilized once it is full
     },
   },
+  // Bots in private matches, see crowd.js. They have the same health, weapons and rules as a person. Only how well they play differs.
+  //   react               seconds in sight before they attack
+  //   miss, track, turn   how far their aim wanders, in degrees; how quickly it follows somebody, and the fastest it turns
+  //   lead, recoil        how much of your movement and of their gun's climb they allow for, 1 is all of it
+  //   head                how often a burst goes for the head
+  //   burst, rest, tap    shots in a row, the pause after them, and between the clicks of a pistol
+  //   cut, wary           the pause between slashes, and how often they wait while your guard is up
+  //   parry, turnBlade    how often they try to parry shots, and a slash. slow: how late that can come, in seconds
+  //   near, far           how close they like to be with a rifle
+  //   hop, dash, slide, hook   how many times a second, at most, they do that while it is any use
+  // every: they think once in this many steps, taking turns
+  crowd: {
+    every: 2,
+    names: ['Cinder', 'Dirge', 'Vex', 'Hollow', 'Rook', 'Nox', 'Thorn', 'Omen', 'Husk', 'Grim', 'Ashen', 'Wraith'],
+    levels: {
+      easy: { name: 'Easy', react: 0.75, miss: 5.5, track: 4.5, turn: 5, lead: 0.2, recoil: 0, head: 0, burst: 4, rest: [0.8, 1.6], tap: [0.3, 0.55], cut: [0.9, 1.7], wary: 0, parry: 0.08, turnBlade: 0.1, slow: 0.1, near: 6, far: 18, hop: 0.15, dash: 0.05, slide: 0, hook: 0 },
+      medium: { name: 'Medium', react: 0.35, miss: 2.3, track: 9, turn: 8, lead: 0.6, recoil: 0.5, head: 0.1, burst: 8, rest: [0.45, 0.9], tap: [0.12, 0.28], cut: [0.4, 0.7], wary: 0.4, parry: 0.25, turnBlade: 0.25, slow: 0.07, near: 8, far: 22, hop: 0.4, dash: 0.35, slide: 0.25, hook: 0.25 },
+      hard: { name: 'Hard', react: 0.2, miss: 1.7, track: 15, turn: 13, lead: 0.9, recoil: 0.85, head: 0.25, burst: 12, rest: [0.25, 0.55], tap: [0.04, 0.14], cut: [0.32, 0.5], wary: 0.7, parry: 0.5, turnBlade: 0.45, slow: 0.05, near: 9, far: 26, hop: 0.7, dash: 0.8, slide: 0.5, hook: 0.7 },
+    },
+  },
   bossEvery: 5,
 
   // The store. until: the last day the kits are sold. pay: coins for an enemy, a wave cleared, Kestrel, and online for

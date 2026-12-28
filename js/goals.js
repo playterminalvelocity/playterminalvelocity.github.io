@@ -120,7 +120,7 @@
 
   // What counts, and when
   function listen() {
-    const live = () => match().online && match().phase === 'live', on = () => match().mode === 'waves' || live();
+    const live = () => match().online && match().phase === 'live' && !match().botted, on = () => match().mode === 'waves' || live();
     let hurt = false, alone = false, lastAt = 0, lastIn = null, row = 0;
     const when = (name, f) => TV.on(name, (e) => { if (on()) { f(e); settle(); } });
     when('slain', (e) => {
@@ -149,8 +149,8 @@
     when('bossDown', (e) => { if (!e.practice) add('boss'); });
     when('wave', (e) => { if (e.n > 1) { add('wave'); if (e.n > 3 && !hurt) add('untouched'); } hurt = false; reach('bestWave', e.n); });
     TV.on('round', () => { alone = false; });
-    TV.on('roundEnd', (e) => { if (e.won && alone && match().me.alive) { add('clutch'); settle(); } });
-    TV.on('matchOver', (e) => { if (!match().me.in) return; add('match'); if (e.won) add('win'); settle(); });
+    TV.on('roundEnd', (e) => { if (e.won && alone && match().me.alive && !match().botted) { add('clutch'); settle(); } });
+    TV.on('matchOver', (e) => { if (!match().me.in || match().botted) return; add('match'); if (e.won) add('win'); settle(); });
   }
 
   // ---------- On the screen ----------
