@@ -382,7 +382,7 @@
     }
 
     // ---------- Emotes ----------
-    // Each has a key that starts it and ends it, and the key of another goes straight over to that one. Anything else you do ends it too,
+    // One comes from the wheel, see wheel.js, and another goes straight over to that one. 'stop' ends it, and so does anything else you do,
     // and so does anything done to you. You have to stand still, with nothing in progress. If you are still running, it waits a moment
     // for you to stop
     updateEmote(input, dt) {
@@ -391,15 +391,15 @@
       this.emoteBuf -= dt; this.spin *= Math.exp(-dt * 18);
       if (e) {
         e.t += dt; e.out += dt; this.switchT = C.weapons.switch; // both hands are empty, and your weapon comes up again afterwards
-        if (!acts && able && input.emoteP !== e.id) {
-          if (input.emoteP) { e.id = input.emoteP; e.t = 0; TV.emit('emote', { id: e.id }); }
+        if (!acts && able && input.emoteP !== 'stop') {
+          if (input.emoteP && input.emoteP !== e.id) { e.id = input.emoteP; e.t = 0; TV.emit('emote', { id: e.id }); }
           return;
         }
         this.endEmote();
         if (input.fireP) this.slashBuf = this.shotBuf = C.weapons.switch + 0.06; // that click still counts
         return;
       }
-      if (input.emoteP) { this.emoteBuf = E.wait; this.wanted = input.emoteP; }
+      if (input.emoteP && input.emoteP !== 'stop') { this.emoteBuf = E.wait; this.wanted = input.emoteP; }
       if (this.emoteBuf <= 0 || acts || !able || this.flatSpeed > E.speed || this.guarding || this.slashAge < 0.3) return;
       this.emoteBuf = 0; this.reloadT = 0; this.comboT = 0; this.struck = true;
       this.emote = { id: this.wanted, t: 0, out: 0, yaw: this.viewYaw, from: 0, to: 0, held: false }; this.planRound();

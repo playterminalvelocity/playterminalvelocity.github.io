@@ -681,9 +681,9 @@
     shaken(match);
     threats(match);
     openings(p, match);
-    if (!runs && !match.holding && !p.emote) { crosshair(p, match); speedTape(p); }
+    if (!runs && !match.holding && !p.emote && !TV.Wheel.open) { crosshair(p, match); speedTape(p); }
     danceT = p.emote ? Math.min(1, danceT + dt * 5) : Math.max(0, danceT - dt * 8);
-    if (danceT > 0 && !runs) dancing(p);
+    if (danceT > 0 && !runs && !TV.Wheel.open) dancing(p);
     gauges(p, match);
     balance(p, match, Math.max(20, Math.min(44, w * 0.03)), dt);
     if (song.t > 0 && !TV.Pick.open) { // the cards would hide half of it
@@ -694,7 +694,7 @@
       g.globalAlpha = 1;
     }
     if (runs) { scoreboard(match, runs); return; }
-    if (!match.holding) banners(under(p)); // the pop-up says it all, see pick.js
+    if (!match.holding && !TV.Wheel.open) banners(under(p)); // the pop-up says it all, see pick.js
   }
 
   // What you are dancing, and how to stop. The rest of the time there is only you
@@ -704,7 +704,7 @@
     g.save();
     g.globalAlpha = danceT;
     text(dance.name.toUpperCase(), w / 2, y, 30, INK, 'center', 700);
-    text(`MOUSE TO LOOK AROUND     ${dance.key} TO STOP`, w / 2, y + 27, 13, DIM, 'center', 600);
+    text(`MOUSE TO LOOK AROUND     G TO STOP`, w / 2, y + 27, 13, DIM, 'center', 600);
     g.restore();
   }
 

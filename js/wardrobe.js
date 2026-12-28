@@ -25,6 +25,12 @@
     TV.emit('wear', {});
     paint();
   }
+  // Clothes, or what is on the emote wheel, see wheel.js
+  function side(emotes) {
+    $('wardrobe').classList.toggle('emoting', emotes); $('wardrobe').scrollTop = 0;
+    $('side-fit').setAttribute('aria-pressed', !emotes); $('side-set').setAttribute('aria-pressed', emotes);
+    if (emotes) TV.Wheel.paint(); else layout();
+  }
   const undo = () => { if (past.length) put(past.pop(), true); };
   function step(s, by) {
     const all = options(s), dye = { ...shown.dye };
@@ -158,6 +164,7 @@
     if (!game || !isOpen()) return;
     const by = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (e.key === 'Escape') { e.preventDefault(); game.leave(); }
+    else if ($('wardrobe').classList.contains('emoting')) return;
     else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); undo(); }
     else if (by && !e.target.closest('input')) { // up and down for the row, left and right for what is in it
       e.preventDefault();
@@ -181,6 +188,7 @@
       }
     });
     $('slots').prepend(...ORDER.map(row));
+    $('side-fit').addEventListener('click', () => side(false)); $('side-set').addEventListener('click', () => side(true));
     $('shuffle').addEventListener('click', shuffle);
     $('undo').addEventListener('click', undo);
     turning($('view'));
@@ -188,7 +196,7 @@
   }
   function open() {
     shown = game.look(); past = [];
-    layout(); paint();
+    side(false); paint();
     rows[active].box.querySelector('.next').focus({ preventScroll: true });
   }
   // Take off whatever was only being tried on

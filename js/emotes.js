@@ -1,4 +1,4 @@
-// Emotes: dances and gestures, each on a key of its own. An emote is a loop of moves in time with its own beat. Each part of the body
+// Emotes: dances and gestures, chosen on the wheel that G brings up, see wheel.js. An emote is a loop of moves in time with its own beat. Each part of the body
 // has a line of poses of its own, and a smooth curve runs through them, so everything here can be read as a list of what is where when.
 // stance.js bends a figure into it, render.js shows it and beat.js has the music.
 //
@@ -286,13 +286,14 @@
     return { body: { hips: { x: x * size, y: tall - down * size, z: back * size }, turn, tilt: { x: tx, z: tz }, face, lean: { x: lx, z: lz }, L: toes(parts.footL(t, got.footL), size), R: toes(parts.footR(t, got.footR), size) }, yaw, chin, tip };
   }
 
-  // key: what starts it. step: how long each of its steps lasts, in seconds, and loop: how many there are. from: where in the loop it
+  // step: how long each of its steps lasts, in seconds, and loop: how many there are. from: where in the loop it
   // begins. body: how they use their feet. fists: from when to when each hand is closed. chin: how high up the head starts, if that hardly
-  // changes. An online match sends the place of an emote in this list, so new ones go at the end
+  // changes. An online match sends the place of an emote in this list, so new ones go at the end.
+  // Each needs a picture for the wheel as well, art/emote-<id>.webp, see tools/posters.js
   const LIST = {
-    jiggy: { name: 'Jiggy', key: 'G', step: 0.30536, loop: JIGGY, from: 11.17, parts: jiggy, body: rooted, chin: 1.36, // with the arm on its way up
+    jiggy: { name: 'Jiggy', step: 0.30536, loop: JIGGY, from: 11.17, parts: jiggy, body: rooted, chin: 1.36, // with the arm on its way up
       feet: { L: { x: -0.4, z: 0.08, turn: 0.5, out: 0.165 }, R: { x: 0.27, z: -0.1, turn: -0.3, out: 0.1 } } },
-    pharaoh: { name: 'Pharaoh', key: 'H', step: 0.50906, loop: PHARAOH, from: 0.044, parts: pharaoh, body: stepping, fists: { L: [[16.15, 20.1]], R: [[16.15, 20.1], [27.62, 31.6]] } },
+    pharaoh: { name: 'Pharaoh', step: 0.50906, loop: PHARAOH, from: 0.044, parts: pharaoh, body: stepping, fists: { L: [[16.15, 20.1]], R: [[16.15, 20.1], [27.62, 31.6]] } },
   };
 
   TV.Emotes = {
