@@ -6,7 +6,7 @@
 // The host is the referee: who is in, on which team, when rounds start and who won.
 // Everything received is range-checked.
 (() => {
-  const C = TV.C, D = C.online, W = TV.World, VERSION = `14-${D.mapScale}`;
+  const C = TV.C, D = C.online, W = TV.World, VERSION = `15-${D.mapScale}`;
   const num = (v, lo, hi, or = 0) => (Number.isFinite(v) ? TV.clamp(v, lo, hi) : or);
   const whole = (v, lo, hi) => Math.floor(num(v, lo, hi, lo));
   const vec = (a, lim) => {
@@ -241,7 +241,7 @@
     // Step out of the lobby and into the arena
     enterArena() {
       if (this.me.in) return;
-      if (this.host) this.letIn(this.me); else this.room.event({ k: 'in' }, 0);
+      if (this.host) this.letIn(this.me); else this.room.event({ k: 'in', on: this.kind + this.pick }, 0); // on: what they said yes to
     }
     letIn(p) {
       if (p.in) return;
@@ -278,13 +278,32 @@
     }
 
     // ---------- In the lobby of a private match ----------
-    // The host can change the mode and the map until somebody is in the arena
-    get tunable() { return this.host && !this.pub && !this.lost && this.phase === 'wait' && !this.here.length; }
+    // The host can change the mode and the map until they are in the arena themselves. Whoever was ready has to say so again
+    get tunable() { return this.host && !this.pub && !this.lost && this.phase === 'wait' && !this.me.in; }
+    // The host can also bring everyone back here, at any time
+    get canReturn() { return this.host && !this.pub && !this.lost && this.me.in; }
+    toLobby(why = 'host') {
+      this.room.event({ k: 'lobby', w: why });
+      this.backToLobby(why);
+      this.tellList();
+    }
+    // why: 'host' brought us back, or the 'rules' changed
+    backToLobby(why) {
+      this.phase = 'wait'; this.t = this.round = this.askT = this.judgeT = 0; this.points = [0, 0]; this.winner = -1;
+      this.bullets.list = []; this.turned.clear(); this.crossed.clear();
+      for (const p of this.people.values()) {
+        p.in = p.alive = false; p.kills = p.deaths = 0; p.st = [0, 0, 0, 0];
+        if (p.bot) { p.bot.dead = true; p.bot.buf = []; } // until they are ready again
+      }
+      this.place();
+      TV.emit('toLobby', { why });
+    }
     // The modes with room for everybody here
     get fits() { return Object.keys(D.modes).filter((k) => D.modes[k].max >= this.people.size); }
     tune(mode, pick) {
       if (!this.tunable || !this.fits.includes(mode)) return;
       const { maps } = D.modes[mode], want = maps.includes(pick) ? pick : 'random', map = want !== 'random' ? want : maps.includes(W.map) ? W.map : any(maps);
+      if (this.here.length) this.toLobby('rules');
       this.setRules(mode, map, want);
       [...this.people.values()].forEach((p, i) => { p.team = this.teams ? i % 2 : p.id; });
       this.room.event({ k: 'rules', mode, map, pick: want });
@@ -593,12 +612,13 @@
         case 'list': if (!from) { const was = this.me.in, team = this.me.team; this.takeList(m.l); if (this.me.in && !was) this.join(); else if (this.me.in && team !== this.me.team && !this.fighting) this.place(); } return;
         case 'phase': if (!from && ['wait', 'soon'].includes(m.p)) this.setPhase(m.p, num(m.t, 0, 60)); return;
         case 'round': if (!from && W.maps[m.map] && W.maps[m.map].teams) this.startRound(whole(m.n, 1, 999), m.map, this.pair(m.s)); return;
+        case 'lobby': if (!from && !this.pub) this.backToLobby(m.w === 'rules' ? 'rules' : 'host'); return;
         case 'end': if (!from) this.endRound(whole(m.w, -1, 1), this.pair(m.s)); return;
         case 'rules': if (!from && D.modes[m.mode] && D.modes[m.mode].maps.includes(m.map) && !this.me.in) this.setRules(m.mode, m.map, D.modes[m.mode].maps.includes(m.pick) ? m.pick : 'random'); return;
         case 'over': if (!from) this.finishMatch(whole(m.w, -1, 7), this.pair(m.s)); return;
         case 'pong': if (!from) { const ms = (this.time - num(m.t, 0, 1e7)) * 1000; if (ms >= 0) this.ping = Math.round(this.ping === null ? ms : this.ping * 0.7 + ms * 0.3); } return;
         // To the host only
-        case 'in': if (this.host) this.letIn(who); return;
+        case 'in': if (!this.host) return; if (this.pub || m.on === this.kind + this.pick) this.letIn(who); else this.room.event({ k: 'lobby', w: 'rules' }, from); return; // it changed in the meantime
         case 'team': if (this.host) this.moveTeam(who); return;
         case 'look': if (this.host && !who.in) { who.look = TV.Looks.clean(m.look); who.bot = new Remote(from, who.look); this.tellList(); } return;
         case 'ping': if (this.host) this.room.send({ k: 'pong', t: num(m.t, 0, 1e7) }, from); return;

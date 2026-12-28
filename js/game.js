@@ -57,6 +57,7 @@
     if (e.repeat) return;
     held.add(e.code);
     axes();
+    if (e.code === 'KeyL' && match.phase === 'over' && match.canReturn) { match.toLobby(); return; }
     if (e.code === 'Space') input.jumpP = true;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.dashP = true;
     if (e.code === 'KeyF') input.parryP = true;
@@ -186,9 +187,9 @@
   }
 
   function showPause() {
-    $('pause-mode').textContent = match.online ? 'The match keeps running while you are here. Main menu leaves it.'
+    $('pause-mode').textContent = match.online ? `The match keeps running while you are here. Main menu leaves it.${match.pub ? '' : match.host ? ' Return to lobby takes everyone with you.' : ' The host can take everyone back to the lobby.'}`
       : match.mode === 'waves' ? `Wave ${match.wave}, score ${match.score.toLocaleString()}, ${TV.Store.run.toLocaleString()} coins earned` : 'Parry practice';
-    $('restart').hidden = match.online;
+    $('restart').hidden = match.online; $('to-lobby').hidden = !match.canReturn;
     show('pause');
   }
 
@@ -342,12 +343,28 @@
   function paintLobby() {
     if (!inLobby()) return;
     const people = [...match.people.values()], going = !['wait', 'soon'].includes(match.phase);
-    tell(!match.code ? 'Setting up the match' : going ? 'The match has started, and you can still join in'
+    tell(performance.now() < newsT ? news : !match.code ? 'Setting up the match' : going ? 'The match has started, and you can still join in'
       : people.length < 2 ? 'Waiting for friends to join. Keep this page open' : 'Starts when everyone is ready');
     $('copy').dataset.text = match.code && hosted ? joinUrl(match.code) : match.code;
     TV.Board.room({ mode: match.kind, map: match.pick, people, me: match.meId, team: match.me.team, tune: match.tunable, going, code: match.code });
   }
   TV.on('roster', () => setTimeout(paintLobby, 0));
+  // The match is off and everyone is back in the lobby. news: why, for long enough to read it
+  let news = '', newsT = 0;
+  TV.on('toLobby', (e) => setTimeout(() => { // after the current step has finished
+    if (!match.online || match.pub || match.lost) return;
+    news = match.host ? 'Everyone is back in the lobby. Press Ready to play again' : e.why === 'rules' ? 'The host changed the match. Press Ready again' : 'The host took everyone back to the lobby';
+    newsT = e.why === 'rules' && match.host ? 0 : performance.now() + 6000; setTimeout(paintLobby, 6050);
+    if (state === 'menu') { if ($('wardrobe').hidden) paintLobby(); return; } // they never left it, or they are in the locker
+    state = 'menu'; hitstop = slow = deadT = 0;
+    if (TV.Render.worn && TV.Render.worn.gun !== settings.look.gun) TV.Render.setLook(settings.look); // they changed loadout in the match
+    clearInput(); TV.Hud.reset();
+    if (document.pointerLockElement) document.exitPointerLock();
+    leaveFullscreen();
+    match.dress(settings.look);
+    showLobby();
+    $('online').inert = true; setTimeout(() => { $('online').inert = false; }, 700); // whatever they were still pressing is not for the buttons
+  }, 0));
   // The arrows beside the mode and the map
   function tune(what, by) {
     if (!inLobby() || !match.tunable) return;
@@ -561,7 +578,7 @@
         go: () => TV.Board.go(), practice: () => start('practice'),
         resume: () => enter(), restart: () => start(match.mode), quit: () => ($('wardrobe').hidden ? showMenu() : leaveLocker()),
         host: hostPrivate, join: () => joinPrivate(act.closest('div, p').querySelector('[data-code]')), cancel: () => showOnline(), leave: () => showBoard(), copy: () => copyInvite(act), ready: () => readyUp(),
-        swap: () => match.online && match.switchTeam(), wardrobe: openWardrobe, store: openStore, crate: openCrate, report: () => copyReport(act), reload,
+        swap: () => match.online && match.switchTeam(), wardrobe: openWardrobe, store: openStore, crate: openCrate, report: () => copyReport(act), reload, lobby: () => match.canReturn && match.toLobby(),
         play: () => TV.Board.open('', !e.detail), help: () => $('help').showModal(), settings: () => $('settings').showModal(), contracts: TV.Goals.openContracts, achievements: TV.Goals.openFeats, close: () => act.closest('dialog').close(),
       })[act.dataset.act]();
     });

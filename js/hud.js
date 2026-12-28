@@ -443,6 +443,7 @@
       }
       return;
     }
+    if (match.phase === 'over' && match.canReturn) text('Press L to return everyone to the lobby', cx, h - m - 14, 16, INK, 'center', 600);
     if (!playing) return;
     const late = match.phase === 'live' && match.t < 15;
     if (match.teams) {
