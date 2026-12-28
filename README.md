@@ -19,7 +19,7 @@ A fast browser FPS. The faster you move, the harder you hit.
 | Scroll, 1, 2 | Switch weapon. 1 is your first, 2 your second. |
 | Q | Change your loadout: Blader or Gunner |
 | R | Reload |
-| G, H | Emotes: G is the Jiggy, H is the Pharaoh. Stand still for them. The same key again, or anything else you do, ends it. |
+| G (hold) | Emote wheel: point with the mouse, let go to do it. Stand still for it. Tap G, or do anything else, to end it. |
 | Tab (hold) | Scoreboard: kills and your five best runs, or everyone in an online match |
 | Esc | Pause |
 
@@ -147,7 +147,7 @@ The numbers for slopes and ice are `downhill` and `ice` under `slide` in `js/con
 
 ## Emotes
 
-**G** does the Jiggy and **H** does the Pharaoh. Stand still on the ground for them, with nothing else going on. Your weapon goes away until you stop, and anything you do ends it. So does being hit. While you do one, the key of the other goes straight over to that.
+Hold **G** for the emote wheel, push the mouse towards one, and let go. A click does the same, and a right click puts the wheel away. The mouse wheel goes round it too. There are two so far: the Jiggy and the Pharaoh. What goes where on the wheel is under Emotes in the Locker. Stand still on the ground for them, with nothing else going on. Your weapon goes away until you stop, and anything you do ends it. So does being hit. While you do one, you can go straight over to another from the wheel, and a tap of G stops.
 
 - The camera comes out behind you and then goes round to your front by itself. Move the mouse to turn it yourself.
 - Everyone online sees you dance, and within 60 metres they hear the song as well, from where you are. The fight music steps back while it plays.
@@ -155,7 +155,7 @@ The numbers for slopes and ice are `downhill` and `ice` under `slide` in `js/con
 
 The Pharaoh is after the dance by Hugo Hilaire, to "prince of egypt" by Mofe. It goes round every 32 beats, about 16 seconds.
 
-The moves are lists of what is where when, in `js/emotes.js`, and so is the key of each. The songs are in `js/jiggy.js` and `js/pharaoh.js`, and where they loop is in `js/beat.js`. How the camera moves is `emote` in `js/config.js`. An online match sends the place of an emote in the list, so add new ones at the end.
+The moves are lists of what is where when, in `js/emotes.js`. The wheel is in `js/wheel.js`, and its pictures are `art/emote-<name>.webp`, made by `tools/posters.js`. The songs are in `js/jiggy.js` and `js/pharaoh.js`, and where they loop is in `js/beat.js`. How the camera moves is `emote` in `js/config.js`. An online match sends the place of an emote in the list, so add new ones at the end.
 
 ## Music
 
@@ -287,6 +287,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/finishes.js` | Weapon finishes: the list, the chances of each rank, and what is painted on the weapons |
 | `js/goals.js` | Contracts and achievements: the lists, what counts, and their screens. Their looks are in `css/goals.css`. |
 | `js/emotes.js`, `js/beat.js`, `js/jiggy.js`, `js/pharaoh.js` | Emotes: the moves, how their music is played, and the two songs |
+| `js/wheel.js` | The emote wheel, in a match and in the Locker. Its looks are in `css/wheel.css`, its pictures in `art`. |
 | `js/figures.js` | How the sculpted characters are put together, and how everyone moves |
 | `js/clothes.js`, `js/heads.js` | The two bodies and most clothes; faces, hair, headwear and masks |
 | `js/crew.js`, `js/nocturne.js` | Six more kits, with their accessories and gear |
