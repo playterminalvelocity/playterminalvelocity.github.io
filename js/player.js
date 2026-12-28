@@ -39,6 +39,7 @@
       this.fatigueT = 0;                  // can't parry
       this.stunT = -9;                    // destabilized: can't attack or parry
       this.clashAge = 9;                  // since something threw your blade back
+      this.duel = null;                  // the rules for parrying shots against people, see online.js
       this.emote = null;                  // dancing: { id, t: for how long, out: how long the camera has been out, yaw: which way your body faces, from, to: how far round you the camera goes by itself, held: until the mouse turned it }
       this.emoteBuf = 0; this.wanted = ''; this.spin = 0; // the key was pressed a moment ago, for which dance, and how far your body still has to turn to where you look, after one
     }
@@ -613,13 +614,14 @@
     // And if the guard is up as well
     canParry(dir) { return this.guarding && this.faces(dir); }
 
-    parried() {
-      const S = this.blade, perfect = this.parryAge <= S.perfect;
-      if (!this.caught) { this.caught = true; this.wasted = 0; this.steady(I.parry); } // once for each press, however many bullets it turns
-      this.parryT = Math.max(this.parryT, S.window); // one good parry carries through a burst
-      this.parryCd = Math.min(this.parryCd, 0.08);
-      this.guardEnd = Math.max(this.guardEnd, this.parryAge + S.window + P.hold);
-      this.ammo = perfect ? this.gun.mag : Math.min(this.gun.mag, this.ammo + Math.ceil(this.gun.mag * P.ammo));
+    // It turned something. bullet: a shot, not a blade. Against people a shot gives less, see online.parry in config.js
+    parried(bullet) {
+      const S = this.blade, perfect = this.parryAge <= S.perfect, R = bullet && this.duel;
+      if (!this.caught) { this.caught = true; this.wasted = 0; this.steady(R && !perfect ? R.steady : I.parry); } // once for each press, however many bullets it turns
+      this.parryT = Math.max(this.parryT, R ? Math.min(S.window, R.guard - this.parryAge) : S.window); // one good parry carries through a burst
+      this.parryCd = R ? this.parryT + R.gap : Math.min(this.parryCd, 0.08);
+      this.guardEnd = Math.max(this.guardEnd, this.parryAge + this.parryT + P.hold);
+      this.ammo = perfect ? this.gun.mag : Math.min(this.gun.mag, this.ammo + Math.ceil(this.gun.mag * (R ? R.ammo : P.ammo)));
       if (this.ammo > 0) this.reloadT = 0;
       return perfect;
     }

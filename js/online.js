@@ -6,7 +6,7 @@
 // The host is the referee: who is in, on which team, when rounds start and who won.
 // Everything received is range-checked.
 (() => {
-  const C = TV.C, D = C.online, W = TV.World, VERSION = `12-${D.mapScale}`;
+  const C = TV.C, D = C.online, W = TV.World, VERSION = `13-${D.mapScale}`;
   const num = (v, lo, hi, or = 0) => (Number.isFinite(v) ? TV.clamp(v, lo, hi) : or);
   const whole = (v, lo, hi) => Math.floor(num(v, lo, hi, lo));
   const vec = (a, lim) => {
@@ -130,6 +130,7 @@
       this.life = 0; this.lost = null; this.judgeT = 0; this.downT = 0; this.killer = null; this.watchN = 0;
       this.sendT = 0; this.sent = 0; this.heard = new Map(); this.pingT = 0; this.ping = null;
       this.bulletSpeed = D.bullet;
+      this.player.duel = D.parry;
       this.turned = new Set(); // bullets we have parried
       this.crossed = new Map(); // when two players last clashed
       if (welcome) {
@@ -328,7 +329,7 @@
     place() {
       this.home = this.spot();
       const { weapon, loadout } = this.player;
-      this.player = new TV.Player(this.look, this.home);
+      this.player = new TV.Player(this.look, this.home); this.player.duel = D.parry;
       if (this.player.loadout === loadout) this.player.weapon = weapon; // whichever you were holding
       this.life++; this.downT = 0; this.killer = null;
       if (this.fighting) this.player.safeT = D.safe;

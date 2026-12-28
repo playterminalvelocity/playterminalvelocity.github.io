@@ -153,7 +153,7 @@
     }
 
     if (hit.t > 0) {
-      const r = 9 + (hit.kill ? 5 : 0), c = hit.kill ? RED : INK;
+      const r = 9 + (hit.kill ? 5 : 0), c = hit.head ? RED : INK; // red is for the head only, a kill is larger
       for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) line(x + sx * r, y + sy * r, x + sx * (r + 9), y + sy * (r + 9), c, hit.kill ? 3 : 2);
     }
   }

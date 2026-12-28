@@ -5,7 +5,7 @@
   class Bullets {
     constructor() { this.list = []; this.next = 1; }
 
-    spawn(from, dir, speed, damage, owner, shooter, head = 1.6) {
+    spawn(from, dir, speed, damage, owner, shooter, head = 2) {
       const b = {
         id: this.next++, pos: { ...from }, prev: { ...from }, dir: { ...dir }, speed, damage, owner, shooter, head,
         age: 0, parried: false, dead: false,
@@ -94,11 +94,11 @@
 
     // Turns bullet b into the player's own.
     reflect(b, p, game) {
-      const perfect = p.parried();
+      const R = p.duel, perfect = p.parried(true);
       const from = p.eyePos();
       let dir = p.look();
       const s = b.shooter;
-      if (s && !s.dead) { // snap back to the shooter if roughly aimed at them
+      if (s && !s.dead && (perfect || !R)) { // snap back to the shooter if roughly aimed at them
         const tx = s.pos.x - from.x, ty = s.pos.y + 1.2 - from.y, tz = s.pos.z - from.z, l = Math.hypot(tx, ty, tz) || 1;
         if ((tx * dir.x + ty * dir.y + tz * dir.z) / l > C.parry.aimAssist) dir = { x: tx / l, y: ty / l, z: tz / l };
       }
@@ -110,7 +110,7 @@
       b.parried = true;
       b.age = 0;
       b.speed = Math.max(C.parry.minSpeed, b.speed * C.parry.speedMult);
-      b.damage *= (perfect ? C.parry.perfectMult : C.parry.damageMult) * p.mult;
+      b.damage *= R ? R.damage : (perfect ? C.parry.perfectMult : C.parry.damageMult) * p.mult;
       b.shooter = null;
       game.onParry(perfect, b.pos, b);
     }

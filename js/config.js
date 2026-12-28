@@ -36,9 +36,9 @@ TV.C = {
   //   loose, air    how far a shot can stray by chance: once it climbs, and in the air or on the grapple, from the first shot on
   //   rest, back    seconds without a shot before it settles, and how many shots a second it forgets then
   guns: {
-    pistol: { name: 'PISTOL', damage: 18, speed: 150, interval: 0.15, mag: 10, reload: 0.8, head: 1.6, tap: true, // fewer, heavier shots
+    pistol: { name: 'PISTOL', damage: 18, speed: 150, interval: 0.15, mag: 10, reload: 0.8, head: 2, tap: true, // fewer, heavier shots
       recoil: { steady: 3, climb: 1.4, top: 6.5, sway: 1.4, every: 7, loose: 0.4, air: 4, rest: 0.24, back: 9 } },
-    rifle:  { name: 'RIFLE', damage: 11, speed: 150, interval: 0.1, mag: 24, reload: 1.25, head: 1.4, // steady fire, slow reload
+    rifle:  { name: 'RIFLE', damage: 12, speed: 150, interval: 0.1, mag: 24, reload: 1.25, head: 2, // steady fire, slow reload
       recoil: { steady: 10, climb: 1.3, top: 6.5, sway: 2.4, every: 9, loose: 0.35, air: 5, rest: 0.16, back: 25 } },
   },
   // view: how much of the climb the camera shows, the bullets go all the way. follow, settle: how fast it gets there and back.
@@ -57,7 +57,7 @@ TV.C = {
   },
   // A slash at a staggered enemy pulls you in for a finishing blow
   finisher: { cone: 0.6, travel: 0.12, strikeAt: 0.13, length: 0.45, safe: 0.5 },
-  // hold: how long the guard stays up after it stops turning anything
+  // hold: how long the guard stays up after it stops turning anything. Bullets follow other rules against people, see online.parry
   parry: {
     hold: 0.2, cooldown: 0.5, radius: 2.4, facing: 0.2,
     speedMult: 1.7, minSpeed: 75, damageMult: 2, perfectMult: 3.5,
@@ -151,6 +151,10 @@ TV.C = {
   // mapScale: how large the maps in maps.js are built, along each side. 1.75 gives about 3x the floor space of 1.
   // Everyone in a match needs the same value.
   online: {
+    // A parried bullet against people. damage: next to what it would have done to you, however fast you are and however good the parry.
+    // guard: one press turns bullets for this long at most. gap: then this long before you can parry again.
+    // ammo, steady: what one that isn't perfect gives back, of a magazine and of the instability bar. Only a perfect one finds the shooter by itself
+    parry: { damage: 1, guard: 0.3, gap: 0.4, ammo: 0.15, steady: 0.1 },
     mapScale: 1.75,
     hp: 100, bullet: 95, countdown: 2.5, endTime: 2.4, overTime: 12, soon: 5, tradeTime: 0.5, finisher: 70, safe: 1.5, killHeal: 35,
     sendRate: 1 / 40, delay: 0.06, relayDelay: 0.03, timeout: 9,
