@@ -54,7 +54,7 @@ You always parry with your blade, so a Gunner has 0.1 seconds with the rifle in 
 
 **Damage:** everyone has 100 health. A rifle bullet does 12 and a pistol bullet 18, and one to the head does double, so at running speed the rifle needs 9 to the body or 5 to the head. Going faster than you can run makes everything you do hit harder, up to 2.5 times. The hit marker is red for the head only, and larger for a kill.
 
-**Parrying bullets online:** a bullet you send back does what it would have done to you, however well you timed it. One press turns bullets for 0.3 seconds at most, and then you can't parry for 0.4. A normal parry sends it where you look, gives back a little ammo and takes 10% off your instability bar. A perfect one finds the shooter by itself if you look within 10 degrees of them, fills your ammo and takes off 25%. Against the enemies in solo waves a parry is stronger: twice the damage or 3.5 times, more if you are fast, and it lasts through a whole burst. The numbers are `parry` under `online` in `js/config.js`, and `parry` on its own for solo.
+**Parrying bullets:** a bullet you send back does what it would have done to you, however well you timed it. One press turns bullets for 0.3 seconds at most, and then you can't parry for 0.4. A normal parry sends it where you look, gives back a little ammo and takes 10% off your instability bar. A perfect one finds the shooter by itself if you look within 10 degrees of them, fills your ammo and takes off 25%. It works the same in every mode. The numbers are `shot` under `parry` in `js/config.js`.
 
 ## Recoil
 
@@ -78,16 +78,18 @@ The bar at the top of the screen shows how close you are to losing your balance.
 | A parry that catches nothing | Up 20%, and more for each one after it in a row |
 | Two blades meet: a clash | Up 10 to 27% for both of you, and more for whoever is slower or holds the dagger |
 | Your sword hits | Down 15% |
-| A good parry | Down 25%, or 10% for a bullet online unless the parry is perfect, and the next miss costs 20% again |
+| A good parry | Down 25%, or 10% for a bullet unless the parry is perfect, and the next miss costs 20% again |
 | An elimination | Empty at once. It also ends both of the states below |
 
 **Parry fatigue:** when there is no room left for a missed parry, you can't parry for 3 seconds. You can still attack. The diamond under the crosshair is red whenever the next miss would do this.
 
-**Destabilized:** when someone parries your slash, or blades clash while your bar is full or you are fatigued, you can't attack or parry for 5 seconds. You can still run, slide, dash and grapple, so get away: others see you in red and can finish you off. Surviving a finisher ends it early.
+**Staggered:** when someone parries your slash, you reel for 1.2 seconds. You can't attack or parry, and they can finish you off, but you keep your own colours and your bar stays as it is. It is the same for everyone: you, other players, duelists and Kestrel, whether or not the parry was perfect.
 
-Duelists and Kestrel have a bar too. Clashes fill it, and so does every slash of Kestrel's that you parry. Once it is full they are destabilized as well. Parry a duelist and you only stagger it: it reels, open to a finisher, but keeps its own colours. Red always means destabilized.
+**Destabilized:** when blades clash while your bar is full or you are fatigued, you can't attack or parry for 5 seconds. You can still run, slide, dash and grapple, so get away: others see you in red and can finish you off. Surviving a finisher ends it early.
 
-To change any of this, edit `clash` and `instability` in `js/config.js`.
+Duelists and Kestrel have a bar too. Clashes fill it, and once it is full they are destabilized as well, for about 2 seconds. Red always means destabilized.
+
+To change any of this, edit `clash`, `instability` and `stagger` under `parry` in `js/config.js`.
 
 ## Out of bounds
 
