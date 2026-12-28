@@ -1,0 +1,42 @@
+/* The emote wheel: over the game while G is held, and in the Locker. See js/wheel.js */
+.wheel { display: block; overflow: visible; }
+.wheel path { fill: rgb(38 38 44 / .93); }
+.wheel .rim { fill: #5c5c67; }
+.wheel image { opacity: .74; transform-box: fill-box; transform-origin: center; transition: transform .1s; pointer-events: none; }
+.wheel .none path { fill: rgb(30 30 35 / .82); }
+.wheel .none .rim { fill: #41414a; }
+.wheel .lit path { fill: var(--red); }
+.wheel .lit .rim { fill: #fff; }
+.wheel .lit.none path { fill: rgb(62 16 24 / .9); }
+.wheel .lit.none .rim { fill: var(--red); }
+.wheel .lit image { opacity: 1; transform: scale(1.12); }
+
+#wheel {
+  --u: max(min(100vw / 1920, 100vh / 1080), .62px);
+  position: fixed; inset: 0; display: grid; align-content: center; justify-items: center; pointer-events: none; text-align: center;
+  background: radial-gradient(circle, transparent calc(140 * var(--u)), rgb(3 3 4 / .55) calc(640 * var(--u))); animation: lit .1s both;
+}
+#wheel .wheel { width: calc(640 * var(--u)); filter: drop-shadow(0 0 calc(18 * var(--u)) rgb(0 0 0 / .6)); }
+#wheel strong { height: 1em; margin-top: calc(6 * var(--u)); font-size: calc(58 * var(--u)); line-height: 1; text-transform: uppercase; text-shadow: 0 0 4px #000, 0 0 14px #000; }
+#wheel p { margin: calc(12 * var(--u)) 0 0; font-size: max(13px, 17 * var(--u)); color: #c9c9d0; text-shadow: 0 0 4px #000, 0 0 10px #000; }
+
+/* The Locker has two sides: clothes and emotes */
+.sides { display: grid; grid-template-columns: 1fr 1fr; margin-top: 1.1rem; }
+.sides button { min-height: 44px; padding-inline: .5rem; color: #a9a9b3; clip-path: none; }
+.sides button[aria-pressed=true] { color: #fff; background: var(--raise-hover); box-shadow: inset 0 -3px 0 var(--red); }
+#set { margin-top: 1.25rem; }
+#set-wheel { position: relative; }
+#set-wheel .wheel { width: 100%; }
+#set-wheel .wheel g { cursor: pointer; outline: none; }
+#set-wheel .wheel g:not(.lit):hover path { fill: var(--raise-hover); }
+#set-wheel .wheel g:focus-visible .rim { stroke: #fff; stroke-width: 2; }
+#set-name { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.25rem; text-transform: uppercase; pointer-events: none; }
+#set-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: 1rem; }
+#set-list button { display: grid; align-content: end; justify-items: center; gap: .35rem; min-height: 112px; padding: .5rem .25rem; font-size: .875rem; letter-spacing: 0; text-transform: none; clip-path: none; }
+#set-list button:first-child { align-content: center; color: #a9a9b3; }
+#set-list img { width: 68px; height: 68px; }
+#set-list button[aria-pressed=true] { border-color: var(--red); box-shadow: inset 0 -3px 0 var(--red); }
+.emoting #slots, .emoting :is(#fit, #shuffle, #undo, #fit-note, #fit-help) { display: none; }
+#wardrobe:not(.emoting) #set { display: none; }
+
+@media (prefers-reduced-motion: reduce) { #wheel { animation: none; } .wheel image { transition: none; } }
