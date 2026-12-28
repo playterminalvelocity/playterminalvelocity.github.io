@@ -52,6 +52,10 @@ To change in the middle of a match, press **Q**, then click, or press 1 or 2. Q 
 
 You always parry with your blade, so a Gunner has 0.1 seconds with the rifle in hand as well. A finisher still executes anything but Kestrel and other players in one blow. To change any of this, edit `loadouts` and `blades` in `js/config.js`. The time to choose is `pick` in the same file, and 0 starts a match at once with the loadout used last. How long a change takes is `swap`, under `weapons`.
 
+**Damage:** everyone has 100 health. A rifle bullet does 12 and a pistol bullet 18, and one to the head does double, so at running speed the rifle needs 9 to the body or 5 to the head. Going faster than you can run makes everything you do hit harder, up to 2.5 times. The hit marker is red for the head only, and larger for a kill.
+
+**Parrying bullets online:** a bullet you send back does what it would have done to you, however well you timed it. One press turns bullets for 0.3 seconds at most, and then you can't parry for 0.4. A normal parry sends it where you look, gives back a little ammo and takes 10% off your instability bar. A perfect one finds the shooter by itself, fills your ammo and takes off 25%. Against the enemies in solo waves a parry is stronger: twice the damage or 3.5 times, more if you are fast, and it lasts through a whole burst. The numbers are `parry` under `online` in `js/config.js`, and `parry` on its own for solo.
+
 ## Recoil
 
 | | Rifle | Pistol |
@@ -74,7 +78,7 @@ The bar at the top of the screen shows how close you are to losing your balance.
 | A parry that catches nothing | Up 20%, and more for each one after it in a row |
 | Two blades meet: a clash | Up 10 to 27% for both of you, and more for whoever is slower or holds the dagger |
 | Your sword hits | Down 15% |
-| A good parry | Down 25%, and the next miss costs 20% again |
+| A good parry | Down 25%, or 10% for a bullet online unless the parry is perfect, and the next miss costs 20% again |
 | An elimination | Empty at once. It also ends both of the states below |
 
 **Parry fatigue:** when there is no room left for a missed parry, you can't parry for 3 seconds. You can still attack. The diamond under the crosshair is red whenever the next miss would do this.
@@ -93,7 +97,7 @@ Every map has an edge, with ground past it. Nothing stops you from going there, 
 2. In the last second they take aim. A red line shows where the shot will come from, and a ring closes around your crosshair.
 3. The shot lands as the ring closes, and it kills.
 
-You can parry it: face the shot and press F at the last moment. It becomes your bullet and flies wherever you are looking. A perfect parry makes it strong enough to take out another player in one hit. The next shot follows 1.6 seconds later, and each one after that comes sooner, until they are half a second apart.
+You can parry it: face the shot and press F at the last moment. It becomes your bullet and flies wherever you are looking. It does 45 damage to another player, or 90 to the head. The next shot follows 1.6 seconds later, and each one after that comes sooner, until they are half a second apart.
 
 In practice mode a shot only sends you back to the middle, so that is the place to learn the timing. To change the timings, edit `vigil` in `js/config.js`. Where a map ends is its `edge`, in `js/maps.js`, or in `js/world.js` for The Runway and The Shaft. On Deadfall it is where the mountains begin: `rim` in `js/deadfall.js`.
 
