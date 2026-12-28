@@ -115,6 +115,7 @@ Press **Play**. To meet strangers, pick a mode and press **Find a match**. To pl
 
 - **Public:** you warm up in an arena while the game looks for people. Battlegrounds starts with two players and others can drop in. Team modes start when they are full.
 - **Private:** you get a lobby with a six-character code. Send it to your friends: they press **Private match** too and type it in under **Got a code?** Whoever made the lobby sets the mode and the map with the arrows. If somebody was **Ready** already, they have to press it again. The match starts when everyone has. Teams can be uneven, such as 1 against 2. If you host the folder on a website, the button copies an invite link instead.
+- **Bots:** in a private match the host can fill the empty places with bots: **None**, **Easy**, **Medium** or **Hard**, with the third pair of arrows. They have the same health, weapons and rules as you, choose their own loadout, and only differ in how well they aim, react, parry and move. A friend who joins takes the place of one, and if somebody leaves a bot steps in. A match with bots in it pays no coins and doesn't count towards contracts or achievements. The host's computer plays them. How good each level is stands under `crowd` in `js/config.js`.
 - **Return to lobby:** in a private match the host can press Esc and **Return to lobby**, or L once a match is over. Everyone goes back together, with the same code, and the host can pick another mode. You keep the coins you earned, but a match that was not finished pays nothing for winning or playing it to the end.
 - When a match ends the next one starts by itself, and everyone chooses a loadout again. In public, and in private with the map set to Random, it moves to another map.
 
@@ -285,6 +286,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/style.js` | Style meter |
 | `js/match.js` | Waves, practice and scoring |
 | `js/online.js`, `js/net.js` | Online modes, teams and scoring; connections, codes and public matchmaking |
+| `js/crowd.js`, `js/routes.js` | The bots in private matches: what they decide to do, and how they find their way around the online maps |
 | `js/game.js` | Input, menus, main loop |
 | `js/board.js` | The board that Play opens, and the lobby of a private match. Their looks are in `css/board.css`, their pictures in `art`. |
 | `js/pick.js` | The two cards for choosing a loadout, at the start of a match and with Q. Their looks are in `css/pick.css`, their pictures in `art`. |
