@@ -153,8 +153,9 @@ TV.C = {
   online: {
     // A parried bullet against people. damage: next to what it would have done to you, however fast you are and however good the parry.
     // guard: one press turns bullets for this long at most. gap: then this long before you can parry again.
-    // ammo, steady: what one that isn't perfect gives back, of a magazine and of the instability bar. Only a perfect one finds the shooter by itself
-    parry: { damage: 1, guard: 0.3, gap: 0.4, ammo: 0.15, steady: 0.1 },
+    // ammo, steady: what one that isn't perfect gives back, of a magazine and of the instability bar. Only a perfect one finds the shooter by itself,
+    // and aim is how close to them you have to look for that: the cosine of 10 degrees
+    parry: { damage: 1, guard: 0.3, gap: 0.4, ammo: 0.15, steady: 0.1, aim: 0.985 },
     mapScale: 1.75,
     hp: 100, bullet: 95, countdown: 2.5, endTime: 2.4, overTime: 12, soon: 5, tradeTime: 0.5, finisher: 70, safe: 1.5, killHeal: 35,
     sendRate: 1 / 40, delay: 0.06, relayDelay: 0.03, timeout: 9,

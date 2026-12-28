@@ -100,7 +100,7 @@
       const s = b.shooter;
       if (s && !s.dead && (perfect || !R)) { // snap back to the shooter if roughly aimed at them
         const tx = s.pos.x - from.x, ty = s.pos.y + 1.2 - from.y, tz = s.pos.z - from.z, l = Math.hypot(tx, ty, tz) || 1;
-        if ((tx * dir.x + ty * dir.y + tz * dir.z) / l > C.parry.aimAssist) dir = { x: tx / l, y: ty / l, z: tz / l };
+        if ((tx * dir.x + ty * dir.y + tz * dir.z) / l > (R ? R.aim : C.parry.aimAssist)) dir = { x: tx / l, y: ty / l, z: tz / l };
       }
       b.pos = { x: from.x + dir.x * 0.8, y: from.y + dir.y * 0.8, z: from.z + dir.z * 0.8 };
       if (W.overlap(b.pos.x, b.pos.y, b.pos.z, 0.02, 0.02)) b.pos = { ...from };
