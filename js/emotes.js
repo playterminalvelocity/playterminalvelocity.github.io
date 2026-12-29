@@ -429,8 +429,8 @@
     jiggy: { name: 'Jiggy', step: 0.30536, loop: JIGGY, from: 11.17, parts: jiggy, body: rooted, chin: 1.36, // with the arm on its way up
       feet: { L: { x: -0.4, z: 0.08, turn: 0.5, out: 0.165 }, R: { x: 0.27, z: -0.1, turn: -0.3, out: 0.1 } } },
     pharaoh: { name: 'Pharaoh', step: 0.50906, loop: PHARAOH, from: 0.044, parts: pharaoh, body: stepping, fists: { L: [[16.15, 20.1]], R: [[16.15, 20.1], [27.62, 31.6]] } },
-    scuba: { name: 'Scuba', step: 0.3664, loop: SCUBA, from: 0, parts: scuba, body: stepping },
-    brazilian: { name: 'Brazilian', step: 0.6472, loop: BRAZILIAN, from: 7.75, parts: brazilian, body: stepping }, // with both arms down, just before the first one goes up
+    scuba: { name: 'Scuba', step: 0.366734, loop: SCUBA, from: 1.615, parts: scuba, body: stepping }, // the left foot comes in on the first drum
+    brazilian: { name: 'Brazilian', step: 0.666667, loop: BRAZILIAN, from: 7.75, parts: brazilian, body: stepping }, // with both arms down, just before the first one goes up
   };
 
   TV.Emotes = {

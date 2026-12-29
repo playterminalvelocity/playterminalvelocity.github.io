@@ -4,10 +4,14 @@
   const HALF = 9, GONE = 60; // metres: where it is half as loud as your own, and where it can't be heard any more
   const LEVEL = 0.6;         // next to the other sounds
 
-  // The songs are in TV.Songs, see jiggy.js and pharaoh.js. late: how far into the recording the dance begins. loop: once it has played to
-  // the second of these it goes back to the first, in seconds from there. That is a whole number of rounds of the dance: two for the Jiggy,
-  // from one short silence to another, and one for the Pharaoh, whose recording goes on into its beginning
-  const TRACKS = { jiggy: { late: 0.012, loop: [3.604, 10.9327] }, pharaoh: { late: 0.072, loop: [0.633, 16.92291] } };
+  // The songs are in TV.Songs, each in a file with the name of its emote. late: how far into the recording the dance begins. loop: once it
+  // has played to the second of these it goes back to the first, in seconds from there. That is a whole number of rounds of the dance: two
+  // for the Jiggy, from one short silence to another, sixteen for the Scuba, and one for the other two. All but the Jiggy's recording go on
+  // with what comes after the first of them, so that nobody hears it go back
+  const TRACKS = {
+    jiggy: { late: 0.012, loop: [3.604, 10.9327] }, pharaoh: { late: 0.072, loop: [0.633, 16.92291] },
+    scuba: { late: 0.012, loop: [0.28, 23.751] }, brazilian: { late: 0.012, loop: [1.32, 6.65333] },
+  };
 
   async function open(id) {
     const text = atob(TV.Songs[id]), bytes = new Uint8Array(text.length);
