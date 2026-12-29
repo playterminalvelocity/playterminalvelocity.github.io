@@ -54,7 +54,7 @@ You always parry with your blade, so a Gunner has 0.1 seconds with the rifle in 
 
 **Damage:** everyone has 100 health. A rifle bullet does 12 and a pistol bullet 18, and one to the head does double, so at running speed the rifle needs 9 to the body or 5 to the head. Going faster than you can run makes everything you do hit harder, up to 2.5 times. The hit marker is red for the head only, and larger for a kill.
 
-**Parrying bullets:** a bullet you send back does what it would have done to you, however well you timed it. One press turns bullets for 0.3 seconds at most, and then you can't parry for 0.4. A normal parry sends it where you look, gives back a little ammo and takes 10% off your instability bar. A perfect one finds the shooter by itself if you look within 10 degrees of them, fills your ammo and takes off 25%. It works the same in every mode. The numbers are `shot` under `parry` in `js/config.js`.
+**Parrying bullets:** a bullet you send back does what it would have done to you, however well you timed it. One press turns bullets for 0.3 seconds at most, and then you can't parry for 0.4. It always goes where you look, so you have to aim it yourself, and one to the head doesn't do double. A normal parry gives back a little ammo and takes 10% off your instability bar. A perfect one fills your ammo and takes off 25%. It works the same in every mode. The numbers are `shot` under `parry` in `js/config.js`.
 
 ## Recoil
 
