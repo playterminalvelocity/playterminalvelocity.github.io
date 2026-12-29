@@ -176,6 +176,7 @@ Before sharing or hosting the game, check that you have permission to use each s
 | Song | Artist | Permission |
 | --- | --- | --- |
 | Night Transit, Platform Rain, Concrete Canopy, Dial-Up Heart, Chrome Moth | Terminal Velocity | Original, made for this game by `tools/songs.cs` |
+| [Afterglow](https://www.youtube.com/watch?v=R5fxL8KawDc) | motionBBY | Credited on screen when it plays. For the producer's terms see the link |
 
 ## The store
 
