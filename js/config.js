@@ -157,6 +157,7 @@ TV.C = {
   // Fight music, played in order from a random starting song. To add a song, put the file in the
   // music folder and add a line. from and to are optional: which part to play, in seconds.
   songs: [
+    { file: 'music/free pink pantheress uk garage dnb type beat afterglow.mp3', title: 'Afterglow', by: 'motionBBY', from: 42.2, to: 243 }, // the drop is at 44.2, as wave 1 begins
     // Original tracks, made by tools/songs.cs
     { file: 'music/Night Transit.mp3', title: 'Night Transit', by: 'Terminal Velocity', from: 9.17, to: 137 },
     { file: 'music/Platform Rain.mp3', title: 'Platform Rain', by: 'Terminal Velocity', from: 9.44, to: 140 },
