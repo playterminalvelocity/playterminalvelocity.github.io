@@ -6,11 +6,12 @@
 
   // The songs are in TV.Songs, each in a file with the name of its emote. late: how far into the recording the dance begins. loop: once it
   // has played to the second of these it goes back to the first, in seconds from there. That is a whole number of rounds of the dance: two
-  // for the Jiggy, from one short silence to another, sixteen for the Scuba, and one for the other two. All but the Jiggy's recording go on
+  // for the Jiggy, from one short silence to another, sixteen for the Scuba, and one for the others. All but the Jiggy's recording go on
   // with what comes after the first of them, so that nobody hears it go back
   const TRACKS = {
     jiggy: { late: 0.012, loop: [3.604, 10.9327] }, pharaoh: { late: 0.072, loop: [0.633, 16.92291] },
     scuba: { late: 0.012, loop: [0.28, 23.751] }, brazilian: { late: 0.012, loop: [1.32, 6.65333] },
+    dab: { late: 0.012, loop: [1.3715, 3.1195] },
   };
 
   async function open(id) {
