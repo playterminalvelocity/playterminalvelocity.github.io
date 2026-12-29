@@ -105,7 +105,7 @@ In practice mode a shot only sends you back to the middle, so that is the place 
 
 ## Playing online
 
-Press **Play**. To meet strangers, pick a mode and press **Find a match**. To play with friends, press **Private match**.
+Press **Play**. At the top, choose **Quick Play** or **Competitive**. To meet strangers, pick a mode and press **Find a match**. To play with friends, press **Private match**.
 
 | Mode | Players | How to win |
 | --- | --- | --- |
@@ -113,7 +113,7 @@ Press **Play**. To meet strangers, pick a mode and press **Find a match**. To pl
 | 1v1 | 2 | First to 5 rounds |
 | 2v2, 3v3 | 4, 6 | Take out the other team to win a round. First to 5. When you are down you watch a team-mate; click for the next one. |
 
-- **Public:** you warm up in an arena while the game looks for people. Battlegrounds starts with two players and others can drop in. Team modes start when they are full.
+- **Quick Play:** you warm up in an arena while the game looks for people. Battlegrounds starts with two players and others can drop in. Team modes start when they are full.
 - **Private:** you get a lobby with a six-character code. Send it to your friends: they press **Private match** too and type it in under **Got a code?** Whoever made the lobby sets the mode and the map with the arrows. If somebody was **Ready** already, they have to press it again. The match starts when everyone has. Teams can be uneven, such as 1 against 2. If you host the folder on a website, the button copies an invite link instead.
 - **Bots:** in a private match the host can fill the empty places with bots: **None**, **Easy**, **Medium** or **Hard**, with the third pair of arrows. They have the same health, weapons and rules as you, choose their own loadout, and only differ in how well they aim, react, parry and move. A friend who joins takes the place of one, and if somebody leaves a bot steps in. A match with bots in it pays no coins and doesn't count towards contracts or achievements. The host's computer plays them. How good each level is stands under `crowd` in `js/config.js`.
 - **Return to lobby:** in a private match the host can press Esc and **Return to lobby**, or L once a match is over. Everyone goes back together, with the same code, and the host can pick another mode. You keep the coins you earned, but a match that was not finished pays nothing for winning or playing it to the end.
@@ -125,7 +125,19 @@ Good to know:
 - One player's browser runs the match and passes messages on. That player can see the IP address of everyone who joins, and everyone who joins can see theirs. Players who only join can't see each other's. In public matches these are strangers.
 - If that player leaves, the match ends. In public matches the game then looks for another.
 - The free public [PeerJS](https://peerjs.com) service introduces the browsers and keeps the list of open matches. If it is down, nobody can connect. Some office, school and mobile networks block direct connections.
-- Your hits are judged on your screen, and parries on the defender's screen. A clash counts for both of you as soon as either screen shows it. There is no cheat protection, ranking or reporting.
+- Your hits are judged on your screen, and parries on the defender's screen. A clash counts for both of you as soon as either screen shows it. There is no cheat protection or reporting.
+
+### Competitive
+
+1v1, 2v2 and 3v3 for rank points. The ranks are Bronze, Silver, Gold, Platinum and Diamond, each in three steps of 100 points, and Terminal at the top. Everybody starts at Bronze 1, and the rank is the same in every mode.
+
+- **Queue:** 30 seconds to find players of about your rank. Then bots take the empty places and the match starts. Bronze and Silver get Easy bots, Gold and Platinum Medium, Diamond and Terminal Hard.
+- **Points:** about 25 for a win and 20 off for a loss. Beating a higher rank pays more, and losing to one costs less. Matches with bots count in full for now.
+- **Leaving** a match before it is over counts as a loss, and so does closing the page. In 1v1 the other player wins. In teams a bot takes the place. If the player who runs the match loses the connection, nobody's rank changes; if they walk out, their opponents win.
+- A match that began with bots in it pays no coins and doesn't count towards contracts or achievements.
+- Your points are kept in your own browser, so for now a rank proves nothing. There are no levels yet, so everyone can play it.
+
+The numbers are under `ranked` in `js/config.js`, the ranks in `js/ranks.js`, their looks in `css/ranks.css`.
 
 ### Maps
 
