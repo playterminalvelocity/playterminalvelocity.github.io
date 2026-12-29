@@ -158,7 +158,7 @@ The numbers for slopes and ice are `downhill` and `ice` under `slide` in `js/con
 Hold **G** for the emote wheel, push the mouse towards one, and let go. A click does the same, and a right click puts the wheel away. The mouse wheel goes round it too. There are five so far: the Jiggy, the Pharaoh, the Scuba, the Brazilian and the Dab. What goes where on the wheel is under Emotes in the Locker. Stand still on the ground for them, with nothing else going on. Your weapon goes away until you stop, and anything you do ends it. So does being hit. While you do one, you can go straight over to another from the wheel, and a tap of G stops.
 
 - The camera comes out behind you and then goes round to your front by itself. Move the mouse to turn it yourself.
-- Everyone online sees you dance, and within 60 metres they hear the song as well, from where you are. The fight music steps back while it plays.
+- Everyone online sees you dance, and within 60 metres they hear the song as well, from where you are. The fight music steps back while it plays. While you dance yourself you hear only your own song: no fight music, and nobody else's.
 - It works before a round begins and after it is over, too.
 
 The Pharaoh is after the dance by Hugo Hilaire, to "prince of egypt" by Mofe. It goes round every 32 beats, about 16 seconds.
