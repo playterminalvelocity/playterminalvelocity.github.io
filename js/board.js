@@ -9,6 +9,7 @@
     { name: 'Teams', note: 'Last side standing wins the round', tone: 'ice', modes: ['2v2', '3v3'] },
     { name: 'Solo', note: 'Offline', tone: 'red', modes: ['waves'] },
   ];
+  const RANKED = GROUPS.filter((g) => g.modes.every((id) => C.ranked.modes.includes(id))); // what there is on the Competitive side
   const STRANGERS = 'You connect straight to the other players. Whoever runs the match can see your IP address, and if that is you, everyone who joins can.';
   let game, picked = '', shown = '', last = ''; // picked: the mode the big button starts. shown: the one the About panel is on. last: the card that was clicked last
 
@@ -19,11 +20,11 @@
 
   // Everything the board says about a mode. facts: a few rows. box: the small print, or your best run
   function about(id) {
-    const m = O.modes[id], best = game.best();
+    const m = O.modes[id], best = game.best(), queue = game.comp() ? [['Queue', `${C.ranked.wait} s, then bots`]] : [];
     if (m) {
       return {
         name: m.name, tag: m.size ? `${m.max} players` : `Up to ${m.max}`, line: goal(m), text: m.note, start: 'Find a match', box: ['Online', STRANGERS],
-        facts: [['Players', m.size ? `${m.size} against ${m.size}` : `2 to ${m.max}`], ['To win', m.size ? `${m.wins} rounds` : `${m.kills} kills`], [m.size ? 'Round limit' : 'Time limit', span(m.time)]],
+        facts: [['Players', m.size ? `${m.size} against ${m.size}` : `2 to ${m.max}`], ['To win', m.size ? `${m.wins} rounds` : `${m.kills} kills`], [m.size ? 'Round limit' : 'Time limit', span(m.time)], ...queue],
       };
     }
     return {
@@ -47,7 +48,7 @@
     shown = id;
     $('about').dataset.tone = g ? g.tone : 'white';
     $('about-name').textContent = a.name; $('about-name').style.setProperty('--fit', fit(a.name, 35, 400));
-    $('about-group').textContent = g ? `${g.name}, ${g.tone === 'red' ? 'offline' : 'online'}` : a.note;
+    $('about-group').textContent = g ? `${game.comp() ? 'Competitive' : g.name},${g.tone === 'red' ? 'offline' : 'online'}` : a.note;
     $('about-text').textContent = a.text;
     $('about-facts').replaceChildren(...a.facts.map(([k, v]) => make('div', {}, make('dt', { textContent: k }), make('dd', { textContent: v }))));
     $('about-box').hidden = !a.box;
@@ -81,8 +82,10 @@
   }
 
   function fill() {
+    const comp = game.comp(), rank = comp ? [make('section', { className: 'group mine' }, make('header', {}, make('h3', { textContent: 'Your rank' }), make('p', { textContent: 'The same in every mode' })), TV.Ranks.panel())] : [];
     let i = 0;
-    $('groups').replaceChildren(...GROUPS.map((g) => {
+    for (const b of $('ways').children) b.setAttribute('aria-pressed', (b.dataset.way === 'comp') === comp);
+    $('groups').replaceChildren(...rank, ...(comp ? RANKED : GROUPS).map((g) => {
       const box = make('section', { className: 'group' }, make('header', {}, make('h3', { textContent: g.name }), make('p', { textContent: g.note })), make('div', { className: 'row' }, ...g.modes.map((id) => card(id, i++))));
       box.dataset.tone = g.tone;
       return box;
@@ -91,12 +94,23 @@
 
   const cards = () => [...$('groups').querySelectorAll('.card')], mine = () => cards().find((c) => c.dataset.mode === picked) || cards()[0];
 
-  // note: something to tell them in place of the usual line, such as why a search ended. byKey: opened without the mouse
+  // Quick Play or Competitive
+  function side(comp) {
+    if (comp === game.comp()) return;
+    game.setComp(comp); shown = last = '';
+    fill(); refresh();
+  }
+  // The mode they chose stays chosen if this side has it
+  function refresh() {
+    if (!cards().some((c) => c.dataset.mode === picked)) picked = '';
+    pick(picked); describe(picked || cards()[0].dataset.mode);
+  }
+
+  // note: something to tell them, such as why a search ended. byKey: opened without the mouse
   function open(note = '', byKey = false) {
     shown = last = '';
-    pick(picked); describe(picked || GROUPS[0].modes[0]);
-    cards().find((c) => c.dataset.mode === 'waves').querySelector('small').textContent = about('waves').line; // they may have done better since
-    $('play-note').textContent = note || 'Choose a mode'; $('play-note').classList.toggle('bad', !!note);
+    fill(); refresh(); // their rank or their best run may have changed since
+    $('play-note').textContent = note; $('play-note').hidden = !note;
     if (!$('play').open) $('play').showModal();
     if (byKey) mine().focus({ preventScroll: true });
     for (const id of Object.keys(O.modes)) new Image().src = `art/${id}-wide.webp`; // the lobby is one click away
@@ -141,6 +155,7 @@
   function init(g) {
     game = g;
     fill();
+    for (const b of $('ways').children) b.addEventListener('click', () => side(b.dataset.way === 'comp'));
     $('play').addEventListener('keydown', walk);
     // The About panel follows the mouse and the keyboard, and stays on the last one
     for (const type of ['pointerover', 'focusin']) {

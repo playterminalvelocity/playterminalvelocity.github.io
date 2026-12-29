@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- Settings ----------
-  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', map: 'random', light: false, wheel: null, emotes: 2 }; // emotes: how many there were when the wheel was last set
+  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', comp: false, map: 'random', light: false, wheel: null, emotes: 2 }; // emotes: how many there were when the wheel was last set
   const best = { wave: 0, score: 0, boss: false, fresh: '' }; // fresh: a kit that has been won and not looked at yet
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem('tv.settings') || '{}'));
@@ -187,7 +187,7 @@
   }
 
   function showPause() {
-    $('pause-mode').textContent = match.online ? `The match keeps running while you are here. Main menu leaves it.${match.pub ? '' : match.host ? ' Return to lobby takes everyone with you.' : ' The host can take everyone back to the lobby.'}`
+    $('pause-mode').textContent = match.online ? `The match keeps running while you are here. Main menu leaves it${match.comp && match.playing ? ', and leaving counts as a loss' : ''}.${match.pub ? '' : match.host ? ' Return to lobby takes everyone with you.' : ' The host can take everyone back to the lobby.'}`
       : match.mode === 'waves' ? `Wave ${match.wave}, score ${match.score.toLocaleString()}, ${TV.Store.run.toLocaleString()} coins earned` : 'Parry practice';
     $('restart').hidden = match.online; $('to-lobby').hidden = !match.canReturn;
     show('pause');
@@ -243,7 +243,7 @@
   const nameBoxes = document.querySelectorAll('[data-name]');
   const paintName = () => { for (const i of nameBoxes) { i.value = settings.name; i.placeholder = myName(); } };
   const who = () => ({ name: myName(), look: settings.look });
-  const hello = (kind) => ({ v: TV.Online.VERSION, mode: kind, name: myName(), look: settings.look });
+  const hello = (kind, comp = false) => ({ v: TV.Online.VERSION, mode: kind, name: myName(), look: settings.look, ...(comp ? { comp: 1, rp: TV.Ranks.points } : {}) });
 
   // The private match screen has three faces: start (get in with a code), busy and lobby
   function onlineView(name, text = '', bad = false) {
@@ -295,20 +295,23 @@
   }
 
   // Public: straight into an arena to warm up while we look
+  // Competitive if that is the side of the Play board they are on
   function findMatch(noLock) {
     TV.Net.cancel();
-    seek(settings.mode);
+    seek(settings.mode, settings.comp && C.ranked.modes.includes(settings.mode));
     return enter(noLock);
   }
-  function seek(kind) {
-    const o = { mode: kind, pub: true, ...who() };
+  // wait: seconds left in the queue, if they were in one already
+  function seek(kind, comp = false, wait = C.ranked.wait) {
+    const o = { mode: kind, pub: true, comp, rp: TV.Ranks.points, wait, ...who() };
     swap(new TV.Online(o));
-    TV.Net.search(kind, hello(kind), {
+    TV.Net.search(kind, hello(kind, comp), {
       room: (room, welcome) => {
         if (!match.online || !match.pub) { room.close(); return; }
         if (welcome) swap(new TV.Online({ ...o, ...who() }, room, welcome)); else match.attach(room); // they may have changed loadout in the warm-up
       },
-      fail: (text) => showBoard(text),
+      settled: () => comp && match.phase !== 'wait',
+      fail: (text) => { if (comp && match.comp && match.looking) match.attach(new TV.Net.Room(true)); else showBoard(text); }, // no way to reach anyone, but the bots are always there
     });
   }
 
@@ -396,8 +399,10 @@
 
   TV.on('onlineLost', (e) => setTimeout(() => { // after the current step has finished
     if (!match.online || !match.lost || match.lost === 'quit') return;
+    if (match.comp && match.phase === 'over') { showVerdict(); return; }
+    if (match.comp && match.playing) { showBoard('The match lost its host, so it ended. Your rank stays the same.'); return; }
     if (e.pub) { // stay in, and look for another
-      seek(e.mode);
+      seek(e.mode, match.comp, match.queueT);
       TV.emit('callout', { text: 'THE HOST LEFT', tone: 'warn' });
     } else showOnline(e.why);
   }, 0));
@@ -406,6 +411,7 @@
     if (document.pointerLockElement) document.exitPointerLock();
     const record = match.score > best.score;
     saveRun(match);
+    verdict.hidden = true;
     if (record) { best.score = match.score; best.wave = match.wave; save('tv.best', best); }
     $('over-title').textContent = record ? 'New best run' : `Down on wave ${match.wave}`;
     fillStats([
@@ -416,6 +422,21 @@
     $('again').textContent = 'Play again';
     $('prize').hidden = $('try').hidden = !won;
     $('prize').textContent = won ? 'You beat Kestrel. The whole kit is yours: hair, jacket, boots and everything between.' : '';
+    show('over');
+  }
+
+  // A competitive match is over: what it did to your rank
+  function showVerdict() {
+    state = 'over';
+    clearInput();
+    if (document.pointerLockElement) document.exitPointerLock();
+    match.quit();
+    const { won } = TV.Ranks.last, me = match.me, us = me.team;
+    $('over-title').textContent = won ? 'Victory' : 'Defeat';
+    $('verdict').replaceChildren(TV.Ranks.plate(true)); $('verdict').hidden = false;
+    fillStats([['Mode', `Competitive ${match.rules.name}`], ['Rounds', `${match.points[us]} to ${match.points[1 - us]}`], ['Kills', me.kills], ['Deaths', me.deaths], ['Parries', `${match.parries} (${match.perfects} perfect)`], ['Top speed', `${Math.round(match.topSpeed)} m/s`]]);
+    $('again').textContent = 'Find another match';
+    $('prize').hidden = $('try').hidden = true;
     show('over');
   }
 
@@ -501,6 +522,7 @@
       TV.fault('rules', 'the player was lost'); match.sendBack(); TV.Render.reset();
     }
     if (deadT > 0) { deadT -= dt; if (deadT <= 0) showResults(); }
+    if (match.comp && match.phase === 'over' && match.t <= 0 && state !== 'over' && state !== 'menu') showVerdict();
   }
 
   function frame(now) {
@@ -576,7 +598,7 @@
       if (act.closest('#play') && act.dataset.act !== 'help') $('play').close(); // before the game asks for the mouse
       ({
         go: () => TV.Board.go(), practice: () => start('practice'),
-        resume: () => enter(), restart: () => start(match.mode), quit: () => ($('wardrobe').hidden ? showMenu() : leaveLocker()),
+        resume: () => enter(), restart: () => (match.comp ? findMatch() : start(match.mode)), quit: () => ($('wardrobe').hidden ? showMenu() : leaveLocker()),
         host: hostPrivate, join: () => joinPrivate(act.closest('div, p').querySelector('[data-code]')), cancel: () => showOnline(), leave: () => showBoard(), copy: () => copyInvite(act), ready: () => readyUp(),
         swap: () => match.online && match.switchTeam(), wardrobe: openWardrobe, store: openStore, crate: openCrate, report: () => copyReport(act), reload, lobby: () => match.canReturn && match.toLobby(),
         play: () => TV.Board.open('', !e.detail), help: () => $('help').showModal(), settings: () => $('settings').showModal(), contracts: TV.Goals.openContracts, achievements: TV.Goals.openFeats, close: () => act.closest('dialog').close(),
@@ -594,7 +616,9 @@
     const wear = (l) => { settings.look = l; save('tv.settings', settings); };
     TV.Pick.init({ choose: (gun) => { wear({ ...settings.look, gun }); match.choose(gun); } });
     TV.Wheel.init({ wheel: () => settings.wheel || TV.Wheel.clean(), keep: (w) => { settings.wheel = w; settings.emotes = Object.keys(TV.Emotes.LIST).length; save('tv.settings', settings); } });
-    TV.Board.init({ best: () => best, prefer, waves: () => start('waves'), find: () => findMatch() });
+    TV.Ranks.init(() => match);
+    addEventListener('pagehide', () => { if (match.comp) match.quit(); }); // closing the page is leaving too
+    TV.Board.init({ best: () => best, prefer, comp: () => settings.comp, setComp: (on) => { settings.comp = on; save('tv.settings', settings); }, waves: () => start('waves'), find: () => findMatch() });
     TV.Store.init({ look: () => settings.look, wear, unlocked, match: () => match, leave: showMenu });
     TV.Crate.init({ look: () => settings.look, wear, leave: openStore });
     TV.Goals.init({ match: () => match, best: () => best });

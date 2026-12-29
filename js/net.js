@@ -254,9 +254,10 @@
   }
 
   // Public match in this mode: join one with space, or open one and wait
+  // on.settled, if given: true once the match we opened no longer wants to move
   async function search(mode, hello, on) {
     cancel();
-    const mine = attempt, at = (n) => `${PUBLIC}${mode}-${n}`;
+    const mine = attempt, at = (n) => `${PUBLIC}${hello.comp ? 'ranked-' : ''}${mode}-${n}`, settled = () => !!on.settled && on.settled();
     try {
       await library();
       let guest = null;
@@ -288,13 +289,13 @@
     function lookLower(n, room) {
       if (n < 2) return;
       lookT = setTimeout(async () => {
-        if (mine !== attempt || room.closed) return;
-        for (let m = 1; m < n && !room.links.size; m++) {
+        if (mine !== attempt || room.closed || settled()) return;
+        for (let m = 1; m < n && !room.links.size && !settled(); m++) {
           let p = null;
           try {
             p = await open();
             const found = await knock(p, at(m), hello);
-            if (mine !== attempt || room.closed || room.links.size || room.knocking) { found.room.close(); if (mine !== attempt) return; continue; }
+            if (mine !== attempt || room.closed || room.links.size || room.knocking || settled()) { found.room.close(); if (mine !== attempt) return; continue; }
             pending.delete(p);
             on.room(found.room, found.welcome);
             room.close();

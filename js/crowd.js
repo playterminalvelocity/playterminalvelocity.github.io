@@ -1,4 +1,4 @@
-// Bots for private matches. Each one is a player like any other: it joins the host's match over a connection that never leaves the
+// Bots for private and competitive matches. Each one is a player like any other: it joins the host's match over a connection that never leaves the
 // host's own browser, runs the same rules as everybody (js/online.js, js/player.js), and only its hands are different. think() below
 // decides which keys to press and where to look, and that is all it can do. So they can't break a rule a person couldn't.
 // The numbers that make them good or bad are in config.js, under crowd.
@@ -278,7 +278,7 @@
         const room = new TV.Net.Room(false);
         room.use(link, m.you);
         bot.id = m.you;
-        bot.o = new TV.Online({ mode: this.o.kind, map: 'random', name: bot.name, look }, room, { ...m, map: W.map });
+        bot.o = new TV.Online({ mode: this.o.kind, map: 'random', name: bot.name, look, comp: this.o.comp }, room, { ...m, map: W.map });
         room.onClose = () => this.gone(bot);
       };
       link.event({ k: 'hi', v: TV.Online.VERSION, mode: '', name: bot.name, look, ai: AI });

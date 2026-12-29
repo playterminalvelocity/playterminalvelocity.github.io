@@ -111,7 +111,7 @@ TV.C = {
       clash: 0.3, steady: 0.05, // instability: from a clash, and how fast it drains. broken: how long they are destabilized once it is full
     },
   },
-  // Bots in private matches, see crowd.js. They have the same health, weapons and rules as a person. Only how well they play differs.
+  // Bots in private and competitive matches, see crowd.js. They have the same health, weapons and rules as a person. Only how well they play differs.
   //   react               seconds in sight before they attack
   //   miss, track, turn   how far their aim wanders, in degrees; how quickly it follows somebody, and the fastest it turns
   //   lead, recoil        how much of your movement and of their gun's climb they allow for, 1 is all of it
@@ -132,6 +132,12 @@ TV.C = {
     },
   },
   bossEvery: 5,
+
+  // Competitive, see ranks.js and online.js. wait: seconds in the queue before bots fill the empty places. close: how many points
+  // apart two players can be at first, and wide: once less than `loosen` seconds are left. A rank is 300 points.
+  // win, lose: points for a match against equals, never less than `least`. scale: how much a difference in rank changes that
+  // over: how long the result stays up before your rank is shown
+  ranked: { modes: ['1v1', '2v2', '3v3'], wait: 30, close: 300, wide: 600, loosen: 15, win: 25, lose: 20, least: 5, scale: 600, over: 5 },
 
   // The store. until: the last day the kits are sold. pay: coins for an enemy, a wave cleared, Kestrel, and online for
   // eliminating a player, winning a match, and playing one to the end without winning

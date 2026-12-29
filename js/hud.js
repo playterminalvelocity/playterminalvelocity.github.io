@@ -434,12 +434,13 @@
     if (match.phase === 'wait' || match.phase === 'soon') {
       const n = match.people.size, missing = [...match.people.values()].filter((p) => !p.in);
       const need = match.teams && match.pub ? R.max : Math.max(2, n);
-      const say = match.phase === 'soon' ? `STARTING IN ${Math.max(1, Math.ceil(match.t))}` : match.looking ? 'LOOKING FOR A MATCH' : 'WAITING FOR PLAYERS';
-      text(R.name.toUpperCase(), cx, m + 4, 18, INK, 'center', 700);
+      const left = Math.ceil(match.queueT), comp = match.comp && match.phase === 'wait';
+      const say = comp ? (left > 0 ? `SEARCHING ${clockText(left)}` : 'BOTS ARE JOINING') : match.phase === 'soon' ? `STARTING IN ${Math.max(1, Math.ceil(match.t))}` : match.looking ? 'LOOKING FOR A MATCH' : 'WAITING FOR PLAYERS';
+      text(match.comp ? `COMPETITIVE ${R.name.toUpperCase()}` : R.name.toUpperCase(), cx, m + 4, 18, INK, 'center', 700);
       text(match.code ? `CODE ${match.code}` : `${n} OF ${match.pub ? need : R.max} PLAYERS`, cx, m + 28, 13, DIM, 'center', 600);
       if (title.t <= 0) {
         text(say, cx, h * 0.25, 28, INK, 'center', 700);
-        text(match.phase === 'wait' && missing.length ? `Not ready: ${missing.map((p) => p.name).join(', ')}` : 'Warm up. Nothing counts yet.', cx, h * 0.25 + 32, 15, DIM, 'center', 500);
+        text(comp ? 'Players of about your rank. Bots fill the empty places when the time is up.' : match.phase === 'wait' && missing.length ? `Not ready: ${missing.map((p) => p.name).join(', ')}` : 'Warm up. Nothing counts yet.', cx, h * 0.25 + 32, 15, DIM, 'center', 500);
       }
       return;
     }
@@ -584,12 +585,12 @@
       const top = match.people.get(match.winner), us = match.me.team;
       if (match.teams) head = `${match.winner === us ? 'YOU WIN' : 'YOU LOSE'} ${match.points[us]}\u2013${match.points[1 - us]}`;
       else head = match.winner === match.meId ? 'YOU WIN' : top ? `${top.name.toUpperCase()} WINS` : 'MATCH OVER';
-      right = `NEXT MATCH IN ${Math.max(0, Math.ceil(match.t))}`;
+      right = match.comp ? 'COMPETITIVE' : `NEXT MATCH IN ${Math.max(0, Math.ceil(match.t))}`;
     }
     text(head, PAD, 40, 28, over && head.startsWith('YOU WIN') ? RED : INK, 'left', 700);
     text(right, BW - PAD, 40, 16, DIM, 'right', 600);
-    const cols = [['PLAYER', PAD, 'left'], ['KILLS', 262, 'right'], ['DEATHS', 332, 'right'], ['PARRIES', 406, 'right'], ['FINISH', 474, 'right'], ['TOP M/S', 546, 'right'], ['PING', BW - PAD, 'right']];
-    const row = (p) => ({ mark: p.id === match.meId, cells: [p.name.toUpperCase(), p.kills, p.deaths, p.st[0], p.st[2], p.st[3], p.id === 0 ? 'HOST' : p.ai ? 'BOT' : p.ping === null ? '-' : p.ping] });
+    const cols = [['PLAYER', PAD, 'left'], ['KILLS', 262, 'right'], ['DEATHS', 332, 'right'], ['PARRIES', 406, 'right'], [match.comp ? 'RANK' : 'FINISH', 474, 'right'], ['TOP M/S', 546, 'right'], ['PING', BW - PAD, 'right']];
+    const row = (p) => ({ mark: p.id === match.meId, cells: [p.name.toUpperCase(), p.kills, p.deaths, p.st[0], match.comp ? TV.Ranks.of(p.rp).short : p.st[2], p.st[3], p.id === 0 ? 'HOST' : p.ai ? 'BOT' : p.ping === null ? '-' : p.ping] });
     if (!match.teams) { table(cols, order.map(row), 88); return; }
     const us = order.filter((p) => !match.enemy(p)), them = order.filter((p) => match.enemy(p));
     table(cols, us.map(row), 88);
