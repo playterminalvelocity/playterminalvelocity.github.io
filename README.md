@@ -163,9 +163,9 @@ Hold **G** for the emote wheel, push the mouse towards one, and let go. A click 
 
 The Pharaoh is after the dance by Hugo Hilaire, to "prince of egypt" by Mofe. It goes round every 32 beats, about 16 seconds.
 
-The Scuba is after the dance to "SCUBA JUKE (IT STANKKK)" by h5wk, and goes round every 4 beats. The Brazilian is after the dance to "BREGA DO SCUBA" by prodbydxm and DJ Portu, and goes round every 8 beats, about 5 seconds. Their songs are not in the game yet, so these two are silent for now.
+The Scuba is after the dance to "SCUBA JUKE (IT STANKKK)" by h5wk, and goes round every 4 beats. The Brazilian is after the dance to "BREGA DO SCUBA" by prodbydxm and DJ Portu, and goes round every 8 beats, about 5 seconds. The Scuba's song plays from its beginning, the Brazilian's from just before the drop.
 
-The moves are lists of what is where when, in `js/emotes.js`. The wheel is in `js/wheel.js`, and its pictures are `art/emote-<name>.webp`, made by `tools/posters.js`. The songs are in `js/jiggy.js` and `js/pharaoh.js`, and where they loop is in `js/beat.js`. How the camera moves is `emote` in `js/config.js`. An online match sends the place of an emote in the list, so add new ones at the end.
+The moves are lists of what is where when, in `js/emotes.js`. The wheel is in `js/wheel.js`, and its pictures are `art/emote-<name>.webp`, made by `tools/posters.js`. The songs are in `js/jiggy.js`, `js/pharaoh.js`, `js/scuba.js` and `js/brazilian.js`, and where they loop is in `js/beat.js`. How the camera moves is `emote` in `js/config.js`. An online match sends the place of an emote in the list, so add new ones at the end.
 
 ## Music
 
@@ -297,7 +297,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/crate.js`, `js/vault.js` | The Dead Drop: its rules and its screen; the dock it falls into. Their looks are in `css/crate.css`. |
 | `js/finishes.js` | Weapon finishes: the list, the chances of each rank, and what is painted on the weapons |
 | `js/goals.js` | Contracts and achievements: the lists, what counts, and their screens. Their looks are in `css/goals.css`. |
-| `js/emotes.js`, `js/beat.js`, `js/jiggy.js`, `js/pharaoh.js` | Emotes: the moves, how their music is played, and the two songs |
+| `js/emotes.js`, `js/beat.js`, `js/jiggy.js`, `js/pharaoh.js`, `js/scuba.js`, `js/brazilian.js` | Emotes: the moves, how their music is played, and the four songs |
 | `js/wheel.js` | The emote wheel, in a match and in the Locker. Its looks are in `css/wheel.css`, its pictures in `art`. |
 | `js/figures.js` | How the sculpted characters are put together, and how everyone moves |
 | `js/clothes.js`, `js/heads.js` | The two bodies and most clothes; faces, hair, headwear and masks |
