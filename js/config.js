@@ -62,12 +62,12 @@ TV.C = {
   // stagger: anyone whose slash is parried, you or them, can't attack or parry for this long. It has nothing to do with the instability bar
   // shot: turning bullets, the same in every mode. damage: next to what it would have done to you, however fast you are and however good
   //   the parry. guard: one press turns them for this long at most. gap: then this long before you can parry again. ammo, steady: what one
-  //   that isn't perfect gives back, of a magazine and of the instability bar. Only a perfect one finds the shooter by itself, and aim is
-  //   how close to them you have to look for that: the cosine of 10 degrees
+  //   that isn't perfect gives back, of a magazine and of the instability bar. Every one goes where you look,
+  //   and does no more to a head than to a body
   parry: {
     hold: 0.2, cooldown: 0.5, radius: 2.4, facing: 0.2,
     speedMult: 1.7, minSpeed: 75, ammo: 0.3, stagger: 1.2,
-    shot: { damage: 1, guard: 0.3, gap: 0.4, ammo: 0.15, steady: 0.1, aim: 0.985 },
+    shot: { damage: 1, guard: 0.3, gap: 0.4, ammo: 0.15, steady: 0.1 },
   },
   // Two slashes that meet cut nobody. push, up: how hard both are thrown apart. rest: added to the wait before the next slash.
   // same: online, reports this close together are about one clash

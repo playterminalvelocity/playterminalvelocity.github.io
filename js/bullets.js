@@ -46,7 +46,7 @@
       } else {
         let best = reach, target = null;
         for (const bot of game.bots) {
-          const t = W.rayBox(b.pos, b.dir, W.entityBox(bot), best, b.parried ? 0.25 : 0.08);
+          const t = W.rayBox(b.pos, b.dir, W.entityBox(bot), best, 0.08);
           if (t >= 0 && t <= best) { best = t; target = bot; }
         }
         if (target) {
@@ -55,7 +55,7 @@
           if (target.guards(b.dir)) { this.deflect(b, target, game); return; }
           if (!b.parried && target.blocks(b.dir)) { TV.emit('block', at); return; }
           const head = at.y > target.pos.y + (target.emote ? TV.Emotes.chin(target.emote.id, target.emote.t) : 1.5); // they duck as they dance
-          game.hurtBot(target, b.damage * (head ? b.head : 1), { head, reflected: b.parried, dir: { ...b.dir }, bullet: b, ...at });
+          game.hurtBot(target, b.damage * (head && !b.parried ? b.head : 1), { head, reflected: b.parried, dir: { ...b.dir }, bullet: b, ...at });
           return;
         }
       }
@@ -96,12 +96,7 @@
     reflect(b, p, game) {
       const R = C.parry.shot, perfect = p.parried(true);
       const from = p.eyePos();
-      let dir = p.look();
-      const s = b.shooter;
-      if (s && !s.dead && perfect) { // snap back to the shooter if roughly aimed at them
-        const tx = s.pos.x - from.x, ty = s.pos.y + 1.2 - from.y, tz = s.pos.z - from.z, l = Math.hypot(tx, ty, tz) || 1;
-        if ((tx * dir.x + ty * dir.y + tz * dir.z) / l > R.aim) dir = { x: tx / l, y: ty / l, z: tz / l };
-      }
+      const dir = p.look(); // where you look and nowhere else, however good the parry
       b.pos = { x: from.x + dir.x * 0.8, y: from.y + dir.y * 0.8, z: from.z + dir.z * 0.8 };
       if (W.overlap(b.pos.x, b.pos.y, b.pos.z, 0.02, 0.02)) b.pos = { ...from };
       b.prev = { ...b.pos };
