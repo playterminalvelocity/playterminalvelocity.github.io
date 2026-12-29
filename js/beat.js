@@ -21,7 +21,7 @@
   }
   // ---------- Hearing it ----------
   const tapes = {}; // ready to play, by emote
-  let now = null, loud = 0, seen = 0; // now: what is playing, { who, id, src, dull, pan, gain, zero: when it was at its beginning, off: since when it has been out of time }
+  let now = null, loud = 0, hush = 0, seen = 0; // now: what is playing, { who, id, src, dull, pan, gain, zero: when it was at its beginning, off: since when it has been out of time }
 
   function play(g, who, id, t, at) {
     const c = g.ctx, src = c.createBufferSource(), dull = c.createBiquadFilter(), pan = c.createStereoPanner(), gain = c.createGain();
@@ -37,21 +37,22 @@
   }
 
   // Called every frame with the match, or nothing in the menu. frozen: it is paused, and the dancers with it. behind: there is a menu
-  // in front of it. Only the loudest dancer is heard: two beats at once are none
+  // in front of it. Only the loudest dancer is heard: two beats at once are none. While you dance yourself, that is you and nobody else
   function hear(match, frozen, behind) {
     const g = TV.Audio.graph(), real = performance.now(), dt = Math.min(0.1, (real - seen) / 1000); seen = real;
     for (const id in TRACKS) if (!(id in tapes)) { tapes[id] = null; open(id).then((tape) => { tapes[id] = tape; }, (e) => console.warn('No song for', id, e)); } // as soon as the page is there, so that it is ready for the first dance
     if (!g) return;
     const t = g.ctx.currentTime, me = match && match.player, ear = me && match.watch ? match.watch.bot : me;
+    const own = !!me && !frozen && !!me.emote && !me.dead;
     let best = null, most = 0, k = 0, far = 0;
-    if (me && !frozen) for (const who of [me, ...match.bots]) {
+    if (me && !frozen) for (const who of own ? [me] : [me, ...match.bots]) {
       if (!who.emote || who.dead || !tapes[who.emote.id]) continue;
       const d = who === ear ? 0 : Math.hypot(who.pos.x - ear.pos.x, who.pos.y - ear.pos.y, who.pos.z - ear.pos.z), v = TV.clamp((GONE - d) / 15, 0, 1) / (1 + d / HALF);
       const score = now && now.who === who ? v * 1.3 : v; // no going to and fro between two of them
       if (score > most) { best = who; most = score; k = v; far = d; }
     }
-    loud += (k - loud) * Math.min(1, dt * 6);
-    if (now && (!best || now.who !== best || now.id !== best.emote.id)) stop(t, true);
+    loud += (k - loud) * Math.min(1, dt * 6); hush += (own - hush) * Math.min(1, dt * 12);
+    if (now && (!best || now.who !== best || now.id !== best.emote.id)) stop(t, !own || now.who === me); // theirs makes way for yours at once
     if (!best) return;
     const e = best.emote, at = e.t + TV.clamp(g.ctx.outputLatency || 0, 0, 0.25); // some headphones are late
     if (now) {
@@ -66,5 +67,6 @@
   }
   document.addEventListener('visibilitychange', () => { const g = TV.Audio.graph(); if (document.hidden && now && g) stop(g.ctx.currentTime); });
 
-  TV.Beat = { hear, get loud() { return loud; }, get now() { return now; } };
+  // calm: how much of the other music is left. A little while somebody near you dances, none at all while you do
+  TV.Beat = { hear, get loud() { return loud; }, get calm() { return (1 - 0.85 * loud) * (1 - hush); }, get now() { return now; } };
 })();

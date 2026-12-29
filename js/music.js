@@ -179,7 +179,7 @@
   // menu: no match at all.
   function set(next, behind, menu) {
     if (!ctx) return;
-    const music = TV.settings.music * (1 - 0.85 * TV.Beat.loud); // steps back while someone dances, see beat.js
+    const music = TV.settings.music * TV.Beat.calm; // steps back while someone dances, and is silent while you do, see beat.js
     playSong(!menu, music * 1.1 * (behind ? 0.3 : 0.84 + TV.clamp(next, 0, 4) * 0.04));
     if (menu) { behind = false; next = 1; }
     loop = menu || !song;
