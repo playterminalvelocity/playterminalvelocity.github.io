@@ -155,7 +155,7 @@ The numbers for slopes and ice are `downhill` and `ice` under `slide` in `js/con
 
 ## Emotes
 
-Hold **G** for the emote wheel, push the mouse towards one, and let go. A click does the same, and a right click puts the wheel away. The mouse wheel goes round it too. There are four so far: the Jiggy, the Pharaoh, the Scuba and the Brazilian. What goes where on the wheel is under Emotes in the Locker. Stand still on the ground for them, with nothing else going on. Your weapon goes away until you stop, and anything you do ends it. So does being hit. While you do one, you can go straight over to another from the wheel, and a tap of G stops.
+Hold **G** for the emote wheel, push the mouse towards one, and let go. A click does the same, and a right click puts the wheel away. The mouse wheel goes round it too. There are five so far: the Jiggy, the Pharaoh, the Scuba, the Brazilian and the Dab. What goes where on the wheel is under Emotes in the Locker. Stand still on the ground for them, with nothing else going on. Your weapon goes away until you stop, and anything you do ends it. So does being hit. While you do one, you can go straight over to another from the wheel, and a tap of G stops.
 
 - The camera comes out behind you and then goes round to your front by itself. Move the mouse to turn it yourself.
 - Everyone online sees you dance, and within 60 metres they hear the song as well, from where you are. The fight music steps back while it plays.
@@ -164,6 +164,8 @@ Hold **G** for the emote wheel, push the mouse towards one, and let go. A click 
 The Pharaoh is after the dance by Hugo Hilaire, to "prince of egypt" by Mofe. It goes round every 32 beats, about 16 seconds.
 
 The Scuba is after the dance to "SCUBA JUKE (IT STANKKK)" by h5wk, and goes round every 4 beats. The Brazilian is after the dance to "BREGA DO SCUBA" by prodbydxm and DJ Portu, and goes round every 8 beats, about 5 seconds. The Scuba's song plays from its beginning, the Brazilian's from just before the drop.
+
+The Dab is done twice, with a short stand after it, and goes round every 3.3 seconds. It has no song.
 
 The moves are lists of what is where when, in `js/emotes.js`. The wheel is in `js/wheel.js`, and its pictures are `art/emote-<name>.webp`, made by `tools/posters.js`. The songs are in `js/jiggy.js`, `js/pharaoh.js`, `js/scuba.js` and `js/brazilian.js`, and where they loop is in `js/beat.js`. How the camera moves is `emote` in `js/config.js`. An online match sends the place of an emote in the list, so add new ones at the end.
 
