@@ -1515,13 +1515,21 @@
   function scrub() { TV.Corpses.clear(); TV.Wings.clear(); parts.length = 0; for (const v of views.values()) v.path = []; }
 
   // Out of the round: look over a team-mate's shoulder
-  function follow(b, a) {
+  let ledge = null; // where the camera stays when somebody falls out of the map in the kill cam
+  function follow(b, a, falls) {
     const c = Math.cos(b.pitch * 0.6), d = { x: -Math.sin(b.yaw) * c, y: Math.sin(b.pitch * 0.6), z: -Math.cos(b.yaw) * c };
     const v = views.get(b.id), low = v && v.low ? v.low.w : 0; // down with them when they crouch or slide
     const e = { x: lerp(b.prev.x, b.pos.x, a) - d.z * 0.5, y: lerp(b.prev.y, b.pos.y, a) + 1.75 - low * 0.65, z: lerp(b.prev.z, b.pos.z, a) + d.x * 0.5 };
     const back = { x: -d.x, y: -d.y, z: -d.z }, hit = TV.World.raycast(e, back, 3.8), far = hit ? Math.max(0.2, hit.t - 0.25) : 3.6;
     cam.position.set(e.x + back.x * far, e.y + back.y * far, e.z + back.z * far);
     cam.rotation.set(b.pitch * 0.6, b.yaw, 0, 'YXZ');
+    const y = lerp(b.prev.y, b.pos.y, a), deep = C.vigil.deep;
+    if (!falls || y > deep) { ledge = null; return; }
+    if (!ledge) ledge = cam.position.clone();
+    cam.position.copy(ledge);
+    const before = cam.quaternion.clone();
+    cam.lookAt(b.pos.x, y + 1, b.pos.z);
+    cam.quaternion.copy(before.slerp(cam.quaternion.clone(), smooth(TV.clamp((deep - y) / 5, 0, 1))));
   }
 
   // scale: how fast the match is running, so freeze frames hold the whole scene
@@ -1556,7 +1564,7 @@
       if (dances) { if (quiet) p.emote.to = p.emote.from; round = p.round; } else if (Math.abs(round) > 0.15) out = round = 0; // too far to come back from: straight to your own eyes
       out = quiet ? +dances : p.dead ? 0 : TV.clamp(out + (dances ? dt / 0.45 : -dt / 0.24), 0, 1);
       fovNow = lerp(fovNow, lerp(wantFov, Math.min(wantFov, 84), out), Math.min(1, dt * 8));
-      if (match.watch) follow(match.watch.bot, a); else if (out) stepBack(p, quiet ? 1 : dt);
+      if (match.watch) follow(match.watch.bot, a, match.watch.falls); else if (out) stepBack(p, quiet ? 1 : dt);
       if (p.grapple) beam(rope, ropeStart(x, y, z, right, p), p.grapple, 0.018);
     } else { // slow fly-round behind the menu
       out = 0;

@@ -666,7 +666,7 @@
     record(who, by, how) {
       who.alive = false; who.deaths++;
       if (by) by.kills++;
-      if (this.host && this.teams && by && !who.ai && C.killCam.time) this.watching.set(who.id, this.time + C.killCam.wait + C.killCam.time + 0.5);
+      if (this.host && this.teams && !who.ai && C.killCam.time) this.watching.set(who.id, this.time + C.killCam.wait + C.killCam.time + 0.5);
       const tag = (q) => (q.id === this.meId ? 'you' : { name: q.name.toUpperCase(), ally: !this.enemy(q) }), kit = by && (by.bot || this.player).loadout;
       TV.emit('slain', by
         ? { who: tag(who), by: tag(by), hand: by.bot && by.bot.id, way: how.m ? 'blade' : how.rf ? 'parry' : kit.gun, blade: how.m && kit.blade, head: !!how.h, finisher: !!how.fin }

@@ -1,6 +1,6 @@
 // The kill cam. Online, the last seconds of everybody in the match are kept, on your own computer only. When somebody takes you out
-// you see them again over that person's shoulder. The match itself goes on underneath: nothing here can change it. Solo waves and
-// practice have none, and neither does a fall or the Vigil. The numbers are under killCam in config.js.
+// you see them again over that person's shoulder. After a fall, or a shot from the Vigil, the one you see is yourself. The match itself
+// goes on underneath: nothing here can change it. Solo waves and practice have none. The numbers are under killCam in config.js.
 (() => {
   const C = TV.C, K = C.killCam, ME = 'me'; // that is what render.js calls the figure that is you
   const GAP = 1 / 60, SPARE = 1; // seconds between two pictures, and how much more than needed is kept
@@ -36,6 +36,7 @@
     else if (name === 'graze' || name === 'deflect' || name === 'parry') add(name === 'graze' ? name : 'deflect', xyz(e));
     else if (name === 'hurt') add('graze', { x: p.pos.x, y: p.pos.y + 1.2, z: p.pos.z });
     else if (name === 'cutdown' || name === 'hit' && e.kill) add('cutdown', { bot: brief(e.bot), melee: e.melee, blade: e.blade, finisher: e.finisher, reflected: e.reflected, step: e.step, head: e.head, dir: { ...e.dir }, x: e.x, y: e.y, z: e.z });
+    else if (name === 'vigilShot') add(name, { from: xyz(e.from), to: xyz(e.to), mine: false }); // seen from outside, even if it was for you
     else if (name === 'clash') add(name, { ...xyz(e), far: true, near: e.far ? e.near : 0.8, both: e.both ? e.both.map(brief) : [brief(e.bot), { id: ME }] });
     else if (name === 'broken' || name === 'staggered') add(name, { bot: brief(e.bot), near: e.near });
   }
@@ -51,12 +52,14 @@
 
   // ---------- Showing it ----------
   function died(e) {
-    const m = match(), p = m.player, k = e.by;
-    if (!m.online || !k || !K.time) return;
-    due = { t: m.time, who: k.id, name: m.killer.name, how: e.how, kit: k.loadout, life: m.life };
+    const m = match(), p = m.player, k = e.by, vigil = !k && e.how && e.how.by === 'vigil', kit = (k || p).loadout;
+    if (!m.online || !K.time) return;
+    due = { t: m.time, who: k ? k.id : ME, name: k ? m.killer.name : '', how: e.how, kit, life: m.life, alone: k ? '' : vigil ? 'vigil' : 'fall' };
     m.recap = true;
-    notes.push({ t: m.time, name: 'cutdown', data: { bot: { id: ME, type: 'remote', yaw: p.bodyYaw, pos: xyz(p.pos), vel: xyz(p.vel) }, melee: !!e.how.m, blade: k.loadout.blade, finisher: !!e.how.fin, reflected: !!e.how.rf, step: e.how.st, head: !!e.how.h,
-      dir: { x: -Math.sin(k.yaw), y: 0, z: -Math.cos(k.yaw) }, x: p.pos.x, y: p.pos.y + 1.2, z: p.pos.z } });
+    if (due.alone === 'fall') return; // gone, and there is no body to see
+    const [x, y, z] = vigil ? e.how.d : [-Math.sin(k.yaw), 0, -Math.cos(k.yaw)];
+    notes.push({ t: m.time, name: 'cutdown', data: { bot: { id: ME, type: 'remote', yaw: p.bodyYaw, pos: xyz(p.pos), vel: xyz(p.vel) }, melee: !!e.how.m, blade: kit.blade, finisher: !!e.how.fin, reflected: !!e.how.rf, step: e.how.st, head: !!e.how.h,
+      dir: { x, y, z }, x: p.pos.x, y: p.pos.y + 1.2, z: p.pos.z } });
   }
 
   // From as early as it goes: they have to be on their feet all the way up to the blow
@@ -67,7 +70,7 @@
     let start = last;
     while (start > 0 && film[start - 1].t >= first && up(film[start - 1])) start--;
     if (start < 0 || film[start].t < first || due.t - film[start].t < 0.3) { end(); return; } // nothing to see
-    on = true; i = start; at = from = film[start].t; to = due.t + K.after; age = 0; lastSlash = 9;
+    on = true; i = start; at = from = film[start].t; to = due.t + (due.alone === 'fall' ? 0.3 : K.after); age = 0; lastSlash = 9;
     n = notes.findIndex((q) => q.t >= from); if (n < 0) n = notes.length;
     cast = new Map();
     TV.Render.scrub();
@@ -140,7 +143,7 @@
     get cast() { return match().cast; },
     get self() { return cast.get(ME) || null; },
     get everyone() { return [...cast.values()].filter((b) => b.id !== ME); },
-    get watch() { return { bot: cast.get(due.who) }; },
+    get watch() { return { bot: cast.get(due.who), falls: due.alone === 'fall' }; },
     get bullets() { return { list: shots }; },
   };
 

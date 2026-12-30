@@ -389,7 +389,7 @@
       for (const q of parts) {
         if (q.icon) {
           g.save(); g.translate(x + q.w / 2, y + row / 2);
-          g.fillStyle = g.strokeStyle = INK; g.lineWidth = 2; g.lineCap = 'round';
+          g.fillStyle = g.strokeStyle = q.icon === 'head' ? RED : INK; g.lineWidth = 2; g.lineCap = 'round'; // red for the head, as everywhere
           ICONS[q.icon][1]();
           g.restore();
         } else text(q.plain || called(q.name), x, y + row / 2 + 1, size, q.plain ? INK : hue(q.name), 'left', 700);
@@ -399,7 +399,7 @@
     });
   }
 
-  // Your own kills, up and to the right of the crosshair: a skull, red for the head as the hit marker is, and who it was. The
+  // Your own kills, up and to the right of the crosshair: a skull and who it was, both red for the head as the hit marker is. The
   // newest is always in the same place and pushes the ones before it up
   const SKULL = [[-6, -10], [6, -10], [10, -5], [10, 1], [7, 5], [6, 10], [-6, 10], [-7, 5], [-10, 1], [-10, -5]], ROW = 28, MARKS = 3;
   function skull(color) {
@@ -423,7 +423,7 @@
       g.globalAlpha = Math.min(1, k.age / 0.05, (C.killMark - k.age) / 0.35) * (old ? 0.55 : 1);
       g.translate(x, y - k.up); g.scale(fit * (1 + pop * 0.5), fit * (1 + pop * 0.5));
       g.save(); g.scale(1.15, 1.15); skull(k.head ? RED : INK); g.restore();
-      text(k.name, 20, 1, 19, INK, 'left', 700);
+      text(k.name, 20, 1, 19, k.head ? RED : INK, 'left', 700);
       g.restore();
     });
   }
@@ -527,10 +527,10 @@
     const R = TV.Replay, { by, you } = R, strip = Math.max(64, h * 0.1), y = h - strip / 2, wide = w > 700;
     g.fillStyle = 'rgba(6,6,9,.94)'; g.fillRect(0, 0, w, strip); g.fillRect(0, h - strip, w, strip);
     g.fillStyle = 'rgba(236,236,240,.14)'; g.fillRect(0, h - strip, w, 3); g.fillStyle = RED; g.fillRect(0, h - strip, w * R.done, 3);
-    if (you) { const s = TV.Render.project(you.pos.x, you.pos.y + you.h + 0.4, you.pos.z); if (s.on) text('YOU', s.x * w, s.y * h, 15, INK, 'center', 700); }
+    if (you && !by.alone) { const s = TV.Render.project(you.pos.x, you.pos.y + you.h + 0.4, you.pos.z); if (s.on) text('YOU', s.x * w, s.y * h, 15, INK, 'center', 700); }
     const way = by.how.fin ? 'finisher' : by.how.m ? by.kit.blade : by.how.rf ? 'parry' : by.kit.gun;
-    text(by.name.toUpperCase(), w / 2, y - 9, 24, FOE, 'center', 700);
-    text(`GOT YOU ${WAYS[way] || ''}${by.how.h ? ', TO THE HEAD' : ''}`.trim(), w / 2, y + 15, 13, INK, 'center', 600);
+    text(by.alone === 'fall' ? 'YOU FELL' : by.alone ? 'THE VIGIL' : by.name.toUpperCase(), w / 2, y - 9, 24, FOE, 'center', 700);
+    text(by.alone === 'fall' ? 'OUT OF THE MAP' : by.alone ? 'GOT YOU OUT OF BOUNDS' : `GOT YOU ${WAYS[way] || ''}${by.how.h ? ', TO THE HEAD' : ''}`.trim(), w / 2, y + 15, 13, INK, 'center', 600);
     if (wide) text('KILL CAM', m, y, 18, RED, 'left', 700);
     if (!TV.Pick.open) { text(wide ? 'CLICK OR SPACE TO SKIP' : 'CLICK TO SKIP', w - m, wide ? y - 9 : h - strip - 16, 14, INK, 'right', 600); if (wide) text('Q TO CHANGE LOADOUT', w - m, y + 13, 13, DIM, 'right', 600); }
   }
