@@ -157,6 +157,7 @@ TV.C = {
     crate: { price: 250, free: 1, sure: 10, least: 'sever' },
   },
   killFeed: 5, // seconds each line stays up
+  killMark: 1.6, // seconds the skull and the name stay next to your crosshair after a kill of yours
   // The kill cam online, see replay.js. time: how long it is, in seconds, and 0 for none. after: how much of that comes after the blow. wait: from the blow
   // until it starts. steady: clicks this soon after that don't skip it, they are left over from the fight
   killCam: { time: 5, after: 0.8, wait: 0.9, steady: 0.35 },

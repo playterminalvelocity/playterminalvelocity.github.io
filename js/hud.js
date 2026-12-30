@@ -6,7 +6,7 @@
   const FONT = '"Chakra Petch", Consolas, monospace';
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let canvas, g, w, h;
-  let hit, hurts, callout, title, parryT, missT, feed, rankT, bossFill, clock = 0, song = { t: 0 }, kills = [];
+  let hit, hurts, callout, title, parryT, missT, feed, rankT, bossFill, clock = 0, song = { t: 0 }, kills = [], marks = [];
   let sides, beat, burn; // for the Vigil: the red at both sides, the pulse of the ring, and the white when a shot gets you
   let turnY = 0; // where TURN BACK is
   let danceT = 0, dance = null; // while you dance: how much of its name shows, and which it is, see emotes.js
@@ -14,7 +14,7 @@
   const STILL = { v: 0, tail: 0, seen: 0, glow: 0, kick: 0, nudge: 0, free: 0 };
 
   function reset() {
-    hit = { t: 0 }; hurts = []; callout = { t: 0 }; title = { t: 0 }; parryT = 0; missT = 0; feed = []; rankT = 0; bossFill = 0; kills = [];
+    hit = { t: 0 }; hurts = []; callout = { t: 0 }; title = { t: 0 }; parryT = 0; missT = 0; feed = []; rankT = 0; bossFill = 0; kills = []; marks = [];
     sides = beat = burn = 0;
     bal = { ...STILL };
   }
@@ -370,8 +370,8 @@
   };
 
   function killFeed(m, top = m) {
-    const size = 15, row = 28, gap = 8;
-    kills.forEach((k, i) => {
+    const size = 15, row = 28, gap = 8, room = Math.max(2, Math.floor((h / 2 - 140 - top) / (row + 4))); // in a low window it stays above killMarks
+    kills.slice(-room).forEach((k, i) => {
       const y = top + i * (row + 4), mine = k.who === 'you';
       const icons = k.way === 'fall' ? [] : [k.finisher ? 'finisher' : k.blade === 'dagger' ? 'dagger' : k.way, ...(k.head ? ['head'] : [])].filter((n) => ICONS[n]);
       const parts = [
@@ -396,6 +396,35 @@
         x += q.w + gap;
       }
       g.globalAlpha = 1;
+    });
+  }
+
+  // Your own kills, up and to the right of the crosshair: a skull, red for the head as the hit marker is, and who it was. The
+  // newest is always in the same place and pushes the ones before it up
+  const SKULL = [[-6, -10], [6, -10], [10, -5], [10, 1], [7, 5], [6, 10], [-6, 10], [-7, 5], [-10, 1], [-10, -5]], ROW = 28, MARKS = 3;
+  function skull(color) {
+    g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = EDGE;
+    g.beginPath(); SKULL.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke();
+    g.fillStyle = color; g.fill();
+    g.fillStyle = '#0a0a0c';
+    for (const k of [-1, 1]) shape([[k * 7, -3], [k * 1.8, -1], [k * 2.6, 3], [k * 6.4, 2.4]]);
+    shape([[0, 2.6], [1.5, 5.4], [-1.5, 5.4]]);
+    for (const x of [-3, 0, 3]) g.fillRect(x - 0.5, 7, 1, 3);
+  }
+  function killMarks(dt) {
+    const x = w / 2 + Math.min(74, w * 0.11), y = h / 2 - 50;
+    const seen = h < 460 ? marks.slice(-1) : marks;
+    seen.forEach((k, i) => {
+      const old = seen.length - 1 - i, pop = calm.matches ? 0 : Math.max(0, 1 - k.age / 0.12);
+      k.up += (old * ROW - k.up) * (calm.matches ? 1 : 1 - Math.exp(-dt * 22));
+      g.font = `700 19px ${FONT}`;
+      const fit = Math.min(1, (w - 10 - x) / (g.measureText(k.name).width + 20)); // a long name on a narrow screen
+      g.save();
+      g.globalAlpha = Math.min(1, k.age / 0.05, (C.killMark - k.age) / 0.35) * (old ? 0.55 : 1);
+      g.translate(x, y - k.up); g.scale(fit * (1 + pop * 0.5), fit * (1 + pop * 0.5));
+      g.save(); g.scale(1.15, 1.15); skull(k.head ? RED : INK); g.restore();
+      text(k.name, 20, 1, 19, INK, 'left', 700);
+      g.restore();
     });
   }
 
@@ -676,6 +705,8 @@
 
     for (const k of kills) k.age += dt;
     kills = kills.filter((k) => k.age < C.killFeed);
+    for (const k of marks) k.age += dt;
+    marks = marks.filter((k) => k.age < C.killMark);
 
     speedLines(p); if (!p.dead && match.phase !== 'over') cracks(p);
     if (match.mode !== 'practice' && p.hp <= 30 && !p.dead) {
@@ -707,7 +738,7 @@
     shaken(match);
     threats(match);
     openings(p, match);
-    if (!runs && !match.holding && !p.emote && !TV.Wheel.open) { crosshair(p, match); speedTape(p); }
+    if (!runs && !match.holding && !p.emote && !TV.Wheel.open) { crosshair(p, match); speedTape(p); killMarks(dt); }
     danceT = p.emote ? Math.min(1, danceT + dt * 5) : Math.max(0, danceT - dt * 8);
     if (danceT > 0 && !runs && !TV.Wheel.open) dancing(p);
     gauges(p, match);
@@ -777,7 +808,7 @@
   TV.on('parriedBack', () => { callout.t = 0; });
   TV.on('recovered', () => { bal.free = 1; });
   TV.on('bossDown', (e) => { if (!e.practice) banner('KESTREL DOWN', '', 2.6, true, 64); });
-  TV.on('slain', (e) => { kills = [...kills, { ...e, age: 0 }].slice(-KEEP); });
+  TV.on('slain', (e) => { kills = [...kills, { ...e, age: 0 }].slice(-KEEP); if (e.by === 'you' && e.who !== 'you') marks = [...marks, { name: called(e.who), head: e.head, age: 0, up: 0 }].slice(-MARKS); });
   TV.on('style', (e) => { feed.unshift({ ...e, t: 2.4 }); feed.length = Math.min(feed.length, 4); });
   TV.on('rank', (e) => { if (e.up) rankT = 0.35; });
   TV.on('round', (e) => banner(e.point ? 'MATCH POINT' : (e.title || `ROUND ${e.n}`).toUpperCase(), e.sub, 2.4, e.point));
