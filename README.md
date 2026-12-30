@@ -125,6 +125,8 @@ Press **Play**. At the top, choose **Quick Play** or **Competitive**. To meet st
 - **Return to lobby:** in a private match the host can press Esc and **Return to lobby**, or L once a match is over. Everyone goes back together, with the same code, and the host can pick another mode. You keep the coins you earned, but a match that was not finished pays nothing for winning or playing it to the end.
 - When a match ends the next one starts by itself, and everyone chooses a loadout again. In public, and in private with the map set to Random, it moves to another map.
 
+**Enemies have a faint, thin red edge**, the same at any distance, so that you can make them out in the dark. It never shows through walls, team-mates have none, and it is much fainter while the power is out on Blackout. Somebody destabilized is still red all over. The numbers are `outline` in `js/config.js`, and a `strength` of 0 turns it off.
+
 Good to know:
 
 - Everyone needs the same version of the game.
@@ -180,7 +182,7 @@ The numbers for slopes and ice are `downhill` and `ice` under `slide` in `js/con
 The six newest maps are written in metres and always the same size too:
 
 - **Low Tide:** the sea all round is out of bounds. Hulls are long enough to run along, and a grapple catches the cranes.
-- **Blackout:** every 42 seconds the power goes for 8 seconds. Only the signs and the blades still glow. It goes by the clock of the round, so it is dark for everyone at once. The numbers are `cut` in `js/blackout.js`.
+- **Blackout:** every 42 seconds the power goes for 8 seconds. Only the signs and the blades still glow. It goes by the clock of the round, so it is dark for everyone at once. You hear the rain, and it gets quieter and duller under a roof; `RAIN` in `js/audio.js` is how loud it is. The numbers are `cut` in `js/blackout.js`.
 - **The Opera:** the chandelier and the bars above the stage hold a grapple. Stairs behind the side doors lead up to the balconies and the gallery over the stage.
 - **Cold Storage:** the tops of the racks are a third way through, between the floor and the catwalks.
 - **Dead Air:** you can fight through the cabin, on its roof, or on the ledges down in the canyon. Falling to the bottom kills.
