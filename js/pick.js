@@ -1,8 +1,8 @@
-// Choosing what you fight with. Two cards, Blader on the left and Gunner on the right: they come up by themselves when a match
+// Choosing what you fight with. Two cards, Gunner on the left and Blader on the right: they come up by themselves when a match
 // starts, for as long as C.pick says, and with Q after that whenever you are not in a fight, see choosable in match.js and online.js. The mouse stays captured, so there is no pointer.
 // Pushing it towards a card lights that one up, and a click takes it. The pictures are made by tools/posters.js.
 (() => {
-  const C = TV.C, KITS = Object.entries(C.loadouts), $ = (id) => document.getElementById(id);
+  const C = TV.C, KITS = Object.entries(C.loadouts).reverse(), $ = (id) => document.getElementById(id);
   const PUSH = 50, LAST = 3; // how far the mouse has to go before a card lights up, in pixels. The clock ticks for this many seconds at the end
   let choose, box, cards, match = null;
   let when = ''; // 'start' as a match begins, 'fight' when you asked for it, and nothing while it is closed
