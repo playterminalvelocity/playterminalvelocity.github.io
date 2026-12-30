@@ -1,11 +1,14 @@
 // The Opera: a theatre that burned on its last night. Seats under a torn roof, balconies all round, a stage with its scenery still
 // standing, and a maze of flats behind it. The same on both sides of the aisle, as in a mirror.
 (() => {
-  const { mirror, kit, at, across, dice, EAST, NORTH, WEST, COLD, RED, VIOLET, AMBER } = TV.Draft, PI = Math.PI;
+  const { mirror, kit, stretch, sides, at, across, dice, EAST, NORTH, WEST, COLD, RED, VIOLET, AMBER } = TV.Draft, PI = Math.PI;
   const FOYER = 2.8, UP = 6.5, STAGE = 1.4, ROOF = 19;
 
-  function build(raw) {
-    const R = dice(11), c = kit(raw);
+  // Drawn small, then pulled apart: a deeper hall with room between the seats and under the balconies, a wider stage and foyer
+  const S = stretch([[-42.5, 8], [-14.2, 10], [1.2, 4], [22.8, 8], [43.6, 6]], sides([[7.6, 7], [15.58, 4], [26.2, 6]]));
+
+  function build(bare) {
+    const raw = S.wrap(bare), R = dice(11), c = kit(raw);
     // The floor: foyer, the seats going down in steps, the pit in front of the stage, the stage itself
     c.slab(-51, -33, 51, 33, 0, 1, 'dark', [[9.6, -12, 14.6, 12]]); c.slab(9.6, -12, 14.6, 12, -1.7, 0.6, 'char'); c.slab(-50, -22, -30, 22, FOYER, 3, 'marble');
     for (let i = 0; i < 12; i++) c.slab(-30 + i * 3.2, -21.8, -26.8 + i * 3.2, 21.8, FOYER * (1 - (i + 0.4) / 11.6), 3, 'boards');
@@ -45,7 +48,7 @@
       stairs('z', 1, 12.1, 8.2, -1.7, 0, 3.7, 4, 'char', 0.8); b(11.4, -0.6, 3.6, 1.6, 1.1, 3, 'wood'); for (let i = 0; i < 5; i++) d(14.5, STAGE + 0.25, 1.6 + i * 2.3, 0.4, 0.3, 0.7, i % 2 ? 'amber' : 'dark'); b(12.2, 0.7, 14.2, 4.2, 0.7, 2.6, 'boards');
       // Curtains, scenery on the stage, and the lines and bars above it
       b(15.9, 12, 10.6, 0.7, 12 - STAGE, 3.6, 'velvet'); d(15.6, 12.2, 5, 0.5, 1.9, 15, 'velvet');
-      b(20.4, STAGE + 5.6, 6.6, 0.35, 5.6, 5, 'char'); d(20.2, STAGE + 5.4, 6.6, 0.04, 5, 4.6, 'scene'); b(26.8, STAGE + 6.4, 11, 0.35, 6.4, 6, 'char'); d(26.6, STAGE + 6.2, 11, 0.04, 5.6, 5.6, 'scene'); b(25.4, STAGE + 1.3, 3.4, 3.4, 1.3, 2.2, 'wood'); b(31, STAGE + 2.6, 5, 2.6, 2.6, 2.6, 'wood'); b(21, STAGE + 1.2, 15.4, 2.4, 1.2, 3, 'wood'); b(33.4, STAGE + 5, 17, 0.35, 5, 7, 'char');
+      b(20.4, STAGE + 5.6, 4.4, 0.35, 5.6, 4, 'char'); d(20.2, STAGE + 5.4, 4.4, 0.04, 5, 3.6, 'scene'); b(26.8, STAGE + 6.4, 11, 0.35, 6.4, 6, 'char'); d(26.6, STAGE + 6.2, 11, 0.04, 5.6, 5.6, 'scene'); b(25.4, STAGE + 1.3, 3.4, 3.4, 1.3, 2.2, 'wood'); b(31, STAGE + 2.6, 5, 2.6, 2.6, 2.6, 'wood'); b(21, STAGE + 1.2, 13.4, 2.4, 1.2, 3, 'wood'); b(33.4, STAGE + 5, 17, 0.35, 5, 7, 'char');
       for (const x of [18.6, 24, 29.4, 34]) b(x, 13.6, 10.5, 0.35, 0.35, 21, 'steel'); slab(16, 18.4, 36, 21.7, 9.6, 0.3, 'steel'); rail('x', 18.45, 16, 36, 9.6); for (const x of [18, 25.5, 33]) for (const z of [4, 9]) d(x, 23, z, 0.05, 9.6, 0.05, 'rubber');
       for (const [x, z] of [[18.6, 5], [24, 12], [29.4, 3], [18.6, 14]]) { d(x, 13.3, z, 0.6, 0.6, 0.6, 'dark'); d(x + 0.1, 12.8, z, 0.4, 0.14, 0.4, 'amber'); }
       // Behind it: flats stacked into a maze, with props among them
@@ -61,19 +64,41 @@
       stairs('x', -1, 35.8, 23.7, UP, 9.6, 9, 2.4, 'char', 0.5); slab(24.3, 22.3, 27.6, 24.6, 9.6, 0.4, 'boards'); // and up again, to the gallery over the stage
       d(35.86, 14.5, 5.6, 0.1, 0.24, 11.2, 'gilt'); for (const [x, z] of [[41.2, 2.4], [46.2, 5.8], [42.8, 14.4], [48, 18]]) { d(x, 4.2, z, 0.3, 0.3, 0.3, 'amber'); d(x, 23, z, 0.03, 18.8, 0.03, 'rubber'); } // painted sky, and bulbs on wires
       // The foyer: columns, a cloakroom counter, long mirrors gone dark
-      for (const x of [-46, -39]) for (const z of [6.4, 15]) { b(x, ROOF, z, 1.1, ROOF - FOYER, 1.1, 'marble'); d(x, FOYER + 0.4, z, 1.5, 0.4, 1.5, 'gilt'); } b(-44, FOYER + 1.1, 19, 6, 1.1, 1, 'wood'); b(-34, FOYER + 0.9, 8.4, 1.2, 0.9, 4, 'velvet');
+      for (const x of [-46, -39]) for (const z of [6.4, 15]) { b(x, ROOF, z, 1.1, ROOF - FOYER, 1.1, 'marble'); d(x, FOYER + 0.4, z, 1.5, 0.4, 1.5, 'gilt'); } b(-44, FOYER + 1.1, 19, 6, 1.1, 1, 'wood'); b(-34, FOYER + 0.9, 10, 1.2, 0.9, 4, 'velvet');
       for (const z of [6, 12, 18]) { d(-49.94, 9, z, 0.06, 5, 3.2, 'gilt'); d(-49.9, 8.8, z, 0.06, 4.6, 2.8, 'paneD'); } rail('z', -37.5, 3.6, 21.6, UP, 'gilt');
       for (let i = 0; i < 16; i++) { const x = -26 + R() * 34, z = R() * 14, y = FOYER * (1 - ((x + 30) / 3.2 + 0.4) / 11.6); d(x, Math.max(0, y) + 0.4, z, 0.4 + R() * 1.6, 0.4, 0.3 + R() * 0.5, 'char', { ry: R() * 3, rz: R() * 0.4 }); } // what fell from the roof
     });
+    props(bare);
   }
 
-  const TEAM = [at(28, 0, 27.4, WEST), at(24, 0, 26, WEST), at(32, 0, 28, WEST)];
-  const FFA = [at(28, 0, 27.4, WEST), at(-47, FOYER, 11, EAST), at(48, 0, 21, NORTH), at(-27.6, UP, 14, EAST), at(6, 0, 28, WEST), at(24, 9.6, 20.4, NORTH)];
+  // What stands in the room that made, in real metres: low things to duck behind that leave the view open, and light in the dark corners
+  function props(raw) {
+    mirror(raw, ({ b, d }) => {
+      const torch = (x, y, z, e) => { d(x, y, z, 0.5, 0.7, 0.12, 'gilt'); d(x, y + 0.5, z + e, 0.14, 0.34, 0.14, 'flame'); };
+      // The foyer: round benches, and plinths whose statues went first
+      for (const [x, z] of [[-48, 9], [-62, 22], [-46, 24]]) { b(x, FOYER + 0.7, z, 4, 0.7, 1.4, 'velvet'); b(x, FOYER + 1.2, z, 4, 0.6, 0.3, 'gilt'); }
+      for (const [x, z] of [[-55, 12], [-44, 16.6], [-62, 28]]) { b(x, FOYER + 1.15, z, 1.5, 1.15, 1.5, 'marble'); d(x, FOYER + 1.25, z, 1.7, 0.16, 1.7, 'gilt'); d(x, FOYER + 2, z, 0.5, 0.75, 0.4, 'marble', { ry: x, rz: 0.12 }); }
+      // Between the blocks of seats: beams from the roof
+      for (const [x, z, w, l, h] of [[-32, 11, 4, 1, 0.9], [-20, 12, 1, 4, 1], [-8, 10.6, 4.6, 0.9, 0.9], [5, 12.4, 1, 4, 1]]) { const y = Math.max(0, FOYER * (1 - (x + 40) / 47)); b(x, y + h, z, w, h + 0.8, l, 'char'); d(x + 0.4, y + h + 0.3, z + 0.2, w * 0.7, 0.35, l * 0.7, 'char', { ry: 0.5, rz: 0.1 }); }
+      for (const x of [-30, -12, 4]) { b(x, 1.2 + Math.max(0, FOYER * (1 - (x + 40) / 47)), 26.6, 3.4, 2, 0.9, 'velvet'); } // under the balcony
+      // The stage: what was left standing after the last act
+      for (const [x, z, w, l, h, m] of [[28, 14, 3, 1.2, 1.1, 'wood'], [38, 7, 1.2, 4, 1.1, 'boards'], [42, 14, 3.4, 1.2, 1.2, 'wood'], [27, 24, 1.2, 3, 1.2, 'cloth'], [38, 25, 4, 1.2, 1, 'velvet']]) b(x, STAGE + h, z, w, h, l, m);
+      // The corridor along the side: trunks, racks of costumes, columns, and a few lamps still burning
+      for (const [x, z, w, l, h, m] of [[-24, 39, 3.4, 1.3, 1.1, 'wood'], [-12, 36, 1.3, 3.4, 1.2, 'velvet'], [-2, 41.6, 3.4, 1.3, 1.1, 'wood'], [10, 37, 1.3, 3.6, 1.2, 'cloth'], [28, 40, 4, 1.2, 1.2, 'wood'], [42, 38, 1.2, 4, 1.2, 'cloth'], [36, 44, 3, 1.2, 1, 'velvet']]) b(x, h, z, w, h, l, m);
+      for (const x of [-20, -4, 12]) { b(x, UP - 0.4, 38.4, 0.8, UP - 0.4, 0.8, 'gilt'); torch(x, 3.6, 37.94, -0.12); torch(x, 3.6, 38.86, 0.12); }
+      for (const [x, z, w, l] of [[-34, 40, 3.4, 1.2], [-6, 37, 1.2, 3.4], [8, 38, 3.4, 1.2], [36, 38, 1.2, 4]]) b(x, UP + 1.1, z, w, 1.1, l, 'velvet');
+      for (const x of [-30, -16, 0, 14, 26, 42]) { torch(x, 4, 48.9, -0.14); torch(x, UP + 3, 48.9, -0.14); torch(x, 4, 33.5, 0.14); }
+      for (const [x, z] of [[54, 22], [60, 38], [54, 42]]) { b(x, 1.2, z, 3, 1.2, 1.4, 'wood'); d(x, 4.4, z, 0.3, 0.3, 0.3, 'amber'); d(x, 23, z, 0.03, 18.6, 0.03, 'rubber'); }
+    });
+  }
+
+  const TEAM = [at(28, 0, 27.4, WEST), at(24, 0, 26, WEST), at(32, 0, 28, WEST)].map(S.start);
+  const FFA = [at(28, 0, 27.4, WEST), at(-47, FOYER, 11, EAST), at(48, 0, 21, NORTH), at(-27.6, UP, 14, EAST), at(6, 0, 28, WEST), at(24, 9.6, 20.4, NORTH)].map(S.start);
   TV.World.add('opera', {
-    name: 'The Opera', note: 'Burnt theatre with balconies, indoors', build, size: 1, edge: [50.2, 32.2, 19.4],
+    name: 'The Opera', note: 'Burnt theatre with balconies, indoors', build, size: 1.4, edge: [68.2, 49.2, 19.4],
     teams: [TEAM, across(TEAM)], ffa: [...FFA, ...across(FFA)],
-    lamps: [[36.6, 5.4, 14.6], [36.6, 5.4, -14.6], [-30.6, 6.4, 12], [-30.6, 6.4, -12]],
-    lights: [[-8, 11.6, 0, AMBER, 210, 40], [25, 11, 0, RED, 170, 34], [44, 8, 0, AMBER, 150, 34], [2, 4.4, 27, AMBER, 60, 30], [2, 4.4, -27, AMBER, 60, 30]],
-    mood: { hemi: 6, sky: 0xa99ba8, ground: 0x4a3e42, moon: 7.5, light: 0xc4d2ff, from: [-0.3, 0.88, 0.12], fog: [20, 115], view: [26, 12, 5], mid: [0.015, 0.012, 0.02], hor: [0.04, 0.03, 0.04] },
+    lamps: [[36.6, 5.4, 14.6], [36.6, 5.4, -14.6], [-30.6, 6.4, 12], [-30.6, 6.4, -12]].map(S.spot),
+    lights: [[-8, 11.6, 0, AMBER, 210, 40], [25, 11, 0, RED, 170, 34], [44, 8, 0, AMBER, 150, 34], [2, 4.4, 27, AMBER, 60, 30], [2, 4.4, -27, AMBER, 60, 30]].map(S.light),
+    mood: { hemi: 6, sky: 0xa99ba8, ground: 0x4a3e42, moon: 7.5, light: 0xc4d2ff, from: [-0.3, 0.88, 0.12], fog: [24, 155], view: [32, 12, 5], mid: [0.015, 0.012, 0.02], hor: [0.04, 0.03, 0.04] },
   });
 })();

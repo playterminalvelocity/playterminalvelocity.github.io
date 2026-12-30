@@ -237,10 +237,11 @@
     return t0;
   }
 
-  function raycast(o, d, max) {
+  // among: only these boxes, for a short ray when it is known which ones are around
+  function raycast(o, d, max, among = boxes) {
     let best = null;
     const info = {};
-    for (const b of boxes) {
+    for (const b of among) {
       const t = rayBox(o, d, b, best ? best.t : max, 0, info);
       if (t >= 0 && (!best || t < best.t)) best = { t, axis: info.axis, sign: info.sign };
     }
@@ -260,11 +261,11 @@
     return { x: tree.x - x / l * tree.r, y, z: tree.z - z / l * tree.r, t: Math.hypot(x / l * (l - tree.r), y - o.y, z / l * (l - tree.r)) };
   }
 
-  function canSee(a, b) {
+  function canSee(a, b, among) {
     const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
     const l = Math.hypot(d.x, d.y, d.z) || 1;
     d.x /= l; d.y /= l; d.z /= l;
-    return !raycast(a, d, l);
+    return !raycast(a, d, l, among);
   }
 
   // How far a camera that looks at `p` can back away from it: `max`, or until something is in the way, or beside it and in the picture

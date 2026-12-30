@@ -162,6 +162,24 @@
     const t = canvasTex(c); if (stretch) { t.repeat.set(4 / stretch[0], 4 / stretch[1]); t.offset.set(0.5, -stretch[2] / stretch[1]); } // as wide and high as this, in metres, from this height up
     return t;
   }
+  // Tent canvas: wide stripes, faded and dirty towards the bottom
+  function canvas() {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d'); g.fillStyle = '#8b8171'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#5b1219'; for (const x of [0, 128]) g.fillRect(x, 0, 64, 256);
+    for (let x = 0; x < 256; x += 64) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, 0, 2, 256); }
+    for (let i = 0; i < 26; i++) { const x = Math.random() * 256, l = 60 + Math.random() * 190, q = g.createLinearGradient(0, 256 - l, 0, 256); q.addColorStop(0, 'rgba(14,10,8,0)'); q.addColorStop(1, 'rgba(14,10,8,.32)'); g.fillStyle = q; g.fillRect(x, 256 - l, 6 + Math.random() * 26, l); }
+    for (let i = 0; i < 1600; i++) { g.fillStyle = Math.random() < 0.4 ? 'rgba(255,240,220,.05)' : 'rgba(0,0,0,.12)'; g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 1 + Math.random() * 4); }
+    return canvasTex(c);
+  }
+  // Old mirrors. They reflect nothing in particular: a dark room, streaks of light, cracks
+  function mirrors() {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d'), sky = g.createLinearGradient(0, 0, 0, 512); sky.addColorStop(0, '#2c313c'); sky.addColorStop(0.55, '#59606e'); sky.addColorStop(1, '#1d2028'); g.fillStyle = sky; g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 7; i++) { const x = Math.random() * 512, w = 12 + Math.random() * 50; g.fillStyle = `rgba(200,212,235,${0.05 + Math.random() * 0.13})`; for (const o of [-512, 0, 512]) { g.beginPath(); g.moveTo(x + o, 512); g.lineTo(x + o + w, 512); g.lineTo(x + o + w + 190, 0); g.lineTo(x + o + 190, 0); g.fill(); } }
+    for (let n = 0; n < 3; n++) { const x = 60 + Math.random() * 390, y = 60 + Math.random() * 390; for (let i = 0; i < 9; i++) { let a = i / 9 * 6.28 + Math.random() * 0.5, X = x, Y = y; g.strokeStyle = 'rgba(8,9,12,.75)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(X, Y); for (let k = 0; k < 4; k++) { a += Math.random() * 0.5 - 0.25; X += Math.cos(a) * 26; Y += Math.sin(a) * 26; g.lineTo(X, Y); } g.stroke(); } }
+    for (const x of [0, 256]) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x, 0, 4, 512); }
+    return canvasTex(c);
+  }
   // Light lying on wet ground, soft at the edges
   function pools(list, mat) {
     const geo = new T.BufferGeometry(), p = [], u = [], idx = [];
@@ -276,6 +294,8 @@
       server: skin(null, { ...racks(), emissive: 0xffffff, emissiveIntensity: 2.6 }), frost: skin(tiled('#5a616b', 3, '#2a2e35', 0.05)), pipe: lam('#5d646e', true),
       velvet: flat(0x4a0b14), scene: skin(backdrop()), backdrop: skin(backdrop(1350, [22.4, 8.4, 6])), char: skin(slats('#2d2520', 9, false, 0.45)), boards: skin(slats('#5a4030', 14, false, 0.4)), gilt: lam('#6d5630', true), paper: lam('#47262b'),
       clinic: skin(tiled('#66706d', 8, '#39403e', 0.07)), lino: skin(tiled('#4b5452', 4, '#343b39', 0.08)), sheet: flat(0x7f8a88, { side: T.DoubleSide }),
+      // The fairground
+      paneA: hot(0.95, 0.42, 0.13), tent: skin(canvas(), { side: T.DoubleSide }), velvet2: flat(0x4a0b14, { side: T.DoubleSide }), mirror: new T.MeshPhongMaterial({ map: mirrors(), specular: 0x9aa8c8, shininess: 70 }), turf: skin(grit('#5b5b57'), { vertexColors: true }),
     });
     steady = Object.fromEntries(['mains', 'lit', 'tube'].map((k) => [k, worldMats[k].color.clone()]));
     for (let i = 0; i < 5; i++) { const l = new T.PointLight(0xffffff, 0, 20, 2); scene.add(l); roomLights.push(l); }
@@ -323,6 +343,7 @@
     const groups = new Map(), put = (b, solid) => { const key = `${b.kind}${solid ? '' : '+'}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(b); };
     for (const b of TV.World.boxes) if (b.kind) put(asBox(b), true); // the others have a shape of their own
     if (TV.World.land) place.add(mood.winter ? TV.Winter.build(moonDir, mood.hor, mats) : TV.Ground.build());
+    if (!mood.winter && TV.World.props.length) for (const m of TV.Shapes.build(T, TV.World.props, mats)) place.add(m);
     for (const b of TV.World.decor) put(b, false);
     for (const [key, list] of groups) place.add(key.startsWith('sheen') ? pools(list, mats[list[0].kind]) : key === 'rock+' ? boulders(list, mats.rock) : merge(list, mats[list[0].kind], !key.endsWith('+')));
     for (const s of TV.World.signs) place.add(lettering(s));
@@ -358,7 +379,7 @@
   }
 
   // Neon letters. Dead ones are only just readable, and live ones may have lost a letter.
-  const TONES = { red: [3.1, 0.14, 0.24], violet: [1.5, 0.35, 3.3], cold: [0.62, 0.74, 1.1], dead: [0.1, 0.1, 0.115] };
+  const TONES = { red: [3.1, 0.14, 0.24], violet: [1.5, 0.35, 3.3], cold: [0.62, 0.74, 1.1], amber: [2.3, 1.05, 0.32], dead: [0.1, 0.1, 0.115] };
   function lettering({ text, x, y, z, ry, size, tone }) {
     const c = document.createElement('canvas'), g = c.getContext('2d'), font = '700 96px "Chakra Petch", Consolas, monospace';
     g.font = font;
@@ -1698,7 +1719,7 @@
     if (!edging) edge({}, false);
     show(new T.Mesh(box, edging));
     for (const o of [...TV.Winter.samples(), ...TV.Ground.samples(), ...TV.Wings.samples()]) show(o);
-    for (const k of ['sand', 'server', 'wet', 'glass', 'sheet', 'steel', 'sheenR']) { const g = new T.PlaneGeometry(0.1, 0.1); g.setAttribute('color', new T.Float32BufferAttribute(new Array(12).fill(1), 3)); const m = new T.Mesh(g, worldMats[k]); m.receiveShadow = true; show(m); }
+    for (const k of ['sand', 'server', 'wet', 'glass', 'sheet', 'tent', 'steel', 'sheenR']) { const g = new T.PlaneGeometry(0.1, 0.1); g.setAttribute('color', new T.Float32BufferAttribute(new Array(12).fill(1), 3)); const m = new T.Mesh(g, worldMats[k]); m.receiveShadow = true; show(m); }
     const painted = TV.Weapons.paint(TV.Avatars.pistol(), 'blank');
     hands.add(painted); for (const root of [gunRig, hookRig, swordRig, painted]) getReady({ root }, hands, handCam); hands.remove(painted);
     warm = 3;

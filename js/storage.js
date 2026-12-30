@@ -1,11 +1,14 @@
-// Cold Storage: a hall full of machines that nobody switched off. Tight rows on the floor, for whoever likes it close, and catwalks
+// Cold Storage: a hall full of machines that nobody switched off. High and low rows on the floor, for whoever likes it close, and catwalks
 // above them, for whoever likes to see it coming. The tops of the racks are a third way through.
 (() => {
-  const { both, kit, at, turned, EAST, NORTH, SOUTH, COLD, RED, VIOLET } = TV.Draft, PI = Math.PI;
+  const { both, kit, stretch, sides, at, turned, EAST, NORTH, SOUTH, COLD, RED, VIOLET } = TV.Draft, PI = Math.PI;
   const X = 60, Z = 38, TOP = 15, WALK = 7.2, RACK = 4.5; // half the hall, its roof, the catwalks, the racks
 
-  function build(raw) {
-    const c = kit(raw);
+  // Drawn small, then pulled apart: wider aisles, and room to see down them
+  const S = stretch(sides([[11.4, 5], [20.6, 3], [27.5, 5], [31.3, 2], [41.6, 5]]), sides([[8.3, 4], [17.8, 3], [22.9, 5], [26.9, 2]]));
+
+  function build(bare) {
+    const raw = S.wrap(bare), c = kit(raw);
     c.b(0, 0, 0, X * 2 + 2, 1, Z * 2 + 2, 'frost'); c.b(0, TOP + 1, 0, X * 2 + 2, 1, Z * 2 + 2, 'dark');
     let n = 0;
     both(raw, (k) => {
@@ -15,12 +18,13 @@
       for (const y of [9.6, 10.6, 11.8]) d(0, y, Z - 0.9, X * 2, 0.5, 0.5, y > 11 ? 'steel' : 'pipe');
 
       // Rows of machines. In one quarter they run along the hall, in the next across it
-      const rack = (x, z, flat, long) => {
+      const rack = (x, z, flat, long, low) => {
+        const RACK = low ? 1.25 : 4.5; // half of them are only waist high, so that there is something to see
         b(x, RACK, z, flat ? long : 1.3, RACK, flat ? 1.3 : long, 'server'); d(x, RACK + 0.02, z, (flat ? long : 1.3) + 0.06, 0.12, (flat ? 1.3 : long) + 0.06, 'dark'); d(x, 0.14, z, (flat ? long : 1.3) + 0.08, 0.14, (flat ? 1.3 : long) + 0.08, 'dark');
-        for (const e of [-1, 1]) d(x + (flat ? e * (long / 2 + 0.02) : 0), 3.9, z + (flat ? 0 : e * (long / 2 + 0.02)), flat ? 0.04 : 0.5, 0.1, flat ? 0.5 : 0.04, (Math.round(x + z) + (e > 0 ? 1 : 0)) % 4 ? 'cold' : 'red');
+        for (const e of [-1, 1]) d(x + (flat ? e * (long / 2 + 0.02) : 0), RACK - 0.6, z + (flat ? 0 : e * (long / 2 + 0.02)), flat ? 0.04 : 0.5, 0.1, flat ? 0.5 : 0.04, (Math.round(x + z) + (e > 0 ? 1 : 0)) % 4 ? 'cold' : 'red');
       };
-      for (const z of [10.6, 14.8, 25.8, 30]) { rack(-35.4, z, true, 11.4); if (z !== 14.8) rack(-19.6, z, true, 11.4); else { rack(-21.8, z, true, 7); } }
-      for (const x of [13.6, 17.8, 22, 30.4, 34.6, 38.8]) { rack(x, 13, false, 8); if (x !== 22 && x !== 34.6) rack(x, 28.6, false, 9); else rack(x, 30.6, false, 5); }
+      for (const z of [10.6, 14.8, 25.8, 30]) { const low = z === 10.6 || z === 30; rack(-35.4, z, true, 11.4, low); if (z !== 14.8) rack(-19.6, z, true, 11.4, !low); else rack(-21.8, z, true, 7); }
+      for (const x of [13.6, 17.8, 22, 30.4, 34.6, 38.8]) { rack(x, 13, false, 8, x === 17.8 || x === 30.4 || x === 38.8); if (x !== 22 && x !== 34.6) rack(x, 28.6, false, 9, x === 13.6 || x === 30.4); else rack(x, 30.6, false, 5); }
       // One that fell against its neighbour's foot
       b(-14.6, 1.4, 14.8, 4.4, 1.4, 2, 'server'); d(-14.6, 1.46, 14.8, 4.5, 0.1, 2.1, 'dark');
       for (const [x, z, a, e] of [[-27.5, 12.7, 26, 0.24], [-27.5, 27.9, 26, 0.24], [26.2, 21, 0.24, 26]]) for (const o of [-0.3, 0, 0.3]) d(x + (a < 1 ? o : 0), 5.6 + o * 0.3, z + (a < 1 ? 0 : o), a, 0.12, e, o ? 'rubber' : 'steel'); // cables
@@ -43,8 +47,8 @@
 
       // Coolers down the main aisle, and what somebody was unpacking when they left
       const cooler = (x, z) => { b(x, 3.1, z, 5, 3.1, 2.6, 'pipe'); for (const e of [-1.2, 1.2]) { d(x + e, 2.6, z - 1.33, 1.9, 1.9, 0.06, 'rubber'); d(x + e, 2.6, z + 1.33, 1.9, 1.9, 0.06, 'rubber'); for (const a of [0, 0.79, 1.57, 2.36]) for (const q of [-1, 1]) d(x + e, 1.74, z + q * 1.37, 1.7, 0.18, 0.03, 'steel', { rz: a }); } d(x, 3.14, z, 5.1, 0.1, 2.7, 'dark'); b(x, TOP, z, 0.9, TOP - 3.1, 0.9, 'pipe'); };
-      cooler(-16, 5.4); cooler(-34, 5.2); cooler(16.6, 5.2); b(-24.6, 1.2, 6.2, 2.4, 1.2, 1.6, 'wood'); b(43.6, 1.3, 12, 2, 1.3, 4, 'wood'); b(-43, 1.2, 28, 3, 1.2, 2, 'wood'); b(-43.4, 2.2, 28.2, 1.6, 1, 1.4, 'wood'); b(44.4, 2.6, 31, 2.6, 2.6, 6, 'container2'); b(51, 1.2, 24, 5, 1.2, 1.4, 'dark'); b(52, 2.6, 14, 2.6, 2.6, 5, 'container'); b(-52.6, 2.6, 31, 6, 2.6, 2.6, 'container2');
-      b(6, 1.1, 27, 5, 1.1, 1.2, 'dark'); b(-8, 2.4, 33, 2.4, 2.4, 3, 'pipe'); b(6.4, 2.4, 14.4, 2.4, 2.4, 3.4, 'pipe');
+      cooler(-16, 5.4); cooler(-34, 5.2); cooler(16.6, 5.2); b(-24.6, 1.2, 6.2, 2.4, 1.2, 1.6, 'wood'); b(43.6, 1.3, 12, 2, 1.3, 4, 'wood'); b(-43.4, 1.2, 28.2, 3, 1.2, 2, 'wood'); b(-43.8, 2.2, 28.4, 1.6, 1, 1.4, 'wood'); b(44.4, 2.6, 31, 2.6, 2.6, 6, 'container2'); b(51, 1.2, 24.4, 5, 1.2, 1.4, 'dark'); b(52, 2.6, 14, 2.6, 2.6, 5, 'container'); b(-52.6, 2.6, 31, 6, 2.6, 2.6, 'container2');
+      b(6, 1.1, 27.7, 5, 1.1, 1.2, 'dark'); b(-8, 2.4, 33, 2.4, 2.4, 3, 'pipe'); b(6.4, 2.4, 14.4, 2.4, 2.4, 3.4, 'pipe');
       // Beams under the roof
       for (const x of [-40, -20]) b(x, 13, 0, 0.7, 0.8, Z * 2, 'steel'); for (const z of [12.6, 28]) b(0, 12.1, z, X * 2, 0.35, 1, 'steel');
       for (let x = -50; x <= 50; x += 20) for (const z of [4, 24]) d(x, 13.9, z, 7, 0.08, 0.26, (x + z) % 3 ? 'dim' : 'cold');
@@ -57,13 +61,13 @@
     for (const a of [-1, 1]) for (const e of [-1, 1]) { c.d(a * 1.9, TOP, e * 4.3, 0.26, TOP, 0.26, 'rubber'); c.d(a * 4.3, TOP, e * 1.9, 0.26, TOP, 0.26, 'rubber'); }
   }
 
-  const TEAM = [at(-56, 0, 0, EAST), at(-56, 0, 3, EAST), at(-56, 0, -3, EAST)];
-  const FFA = [at(-56, 0, 0, EAST), at(-56, 0, 34, EAST), at(-28, 0, 34.6, EAST), at(10, 0, 34.6, NORTH), at(-52, 5.3, 1, EAST), at(48, 0, 34, NORTH)];
+  const TEAM = [at(-56, 0, 0, EAST), at(-56, 0, 3, EAST), at(-56, 0, -3, EAST)].map(S.start);
+  const FFA = [at(-56, 0, 0, EAST), at(-56, 0, 34, EAST), at(-28, 0, 34.6, EAST), at(10, 0, 34.6, NORTH), at(-52, 5.3, 1, EAST), at(48, 0, 34, NORTH)].map(S.start);
   TV.World.add('storage', {
-    name: 'Cold Storage', note: 'Server hall with catwalks, indoors', build, size: 1.1, edge: [60.2, 38.2],
+    name: 'Cold Storage', note: 'Server hall with catwalks, indoors', build, size: 1.5, edge: [80.2, 52.2],
     teams: [TEAM, turned(TEAM)], ffa: [...FFA, ...turned(FFA)],
-    lamps: [[-44.3, 5.6, 9], [44.3, 5.6, -9], [-46.2, 8.2, 21.9], [46.2, 8.2, -21.9]],
-    lights: [[0, 5.6, 9.8, RED, 120, 32], [0, 5.6, -9.8, RED, 120, 32], [-28, 11, 22, COLD, 210, 44], [28, 11, -22, COLD, 210, 44], [0, 13, 0, VIOLET, 60, 26]],
-    mood: { hemi: 5.2, sky: 0x86a2c8, ground: 0x36404e, moon: 0, fog: [18, 125], view: [30, 11, 3], mid: [0.014, 0.02, 0.03], hor: [0.034, 0.05, 0.072] },
+    lamps: [[-44.3, 5.6, 9], [44.3, 5.6, -9], [-46.2, 8.2, 21.9], [46.2, 8.2, -21.9]].map(S.spot),
+    lights: [[0, 5.6, 9.8, RED, 120, 32], [0, 5.6, -9.8, RED, 120, 32], [-28, 11, 22, COLD, 210, 44], [28, 11, -22, COLD, 210, 44], [0, 13, 0, VIOLET, 60, 26]].map(S.light),
+    mood: { hemi: 5.2, sky: 0x86a2c8, ground: 0x36404e, moon: 0, fog: [22, 165], view: [40, 11, 3], mid: [0.014, 0.02, 0.03], hor: [0.034, 0.05, 0.072] },
   });
 })();

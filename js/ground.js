@@ -33,21 +33,22 @@
     rain.frustumCulled = false; rain.visible = false; scene.add(rain);
   }
 
-  // How each kind of ground looks. y: height, s: how steep, r: from 0 to 1, by chance
+  // How each kind of ground looks. y: height, s: how steep, r: from 0 to 1, by chance. x, z: where, and D: what the map says about it
   const PAINT = {
     sand: (y, s, r) => { const wet = TV.clamp((0.35 - y) / 0.9, 0, 1), k = (0.95 + r * 0.14) * (1 - wet * 0.55) * (1 - Math.min(0.35, s * 0.4)); return [k, k * 1.01, k * (1.02 + wet * 0.12)]; },
+    park: (y, s, r, x, z, D) => { const m = D.worn(x, z), wet = TV.clamp((-0.5 - y) / 0.9, 0, 1), k = (0.82 + r * 0.3) * (1 - wet * 0.6) * (1 - Math.min(0.3, s * 0.4)); return [k * (0.5 + m * 0.33), k * (0.56 + m * 0.13), k * (0.34 + m * 0.25)]; }, // dead grass, and mud where people walked
   };
   function build() {
-    const L = W.land, paint = PAINT[W.maps[W.map].land.paint], N = L.n + 1, h = L.h, p = new Float32Array(N * N * 3), n = new Float32Array(N * N * 3), c = new Float32Array(N * N * 3), u = new Float32Array(N * N * 2), idx = [];
+    const L = W.land, D = W.maps[W.map].land, paint = PAINT[D.paint], N = L.n + 1, h = L.h, p = new Float32Array(N * N * 3), n = new Float32Array(N * N * 3), c = new Float32Array(N * N * 3), u = new Float32Array(N * N * 2), idx = [];
     for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) {
       const x = i * L.step - L.half, z = j * L.step - L.half, gx = (h[k + (i < L.n ? 1 : 0)] - h[k - (i ? 1 : 0)]) / 2, gz = (h[k + (j < L.n ? N : 0)] - h[k - (j ? N : 0)]) / 2, l = Math.hypot(gx, gz, 1);
-      p.set([x, h[k], z], k * 3); n.set([-gx / l, 1 / l, -gz / l], k * 3); u.set([x / 6, z / 6], k * 2); c.set(paint(h[k], Math.hypot(gx, gz), Math.random()), k * 3);
+      p.set([x, h[k], z], k * 3); n.set([-gx / l, 1 / l, -gz / l], k * 3); u.set([x / 6, z / 6], k * 2); c.set(paint(h[k], Math.hypot(gx, gz), Math.random(), x, z, D), k * 3);
       if (i < L.n && j < L.n) idx.push(k, k + N, k + 1, k + 1, k + N, k + N + 1);
     }
     const g = new T.BufferGeometry();
     for (const [name, a, size] of [['position', p, 3], ['normal', n, 3], ['color', c, 3], ['uv', u, 2]]) g.setAttribute(name, new T.BufferAttribute(a, size));
     g.setIndex(idx);
-    const m = new T.Mesh(g, mats.sand); m.receiveShadow = true;
+    const m = new T.Mesh(g, mats[D.mat || 'sand']); m.receiveShadow = true;
     return m;
   }
 

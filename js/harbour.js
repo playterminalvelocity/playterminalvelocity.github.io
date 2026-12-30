@@ -2,13 +2,13 @@
 // holds to run through. The sand is open ground (see world.js), drawn by ground.js, and the water all round is past the edge.
 (() => {
   const { both, kit, at, turned, even, noise, soft, mix, dice, EAST, NORTH, SOUTH, COLD, RED, AMBER } = TV.Draft, PI = Math.PI;
-  const SEA = -0.55, SHIP = [-8, 21]; // how high the water stands, and the middle of the first ship. The other lies at the far end, turned round
+  const SEA = -0.55, SHIP = [-10, 30]; // how high the water stands, and the middle of the first ship. The other lies at the far end, turned round
   const DECK = 8.4;
 
   // ---------- The beach ----------
-  const POOLS = [[-22, -2, 6], [-52, 22, 6], [-6, 36, 7], [30, -30, 5], [16, 9, 4.5]]; // water the tide left: [x, z, how wide]
-  const BARS = [[76, 14, 8], [18, 62, 8], [-40, 60, 6]]; // sandbanks out in the sea, for the brave
-  const shore = (x, z) => { const u = Math.max(0, Math.abs(x) - 44), v = Math.max(0, Math.abs(z) - 28); return Math.hypot(u, v) - 16.5 + even(x, z, 11) * 1.2; }; // less than 0 is on the beach
+  const POOLS = [[-28, -3, 7], [-68, 28, 7], [-8, 48, 8], [40, -42, 7], [22, 12, 5.5]]; // water the tide left: [x, z, how wide]
+  const BARS = [[95, 18, 8], [24, 78, 8], [-52, 76, 6]]; // sandbanks out in the sea, for the brave
+  const shore = (x, z) => { const u = Math.max(0, Math.abs(x) - 62), v = Math.max(0, Math.abs(z) - 43); return Math.hypot(u, v) - 16.5 + even(x, z, 11) * 1.2; }; // less than 0 is on the beach
   function height(x, z) {
     let h = 0.42 + even(x, z, 19) * 0.75 + even(x, z, 6) * 0.14;
     const out = shore(x, z);
@@ -78,10 +78,10 @@
       ship(k, n++ ? 'MERCY' : 'ORPHEUS');
       // Containers that came off the decks. [x, z, long, along x?, top, material]
       const crate = (x, z, long, flat, top, kind) => { k.b(x, top, z, flat ? long : 2.6, top > 3 ? 2.6 : top + 1.6, flat ? 2.6 : long, kind); k.d(x, top + 0.02, z, flat ? long + 0.08 : 2.68, 0.14, flat ? 2.68 : long + 0.08, 'rust'); };
-      crate(-45, 4.5, 12, false, 2.5, 'container'); crate(-45, 2.4, 6.2, false, 5.1, 'container2'); crate(-41.6, 7.4, 6.2, false, 2.3, 'container2');
-      crate(-52, -13, 6.2, true, 2.4, 'container2'); crate(-29, -4.6, 6.2, true, 2.2, 'container'); crate(-47, -24, 12, true, 2.5, 'container'); crate(-45, -24, 6.2, true, 5.1, 'container2'); crate(-31, 34, 12, true, 2.3, 'container2'); crate(6, 33, 6.2, false, 2.2, 'container'); crate(33, 27, 6.2, true, 2.5, 'container');
+      crate(-60, 7, 12, false, 2.5, 'container'); crate(-60, 4.9, 6.2, false, 5.1, 'container2'); crate(-56.6, 9.9, 6.2, false, 2.3, 'container2');
+      crate(-68, -19, 6.2, true, 2.4, 'container2'); crate(-38, -4.6, 6.2, true, 1.5, 'container'); crate(-60, -36, 12, true, 2.5, 'container'); crate(-58, -36, 6.2, true, 5.1, 'container2'); crate(-42, 48, 12, true, 2.3, 'container2'); crate(8, 47, 6.2, false, 2.2, 'container'); crate(46, 40, 6.2, true, 2.5, 'container'); crate(34, 17, 6.2, false, 1.5, 'container2');
       // The crane: four legs, a platform and an arm out over the middle
-      const X = -35, Z = -13;
+      const X = -46, Z = -17;
       for (const a of [-3, 3]) for (const e of [-3, 3]) { k.b(X + a, 19, Z + e, 0.8, 21, 0.8, 'rust'); }
       for (const y of [5.5, 11, 16.5]) for (const s of [-3, 3]) { k.d(X, y, Z + s, 6, 0.3, 0.3, 'rust'); k.d(X + s, y, Z, 0.3, 0.3, 6, 'rust'); k.d(X, y + 2.9, Z + s, 7.9, 0.2, 0.2, 'rust', { rz: 0.72 * Math.sign(s) }); }
       k.slab(X - 3.8, Z - 3.8, X + 3.8, Z + 3.8, 6.2, 0.35, 'steel', [[X - 1.4, Z - 1.4, X + 1.4, Z + 1.4]]);
@@ -90,13 +90,18 @@
       for (let i = 0; i < 9; i++) k.d(X + 5 + i * 3, 22.7, Z + 2, 2.6, 0.16, 0.16, 'rust', { rz: i % 2 ? 0.72 : -0.72 }); k.d(X + 17, 23.6, Z + 2, 26, 0.2, 0.2, 'rust');
       k.d(X + 28, 20, Z + 2, 0.1, 9, 0.1, 'rubber'); k.b(X + 28, 11, Z + 2, 1.4, 1.6, 1.4, 'hullred'); k.d(X + 32, 21.2, Z + 2, 0.25, 0.25, 0.25, 'red'); // its hook
       // Nets, posts and an anchor
-      for (let i = 0; i < 6; i++) k.b(-56 + i * 0.2, 1.9 - (i % 3) * 0.35, -2 - i * 3.4, 0.36, 3.4, 0.36, 'wood');
-      k.b(28, 2.6, 5, 0.6, 4, 0.7, 'rust'); k.d(28, 1.2, 5, 0.5, 0.6, 3.6, 'rust', { rx: 0.18 }); k.d(28, 2.7, 5, 0.4, 0.4, 1.8, 'rust');
-      for (let i = 0; i < 13; i++) k.d(27 - i * 0.62, ground(k.fx * (27 - i * 0.62), k.fz * (6 + i * 0.28)) + 0.16, 6 + i * 0.28, 0.56, 0.18, i % 2 ? 0.34 : 0.14, 'rust', { ry: -0.42 }); // its chain
-      for (const [text, x, z, ry] of [['TIDE TURNS', -60, 9, PI / 2], ['THEY SEE YOU', -22, 44.5, PI]]) { const y = ground(x * k.fx, z * k.fz); k.b(x, 4.6, z, ry === PI ? 7.6 : 0.24, 1.6, ry === PI ? 0.24 : 7.6, 'wood'); for (const e of [-2.8, 2.8]) k.b(x + (ry === PI ? e : 0), 4.4, z + (ry === PI ? 0 : e), 0.3, 5 - y, 0.3, 'wood'); k.s(text, x + (ry === PI ? 0 : 0.14), 3.8, z - (ry === PI ? 0.14 : 0), ry, 0.86, 'red'); }
+      for (let i = 0; i < 6; i++) k.b(-72 + i * 0.2, 1.9 - (i % 3) * 0.35, -4 - i * 3.4, 0.36, 3.4, 0.36, 'wood');
+      k.b(38, 2.6, 6, 0.6, 4, 0.7, 'rust'); k.d(38, 1.2, 6, 0.5, 0.6, 3.6, 'rust', { rx: 0.18 }); k.d(38, 2.7, 6, 0.4, 0.4, 1.8, 'rust');
+      for (let i = 0; i < 13; i++) k.d(37 - i * 0.62, ground(k.fx * (37 - i * 0.62), k.fz * (7 + i * 0.28)) + 0.16, 7 + i * 0.28, 0.56, 0.18, i % 2 ? 0.34 : 0.14, 'rust', { ry: -0.42 }); // its chain
+      for (const [text, x, z, ry] of [['TIDE TURNS', -77, 14, PI / 2], ['THEY SEE YOU', -28, 59.5, PI]]) { const y = ground(x * k.fx, z * k.fz); k.b(x, 4.6, z, ry === PI ? 7.6 : 0.24, 1.6, ry === PI ? 0.24 : 7.6, 'wood'); for (const e of [-2.8, 2.8]) k.b(x + (ry === PI ? e : 0), 4.4, z + (ry === PI ? 0 : e), 0.3, 5 - y, 0.3, 'wood'); k.s(text, x + (ry === PI ? 0 : 0.14), 3.8, z - (ry === PI ? 0.14 : 0), ry, 0.86, 'red'); }
       // Rocks along the water, and a wreck too far out to reach
-      for (let i = 0; i < 26; i++) { const a = R() * 6.28, x = Math.cos(a) * 60, z = Math.sin(a) * 46, h = 0.8 + R() * 1.6, w = 1.4 + R() * 2.4; if (shore(x, z) < 0.5) continue; const y = ground(x * k.fx, z * k.fz); k.d(x, y + h, z, w, h + 0.8, w * 0.8, 'rock', { ry: R() * 3, rx: R() * 0.3, rz: R() * 0.3 }); }
-      k.d(-112, 9, 48, 14, 12, 46, 'dark', { rz: 0.12 }); k.d(-112, 16, 62, 9, 8, 9, 'dark', { rz: 0.12 }); k.d(-112, 24, 40, 0.8, 18, 0.8, 'dark', { rz: 0.12 });
+      for (let i = 0; i < 34; i++) { const a = R() * 6.28, x = Math.cos(a) * 79, z = Math.sin(a) * 61, h = 0.8 + R() * 1.6, w = 1.4 + R() * 2.4; if (shore(x, z) < 0.5) continue; const y = ground(x * k.fx, z * k.fz); k.d(x, y + h, z, w, h + 0.8, w * 0.8, 'rock', { ry: R() * 3, rx: R() * 0.3, rz: R() * 0.3 }); }
+      k.d(-136, 9, 60, 14, 12, 46, 'dark', { rz: 0.12 }); k.d(-136, 16, 74, 9, 8, 9, 'dark', { rz: 0.12 }); k.d(-136, 24, 52, 0.8, 18, 0.8, 'dark', { rz: 0.12 });
+      // Out on the open sand: lifeboats keel up, and plates off a hull. Low enough to shoot over, high enough to duck behind
+      for (const [x, z, flat] of [[-26, 9, true], [-50, 14, false], [-17, -9, false], [-34, -27, true], [30, 27, false], [-70, 3, true], [56, 26, true]]) {
+        const y = ground(x * k.fx, z * k.fz), long = 6.4; k.b(x, y + 0.9, z, flat ? long : 2.2, 1.5, flat ? 2.2 : long, 'wood'); k.b(x, y + 1.25, z, flat ? long * 0.8 : 1.3, 0.4, flat ? 1.3 : long * 0.8, 'hullpale'); k.d(x, y + 1.42, z, flat ? long * 0.9 : 0.2, 0.2, flat ? 0.2 : long * 0.9, 'rust');
+      }
+      for (const [x, z, w, l, h] of [[-38, 15, 0.5, 7, 2.4], [-22, -20, 7, 0.5, 2.1], [-56, -9, 0.5, 6, 2.3], [20, 24, 6, 0.5, 2]]) { const y = ground(x * k.fx, z * k.fz); k.b(x, y + h, z, w, h + 1, l, 'hullred'); k.d(x, y + h + 0.05, z, w + 0.1, 0.1, l + 0.1, 'rust'); }
     });
     // In the middle: the bones of a third ship. Ribs to run between, and the boiler nobody could carry off
     c.b(0, 0.9, 0, 46, 1.4, 0.9, 'rust');
@@ -108,15 +113,14 @@
     c.b(0, 4.8, 0, 6.4, 5.4, 4.4, 'rust'); c.b(0, 5.7, 0, 5.2, 0.9, 2.6, 'rust'); for (const s of [-1, 1]) { c.d(s * 1.8, 4.9, 0, 0.35, 5, 4.56, 'dark'); c.d(s * 3.24, 2.9, 0, 0.1, 1.5, 1.5, 'dark'); c.d(s * 3.3, 2.5, 0, 0.05, 0.5, 0.8, 'red'); c.b(s * 1.2, 7.4, 0, 0.9, 1.8, 0.9, 'dark'); }
   }
 
-  const FFA = [at(-56, height(-56, 8), 8, EAST), at(-18, height(-18, -36), -36, SOUTH), at(-36, height(-36, 26) , 38, EAST), at(-50, height(-50, -19), -19, EAST), at(-10, DECK, 21, EAST), at(12, height(12, 38), 38, NORTH)];
-  FFA[2].y = height(-36, 38) + 0.02;
-  const TEAM = [[-56, 0], [-55, 5], [-55, -5]].map(([x, z]) => at(x, height(x, z), z, EAST));
+  const FFA = [at(-74, height(-74, 11), 11, EAST), at(-24, height(-24, -49), -49, SOUTH), at(-48, height(-48, 53), 53, EAST), at(-66, height(-66, -27), -27, EAST), at(-12, DECK, 30, EAST), at(16, height(16, 53), 53, NORTH)];
+  const TEAM = [[-75, 0], [-74, 5], [-74, -5]].map(([x, z]) => at(x, height(x, z), z, EAST));
   TV.World.add('harbour', {
-    name: 'Low Tide', note: 'Ship graveyard on black sand, open air', build, size: 1.22, edge: [66, 50, 27], past: (x, z) => shore(x, z) > 5,
-    land: { height, half: 104, paint: 'sand' },
+    name: 'Low Tide', note: 'Ship graveyard on black sand, open air', build, size: 1.55, edge: [84, 65, 27], past: (x, z) => shore(x, z) > 5,
+    land: { height, half: 128, paint: 'sand' },
     teams: [TEAM, turned(TEAM)], ffa: [...FFA, ...turned(FFA)],
-    lamps: [[-35, 21.4, -13], [35, 21.4, 13], [-33.4, 13.4, 23], [33.4, 13.4, -23]],
-    lights: [[-31.8, 11.4, 21, AMBER, 40, 18], [31.8, 11.4, -21, AMBER, 40, 18], [-12, 6, 21, COLD, 60, 22], [12, 6, -21, COLD, 60, 22], [0, 3, 0, RED, 50, 18]],
-    mood: { hemi: 4.6, sky: 0x86a3b2, ground: 0x2a3238, moon: 5.4, light: 0xcfe2ee, from: [-0.62, 0.5, 0.42], fog: [22, 165], view: [66, 26, 2], zen: [0.003, 0.006, 0.009], mid: [0.012, 0.022, 0.029], hor: [0.034, 0.054, 0.064], stars: 0.8, sea: SEA },
+    lamps: [[-46, 21.4, -17], [46, 21.4, 17], [-35.4, 13.4, 32], [35.4, 13.4, -32]],
+    lights: [[-33.8, 11.4, 30, AMBER, 40, 18], [33.8, 11.4, -30, AMBER, 40, 18], [-14, 6, 30, COLD, 60, 22], [14, 6, -30, COLD, 60, 22], [0, 3, 0, RED, 50, 18]],
+    mood: { hemi: 4.6, sky: 0x86a3b2, ground: 0x2a3238, moon: 5.4, light: 0xcfe2ee, from: [-0.62, 0.5, 0.42], fog: [26, 205], view: [80, 28, 2], zen: [0.003, 0.006, 0.009], mid: [0.012, 0.022, 0.029], hor: [0.034, 0.054, 0.064], stars: 0.8, sea: SEA },
   });
 })();

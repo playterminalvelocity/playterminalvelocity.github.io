@@ -67,7 +67,12 @@
     link() {
       const { k, x, y, z, nx, nz, first } = this, from = [], to = [], cost = [], kind = [];
       const add = (a, b, c, t) => { from.push(a); to.push(b); cost.push(c); kind.push(t); };
-      const reach = Math.floor(6.5 / k);
+      const reach = Math.floor(6.5 / k), BLOCK = 8, blocks = new Map();
+      const around = (px, pz) => { // the boxes a jump from here could meet
+        const u = Math.floor(px / BLOCK), v = Math.floor(pz / BLOCK), id = u * 1000 + v;
+        if (!blocks.has(id)) blocks.set(id, W.boxes.filter((b) => b.x1 > u * BLOCK - 7 && b.x0 < (u + 1) * BLOCK + 7 && b.z1 > v * BLOCK - 7 && b.z0 < (v + 1) * BLOCK + 7));
+        return blocks.get(id);
+      };
       for (let j = 0, c = 0; j < nz; j++) for (let i = 0; i < nx; i++, c++) for (let a = first[c]; a < first[c + 1]; a++) {
         for (const [dx, dz] of AROUND) {
           const i2 = i + dx, j2 = j + dz, long = Math.hypot(dx, dz) * k;
@@ -96,7 +101,7 @@
               if (far <= M.runSpeed * air - 0.6) b = q;
             }
             if (b < 0) continue;
-            const see = (h) => W.canSee({ x: x[a], y: y[a] + h, z: z[a] }, { x: x[b], y: Math.max(y[a], y[b]) + h, z: z[b] });
+            const see = (h) => W.canSee({ x: x[a], y: y[a] + h, z: z[a] }, { x: x[b], y: Math.max(y[a], y[b]) + h, z: z[b] }, around(x[a], z[a]));
             if (see(1) && see(2.4)) add(a, b, far + 3, LEAP);
             break;
           }
