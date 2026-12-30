@@ -213,8 +213,9 @@
     }
 
     playerFell() {
-      this.sendBack();
-      this.hurtPlayer(C.player.fallDamage, null);
+      const fatal = W.fatal && this.counts && this.player.safeT <= 0; // under a train
+      if (!fatal) this.sendBack();
+      this.hurtPlayer(fatal ? this.player.hp : C.player.fallDamage, null);
       if (!this.player.dead) TV.emit('callout', { text: 'FELL OUT', tone: 'warn' });
     }
 

@@ -100,14 +100,14 @@
     return canvasTex(c);
   }
   // Lit windows in a dark wall
-  function windows(cols, rows, lit) {
+  function windows(cols, rows, lit, warm) {
     const c = document.createElement('canvas');
     c.width = c.height = 256;
     const g = c.getContext('2d'), w = 256 / cols, h = 256 / rows;
     g.fillStyle = '#07080a'; g.fillRect(0, 0, 256, 256);
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
       const on = Math.random() < lit, k = 0.35 + Math.random() * 0.65;
-      g.fillStyle = on ? (Math.random() < 0.16 ? `rgba(255,60,80,${k})` : `rgba(150,170,205,${k * 0.6})`) : '#0c0d11';
+      g.fillStyle = on ? (warm ? (Math.random() < 0.7 ? `rgba(255,186,108,${k * 0.85})` : `rgba(170,190,225,${k * 0.7})`) : Math.random() < 0.16 ? `rgba(255,60,80,${k})` : `rgba(150,170,205,${k * 0.6})`) : '#0c0d11';
       g.fillRect((x + 0.2) * w, (y + 0.2) * h, w * 0.6, h * 0.55);
     }
     return canvasTex(c);
@@ -296,6 +296,7 @@
       clinic: skin(tiled('#66706d', 8, '#39403e', 0.07)), lino: skin(tiled('#4b5452', 4, '#343b39', 0.08)), sheet: flat(0x7f8a88, { side: T.DoubleSide }),
       // The fairground
       paneA: hot(0.95, 0.42, 0.13), tent: skin(canvas(), { side: T.DoubleSide }), velvet2: flat(0x4a0b14, { side: T.DoubleSide }), mirror: new T.MeshPhongMaterial({ map: mirrors(), specular: 0x9aa8c8, shininess: 70 }), turf: skin(grit('#5b5b57'), { vertexColors: true }),
+      pine: skin(slats('#1a2422', 5, true, 0.5)), bark: skin(slats('#46352a', 11, true, 0.55)), homes: new T.MeshBasicMaterial({ map: windows(6, 3, 0.3, true) }),
     });
     steady = Object.fromEntries(['mains', 'lit', 'tube'].map((k) => [k, worldMats[k].color.clone()]));
     for (let i = 0; i < 5; i++) { const l = new T.PointLight(0xffffff, 0, 20, 2); scene.add(l); roomLights.push(l); }
@@ -307,7 +308,7 @@
       scene.add(light, bulb);
       beacons.push(light); lampBulbs.push(bulb);
     }
-    TV.Ground.init(T, scene, worldMats, moonDir);
+    TV.Ground.init(T, scene, worldMats, moonDir); TV.Rush.init(T, scene, worldMats, { merge, boulders, lettering });
     showMap();
   }
 
@@ -329,7 +330,7 @@
     hemi.color.setHex(mood.sky); hemi.groundColor.setHex(mood.ground); moon.color.setHex(mood.light);
     const s = sky.material.uniforms; for (const k of ['zen', 'mid', 'hor']) s[k].value.setRGB(...mood[k]); s.stars.value = mood.stars;
     clouds.material.uniforms.hor.value.setRGB(...mood.hor);
-    ash.visible = !mood.winter && !mood.rain; TV.Winter.flakes.visible = mood.winter; TV.Ground.show(mood); clouds.visible = mood.sea === undefined;
+    ash.visible = !mood.winter && !mood.rain; TV.Winter.flakes.visible = mood.winter; TV.Ground.show(mood); TV.Rush.show(mood); clouds.visible = mood.sea === undefined; ash.material.opacity = 0.55;
     // Bigger maps need a wider moon shadow
     const c = moon.shadow.camera, half = 62 * W.size;
     moon.position.copy(moonDir).setLength(110 * W.size); moon.shadow.normalBias = 0.05 * W.size;
@@ -1583,10 +1584,16 @@
     const c = cam.position;
     if (mood.winter) { TV.Winter.tick(dt, clock, c); return; }
     TV.Ground.tick(dt, clock, c);
+    const rush = TV.Rush.on;
+    if (rush) { // the land goes by, and with it the light
+      TV.Rush.tick(dt, clock, c, roomLights);
+      const { day } = TV.Rush;
+      hemi.intensity *= lerp(0.8, 1, day); moon.intensity = mood.moon * day; scene.fog.color.copy(TV.Rush.haze); ash.material.opacity = 0.55 * TV.Rush.open;
+    }
     if (!ash.visible) return;
     for (let i = 0; i < ASH; i++) {
       const j = i * 3;
-      ashPos[j] += (0.5 + (i % 5) * 0.08) * dt;
+      ashPos[j] += (rush ? -22 - (i % 7) * 2 : 0.5 + (i % 5) * 0.08) * dt;
       ashPos[j + 1] -= (0.25 + (i % 7) * 0.05) * dt;
       ashPos[j + 2] += Math.sin(clock * 0.5 + i) * 0.15 * dt;
       for (const [k, half] of [[0, 30], [1, 15], [2, 30]]) {
@@ -1756,7 +1763,7 @@
     const back = { x: -d.x, y: -d.y, z: -d.z }, hit = TV.World.raycast(e, back, 3.8), far = hit ? Math.max(0.2, hit.t - 0.25) : 3.6;
     cam.position.set(e.x + back.x * far, e.y + back.y * far, e.z + back.z * far);
     cam.rotation.set(b.pitch * 0.6, b.yaw, 0, 'YXZ');
-    const y = lerp(b.prev.y, b.pos.y, a), deep = C.vigil.deep;
+    const y = lerp(b.prev.y, b.pos.y, a), { deep } = TV.World;
     if (!falls || y > deep) { ledge = null; return; }
     if (!ledge) ledge = cam.position.clone();
     cam.position.copy(ledge);

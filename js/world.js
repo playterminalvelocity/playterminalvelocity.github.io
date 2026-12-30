@@ -313,6 +313,7 @@
     m.build({ box, deco, sign, prop, hold, groundAt });
     Object.assign(TV.World, {
       map: name, spawns: m.spawns || m.teams[0], teams: m.teams, ffa: m.ffa, lamps: m.lamps, marks: m.marks || [], lights: m.lights || [], mood: m.mood || {}, size: m.size || 1,
+      low: m.low || TV.C.player.killY, deep: m.deep || TV.C.vigil.deep, fatal: !!m.fatal, // where a fall ends, from where on nobody comes back up, and whether it kills
       edge: [0, 1, 2].map((i) => (m.edge && m.edge[i]) || Infinity),
     });
   }

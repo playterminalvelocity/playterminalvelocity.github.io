@@ -539,7 +539,7 @@
     attempt('pick', () => TV.Pick.frame(match, state === 'playing' && !held.has('Tab')));
     if (TV.Wheel.open && (state !== 'playing' || TV.Pick.open || match.player.dead || held.has('Tab'))) TV.Wheel.close();
     attempt('hud', () => TV.Hud.frame(match, dt, live && state !== 'over', state === 'playing' && held.has('Tab') ? runs : null));
-    attempt('sound', () => { TV.Audio.air(state === 'playing' && !match.player.dead ? match.player.speed : 0, live && match.player.stunT > 0 && !match.player.dead, state === 'playing' && TV.World.mood.winter, state === 'playing' ? TV.Ground.wet : 0); TV.Beat.hear(state === 'menu' ? null : match, state !== 'playing' && !match.online, state !== 'playing'); TV.Music.set(heat(live), state !== 'playing', state === 'menu' || !match.online && match.holding); }); // on your own, the song starts with the fight
+    attempt('sound', () => { TV.Audio.air(state === 'playing' && !match.player.dead ? match.player.speed : 0, live && match.player.stunT > 0 && !match.player.dead, state === 'playing' && TV.World.mood.winter, state === 'playing' ? TV.Ground.wet : 0, state === 'playing' ? TV.Rush.roar : null); TV.Beat.hear(state === 'menu' ? null : match, state !== 'playing' && !match.online, state !== 'playing'); TV.Music.set(heat(live), state !== 'playing', state === 'menu' || !match.online && match.holding); }); // on your own, the song starts with the fight
   }
 
   // How heavy the music should be, 0 to 4

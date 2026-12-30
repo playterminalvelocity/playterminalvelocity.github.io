@@ -21,7 +21,7 @@
 
     tick(p, dt, game) {
       if (p !== this.who) { this.who = p; this.reset(); } // back from the dead
-      const falling = p.pos.y < V.deep && p.vel.y < 0; // already lost, or about to climb back
+      const falling = p.pos.y < W.deep && p.vel.y < 0; // already lost, or about to climb back
       if ((!W.outside(p.pos) || falling) && !this.fired) { this.rest(dt); return; }
       if (!this.out) this.left = Math.max(this.left, V.aim); // hopping in and out only gets you a full aim, not a full warning
       this.out += dt; this.left -= dt;

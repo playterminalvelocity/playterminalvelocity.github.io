@@ -114,7 +114,8 @@
 
       v.y -= GRAVITY * dt;
       const x = p.x + v.x * dt, z = p.z + v.z * dt;
-      if (W.overlap(x, p.y, z, 0.15, 0.2)) { v.x *= -0.2; v.z *= -0.2; } else { p.x = x; p.z = z; }
+      if (W.mood.rush && p.y < W.low - 0.6) { p.x -= W.mood.rush * dt; p.y = W.low - 0.6; v.y = 0; if (p.x < -230) { remove(i); continue; } } // left behind on the track
+      else if (W.overlap(x, p.y, z, 0.15, 0.2)) { v.x *= -0.2; v.z *= -0.2; } else { p.x = x; p.z = z; }
       p.y += v.y * dt;
       const spin = c.spin.length();
       if (spin > 0.01 && dt > 0) c.g.quaternion.premultiply(q.setFromAxisAngle(up.copy(c.spin).divideScalar(spin), spin * dt));

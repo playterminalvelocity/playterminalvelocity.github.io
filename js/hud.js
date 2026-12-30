@@ -530,7 +530,7 @@
     if (you && !by.alone) { const s = TV.Render.project(you.pos.x, you.pos.y + you.h + 0.4, you.pos.z); if (s.on) text('YOU', s.x * w, s.y * h, 15, INK, 'center', 700); }
     const way = by.how.fin ? 'finisher' : by.how.m ? by.kit.blade : by.how.rf ? 'parry' : by.kit.gun;
     text(by.alone === 'fall' ? 'YOU FELL' : by.alone ? 'THE VIGIL' : by.name.toUpperCase(), w / 2, y - 9, 24, FOE, 'center', 700);
-    text(by.alone === 'fall' ? 'OUT OF THE MAP' : by.alone ? 'GOT YOU OUT OF BOUNDS' : `GOT YOU ${WAYS[way] || ''}${by.how.h ? ', TO THE HEAD' : ''}`.trim(), w / 2, y + 15, 13, INK, 'center', 600);
+    text(by.alone === 'fall' ? (TV.World.fatal ? 'UNDER THE TRAIN' : 'OUT OF THE MAP') : by.alone ? 'GOT YOU OUT OF BOUNDS' : `GOT YOU ${WAYS[way] || ''}${by.how.h ? ', TO THE HEAD' : ''}`.trim(), w / 2, y + 15, 13, INK, 'center', 600);
     if (wide) text('KILL CAM', m, y, 18, RED, 'left', 700);
     if (!TV.Pick.open) { text(wide ? 'CLICK OR SPACE TO SKIP' : 'CLICK TO SKIP', w - m, wide ? y - 9 : h - strip - 16, 14, INK, 'right', 600); if (wide) text('Q TO CHANGE LOADOUT', w - m, y + 13, 13, DIM, 'right', 600); }
   }

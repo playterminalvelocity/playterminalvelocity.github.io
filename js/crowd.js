@@ -31,7 +31,7 @@
       this.off = { x: 0, y: 0 }; this.offTo = { x: 0, y: 0 }; this.offT = 0; this.high = false; // how far off their aim is, and whether they go for the head
       this.shots = 0; this.restT = 0; this.tapT = 0; this.cutT = 0;
       this.way = null; this.wayT = 0; this.goal = -1; this.side = Math.random() < 0.5 ? -1 : 1; this.sideT = 0; this.leap = null;
-      this.stuckT = 0; this.wild = null; this.wildT = 0; this.slideT = 0; this.hookT = 0; this.hooking = false; this.dodgeT = 0;
+      this.stuckT = 0; this.floor = 0; this.wild = null; this.wildT = 0; this.slideT = 0; this.hookT = 0; this.hooking = false; this.dodgeT = 0;
       this.shotT = 0; this.turns = false; this.wasSlash = 9; this.guardIn = -1;
     }
     get skill() { return B.levels[this.crowd.o.fill] || B.levels.medium; }
@@ -53,10 +53,10 @@
       const k = this.skill;
       this.watch(o, p, k, dt);
       const b = this.foe;
-      if (!b) { const to = this.travel(o, p, null, i, dt); this.face(p, this.heading(p, to), 0, k, dt); this.steer(p, to, i); return i; }
+      if (!b) { const to = this.mind(p, this.travel(o, p, null, i, dt), i); this.face(p, this.heading(p, to), 0, k, dt); this.steer(p, to, i); return i; }
       const e = p.eyePos(), gap = Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z), rise = b.pos.y - p.pos.y, far = Math.hypot(gap, rise);
       const main = this.arms(p, gap, rise, i);
-      const want = this.move(o, p, b, gap, rise, main, i, k, dt);
+      const want = this.mind(p, this.move(o, p, b, gap, rise, main, i, k, dt), i);
       if (this.sees || gap < 6) this.aim(p, b, e, far, k, dt); else this.face(p, this.heading(p, want), 0, k, dt);
       this.steer(p, want, i);
       if (o.phase === 'count') return i;
@@ -136,6 +136,7 @@
         this.wayT = rand(0.09, 0.14);
         if (b) this.goal = R.at(b.pos); else if (!(this.goal >= 0) || Math.hypot(R.x[this.goal] - p.pos.x, R.z[this.goal] - p.pos.z) < 4) this.goal = Math.floor(Math.random() * R.n); // nobody to be seen: wander
         this.way = this.goal >= 0 && this.goal < R.n ? R.next(p.pos, R.field(this.goal, o.time)) : null;
+        if (this.way && this.way.leap && W.fatal && !p.grounded) this.way = null; // not from the air
         if (this.way && this.way.leap) this.leap = { ...this.way, t: 0, held: 0, x0: p.pos.x, z0: p.pos.z, dx: this.way.x - p.pos.x, dz: this.way.z - p.pos.z };
       }
       const w = this.leap || this.way;
@@ -143,11 +144,14 @@
       const past = this.leap && Math.hypot(w.x - p.pos.x, w.z - p.pos.z) < 0.8 && p.pos.y > w.y + 1; // right above it, on a railing say: on over the edge
       const x = past ? w.dx : w.x - p.pos.x, z = past ? w.dz : w.z - p.pos.z, l = Math.hypot(x, z) || 1, to = { x: x / l, z: z / l };
       if (this.leap) { // up to the edge, over it, and on until they land
+        const along = p.vel.x * to.x + p.vel.z * to.z, ax = p.vel.x - to.x * along, az = p.vel.z - to.z * along; // how fast that way, and what is left to the side
+        this.leap.sure = !W.fatal || Math.hypot(ax, az) < 2.5 && (along > 6.5 || p.dashCharges >= 1);
+        if (!this.leap.sure && !this.leap.up) { to.x = to.x * 5 - ax; to.z = to.z * 5 - az; }
         this.leap.t += dt; this.leap.held = p.grounded && Math.hypot(p.vel.x, p.vel.z) < 2 ? this.leap.held + dt : 0;
         if (this.leap.t > 1.2 && p.grounded && !this.leap.up) { R.avoid(this.leap.link); this.leap = null; this.wayT = 0; return to; }
         if (p.grounded && this.leap.up && this.leap.t > 0.25 || this.leap.t > 2.5) { if (Math.hypot(p.pos.x - this.leap.x0, p.pos.z - this.leap.z0) < 1) R.avoid(this.leap.link); this.leap = null; this.wayT = 0; }
-        else if (p.grounded && !this.leap.up && (this.leap.held > 0.12 || !W.groundBelow(p.pos.x + to.x * 0.75, p.pos.y + 0.6, p.pos.z + to.z * 0.75, 1.5))) { i.jumpP = true; this.leap.up = true; this.leap.t = 0; }
-        else if (!p.grounded) { this.leap.up = true; if (p.pos.y < w.y - 0.5 && p.vel.y < 0 && l > 1 && p.dashCharges >= 1) i.dashP = true; } // coming up short
+        else if (p.grounded && !this.leap.up && this.leap.sure && (this.leap.held > 0.12 || !W.groundBelow(p.pos.x + to.x * 0.75, p.pos.y + 0.6, p.pos.z + to.z * 0.75, 1.5))) { i.jumpP = true; this.leap.up = true; this.leap.t = 0; }
+        else if (!p.grounded) { this.leap.up = true; if (p.pos.y < w.y + (W.fatal ? 0.4 : -0.5) && p.vel.y < 0 && l > 1 && p.dashCharges >= 1) i.dashP = true; } // coming up short
         return to;
       }
       if (p.grounded && w.y > p.pos.y + 0.6 && l < 2.6) i.jumpP = true;
@@ -157,6 +161,39 @@
       if (this.slideT > 0) { this.slideT -= dt; i.slide = true; if (this.slideT <= 0 && p.grounded && this.safe(p, to.x, to.z, 5)) i.jumpP = true; }
       this.press(p, i, dt, to);
       return to;
+    }
+
+    // Where a fall kills they mind the edge: no dash, slide or hop that ends beside it, a step back when they get too close,
+    // and back to the nearest floor when they are over it already. Returns which way to go
+    mind(p, to, i) {
+      if (p.grounded) this.floor = p.pos.y;
+      if (!W.fatal || p.grapple || p.dashT > 0) return to;
+      const v = p.vel, s = Math.hypot(v.x, v.z), depth = p.pos.y + 0.7 - W.deep;
+      const on = (x, z) => !!W.groundBelow(p.pos.x + x, p.pos.y + 0.7, p.pos.z + z, depth), after = (t) => on(v.x * t, v.z * t);
+      if (p.grounded) {
+        const l = to ? Math.hypot(to.x, to.z) || 1 : 1, x = to ? to.x / l : 0, z = to ? to.z / l : 0;
+        if (i.dashP && !(to && [1.5, 3, 4.5, 6, 7.5].every((d) => on(x * d, z * d)))) i.dashP = false;
+        if (i.slide && ![0.2, 0.4, 0.6].every(after)) { i.slide = false; this.slideT = 0; }
+        if (this.leap) { // over the edge only the way they mean to go
+          if (this.leap.up || after(0.1) && (this.leap.sure || on(x * 0.8, z * 0.8))) return to;
+          if (this.leap.sure && s > 2 && (v.x * x + v.z * z) / s > 0.85) { i.jumpP = true; this.leap.up = true; this.leap.t = 0; return to; }
+          return s > 1 ? { x: -v.x, z: -v.z } : null;
+        }
+        if (i.jumpP && !after(0.74)) i.jumpP = false;
+        if (s > 2 && !after(0.15)) { i.jumpP = false; return { x: -v.x, z: -v.z }; }
+        return to && !on(x * 0.8, z * 0.8) ? null : to;
+      }
+      const up = p.pos.y - this.floor, t = up > -0.3 ? (v.y + Math.sqrt(Math.max(0, v.y * v.y + 2 * C.move.gravity * up))) / C.move.gravity : 0.1;
+      if (this.leap) { // over floor again is over the gap, however far from the spot they meant
+        if (after(t)) i.dashP = false;
+        if (v.y <= 0 && on(0, 0)) this.leap = null;
+        return to;
+      }
+      if (after(t)) return to;
+      let best = null, least = 9;
+      for (let a = 0; a < 12; a++) { const x = Math.cos(a * Math.PI / 6), z = Math.sin(a * Math.PI / 6); for (let d = 1; d < 7 && d - (x * v.x + z * v.z) * 0.08 < least; d += 1) if (on(x * d, z * d)) { least = d - (x * v.x + z * v.z) * 0.08; best = { x, z }; } }
+      if (best && up < 0.4 && v.y < 0 && p.dashCharges >= 1) i.dashP = true;
+      return best || to;
     }
 
     // Against a wall and getting nowhere: hop, then try somewhere else for a moment

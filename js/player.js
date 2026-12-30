@@ -156,7 +156,7 @@
       this.updateParry(input, dt);
       this.updateGun(input, dt, game);
       this.updateBlade(input, dt, game);
-      if (this.pos.y < C.player.killY) game.playerFell();
+      if (this.pos.y < W.low) game.playerFell();
     }
 
     // ---------- Movement ----------

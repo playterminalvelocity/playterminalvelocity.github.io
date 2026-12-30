@@ -1,4 +1,4 @@
-// What the maps in harbour.js, wreck.js, blackout.js, storage.js, opera.js, ward.js and ride.js are drawn with. Those are in metres, unlike maps.js,
+// What the maps in harbour.js, wreck.js, blackout.js, storage.js, opera.js, ward.js, ride.js and express.js are drawn with. Those are in metres, unlike maps.js,
 // and most are the same from both ends, so that neither side has it easier. A map is written once and built twice:
 //   both(raw, make)    turned by half a circle: (x, z) also stands at (-x, -z)
 //   mirror(raw, make)  as in a mirror: (x, z) also stands at (x, -z)

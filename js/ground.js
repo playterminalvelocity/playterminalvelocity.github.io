@@ -8,16 +8,16 @@
     T = three; mats = m;
     sea = new T.Mesh(new T.PlaneGeometry(1400, 1400), new T.ShaderMaterial({
       transparent: true, fog: false,
-      uniforms: { time: { value: 0 }, eye: { value: new T.Vector3() }, moon: { value: moonDir }, hor: { value: new T.Color() }, mid: { value: new T.Color() }, far: { value: 160 } },
+      uniforms: { time: { value: 0 }, run: { value: 0 }, eye: { value: new T.Vector3() }, moon: { value: moonDir }, hor: { value: new T.Color() }, mid: { value: new T.Color() }, far: { value: 160 } },
       vertexShader: 'varying vec3 p; void main(){ vec4 w = modelMatrix * vec4(position,1.); p = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `varying vec3 p; uniform float time, far; uniform vec3 eye, moon, hor, mid;
+      fragmentShader: `varying vec3 p; uniform float time, far, run; uniform vec3 eye, moon, hor, mid;
         float h(vec2 v){ return fract(sin(dot(v, vec2(127.1,311.7))) * 43758.5453); }
         float n(vec2 v){ vec2 i=floor(v), f=fract(v); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
         float wave(vec2 q){ return n(q * .35 + vec2(time * .16, time * .1)) * .9 + n(q * .9 - vec2(time * .22, time * .3)) * .32 + n(q * 2.6 + time * .5) * .1; }
         void main(){
-          vec3 v = eye - p; float d = length(v); v /= d;
-          float e = .06 + d * .004, a = wave(p.xz), k = .55 / (1. + d * .012);
-          vec3 nn = normalize(vec3((a - wave(p.xz + vec2(e, 0.))) / e * k, 1., (a - wave(p.xz + vec2(0., e))) / e * k));
+          vec3 v = eye - p; vec2 at = p.xz + vec2(run, 0.); float d = length(v); v /= d;
+          float e = .06 + d * .004, a = wave(at), k = .55 / (1. + d * .012);
+          vec3 nn = normalize(vec3((a - wave(at + vec2(e, 0.))) / e * k, 1., (a - wave(at + vec2(0., e))) / e * k));
           float f = .03 + .97 * pow(1. - max(dot(nn, v), 0.), 5.);
           vec3 r = reflect(-v, nn), c = mix(vec3(.0025,.005,.006), mix(hor * 1.15, mid, smoothstep(0., .5, r.y)), f);
           c += vec3(.8,.92,1.) * (pow(max(dot(r, moon), 0.), 220.) * 2.6 + pow(max(dot(r, moon), 0.), 26.) * .05);
@@ -88,7 +88,7 @@
   const tube = (clock) => 1 - 0.8 * TV.clamp((Math.sin(clock * 2.1) * Math.sin(clock * 0.83 + 1) * Math.sin(clock * 0.37 + 2) - 0.3) * 4, 0, 1);
 
   function tick(dt, clock, eye) {
-    if (sea.visible) { const s = sea.material.uniforms; s.time.value = clock; s.eye.value.copy(eye); sea.position.x = eye.x; sea.position.z = eye.z; }
+    if (sea.visible) { const s = sea.material.uniforms; s.time.value = clock; s.run.value = TV.Rush.on ? TV.Rush.run : 0; s.eye.value.copy(eye); sea.position.x = eye.x; sea.position.z = eye.z; }
     if (!rain.visible) return;
     pour(Math.min(dt, 0.1), eye);
     let n = 0; for (const [x, z] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) if (eye.y > over(eye.x + x, eye.z + z)) n++; // near a door you hear more of it than at the back of a shop
