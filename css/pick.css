@@ -12,7 +12,7 @@
 #pick .card:last-child { --from: 1; }
 @keyframes dealt { from { opacity: 0; translate: calc(-70 * var(--u) * var(--from, -1) * -1) 0; } }
 #pick .card::before { content: none; }
-#pick .card img { object-position: 50% 0; }
+#pick .card img { object-position: 50% 0; transform: scaleX(-1); } /* drawn for the other order: mirrored, the two face each other */
 #pick .card span { top: calc(14 * var(--u)); left: calc(14 * var(--u)); min-width: calc(30 * var(--u)); padding: calc(6 * var(--u)) calc(8 * var(--u)); font-size: calc(18 * var(--u)); font-weight: 700; line-height: 1; text-align: center; background: #0a0a0c; border: 1px solid #55555d; }
 #pick .card strong { bottom: calc(67 * var(--u)); left: calc(17 * var(--u)); font-size: calc(62 * var(--u)); line-height: .8; }
 #pick .card small { left: calc(18 * var(--u)); bottom: calc(41 * var(--u)); font-size: max(12px, 17 * var(--u)); font-weight: 600; color: var(--ink); }
