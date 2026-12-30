@@ -382,7 +382,7 @@
     const w = p.wallRun;
     return Object.assign(self || (self = { ...NOTHING }), {
       look, loadout: p.loadout, blade: p.blade, pos: p.pos, prev: p.prev, vel: p.vel, yaw: p.bodyYaw, pitch: p.emote ? 0 : p.viewPitch, h: p.h, grounded: p.grounded, sliding: p.sliding,
-      weapon: p.weapon, reloading: p.reloadT > 0, slash: p.slash, slashAge: p.slashAge, parryAge: p.parryAge, guardEnd: p.guardEnd, state: p.helpless ? 'stagger' : 'move', rope: null, wall: w ? [w.nx, w.nz] : null, emote: p.emote,
+      weapon: p.weapon, reloading: p.reloadT > 0, slash: p.slash, slashAge: p.slashAge, parryAge: p.parryAge, guardEnd: p.guardEnd, turn: p.turn, turnAge: p.turnAge, state: p.helpless ? 'stagger' : 'move', rope: null, wall: w ? [w.nx, w.nz] : null, emote: p.emote,
     });
   }
   // Away from you, as far as there is room. Apart from going round, it looks the way you do, so nothing jumps when it returns
@@ -417,10 +417,12 @@
     katana: {
       carry: [0.8, 0.05, -0.65, -1.15, 0.42, 0], ward: [1.25, -0.7, -1.2, 1.2, 0.5, 0.35],
       cuts: [...SLASHES, [[1.6, 0.35, 0.4, 0, 0.5, -0.3], [0.7, -0.3, -1.05, 0, 0.06, 0.3]]], // and the finisher
+      turns: [[1.15, -0.8, -0.15, -0.45, 0.6, 0.45], [1.1, 0.55, -0.15, 0.4, 0.65, -0.4], [1.4, -0.6, 0.5, 1.05, 0.6, 0.2]], // turning a bullet: out to the left, to the right, and knocked up
     },
     dagger: { // closer in, with the point ahead. The finisher is a stab, and it guards upright
       carry: [0.72, 0.1, 0.1, -0.35, 0.62, 0], ward: [1.45, -0.3, 0.3, -0.9, 0.55, 0.2],
       cuts: [...SLASHES, [[0.95, 0.5, -0.5, 0, 0.95, -0.5], [1.4, -0.12, -1.3, 0, 0.04, 0.5]]],
+      turns: [[1.3, -0.65, 0.1, -0.6, 0.75, 0.35], [1.2, 0.3, 0.1, 0.45, 0.8, -0.3], [1.4, -0.45, 0.45, 1.1, 0.7, 0.15]],
     },
   };
   // Thrown back by another blade, and with no strength left to lift anything
@@ -433,6 +435,8 @@
     if (s < over) return mix6(from, to, smooth((s - up) / (over - up)));
     return s < rest ? to : mix6(to, carry, smooth((s - rest) / (end - rest)));
   }
+  // Turning a bullet: there at once, then it eases back towards the guard
+  const turnPose = ({ turns, ward }, n, s) => mix6(turns[n], ward, 0.5 * smooth(TV.clamp((s - 0.07) / 0.16, 0, 1)));
   // The rope arm points towards the anchor with a bent elbow, and the hand stays at or below the shoulder
   function ropeArm(b, at, up = 1.35) {
     const dx = b.rope.x - at.x, dy = b.rope.y - at.y - up, dz = b.rope.z - at.z, side = Math.atan2(-dx, -dz) - b.yaw;
@@ -490,7 +494,7 @@
         if (v.loadout !== b.loadout) TV.Avatars.hold(v, b.loadout);
         const empty = v.low.jig > 0.3; // dancing, with both hands open
         v.weapons[0].visible = !blade && !empty; v.weapons[1].visible = blade && !empty;
-        if (guard) { cut = H.ward; lx = 0.7; lz = 0.35; }
+        if (guard) { cut = turnedOne(b) ? turnPose(H, b.turn, b.turnAge) : H.ward; lx = 0.7; lz = 0.35; }
         else if (blade && b.slashAge < (b.slash === 2 ? C.finisher.length : SEEN)) cut = cutPose(H, b.slash, b.slashAge);
         if (blade) { [rx, rz, wx, wz] = cut || H.carry; rz = -rz; if (cut) fast = 45; whiten(v.sword, whiteOf(b), 0.5, cut && !guard ? lerp(1, DIM, TV.clamp((b.slashAge - 0.22) * 5, 0, 1)) : DIM); }
         else if (b.reloading) { rx = 0.9; rz = 0.4; lx = 0.9; lz = 0.5; }
@@ -854,6 +858,22 @@
         [0, 0.6, 0.6, 0.42, 1.0, 1.1, 0.5, -0.6, 0.55], [0.02, 0.5, 0.45, 0.42, 0.9, 1.0, 0.4, -0.7, 0.5, 0.6], [0.05, 0.49, 0.43, 0.42, 0.6, 1.25, 0.22, -0.82, 0.45, 1], [0.08, 0.485, 0.41, 0.42, 0.57, 1.3, 0.2, -0.84, 0.45, 1],
         [0.2, 0.48, 0.42, 0.42, 0.58, 1.25, 0.2, -0.84, 0.45, 1], [0.27, 0.45, 0.43, 0.42, 0.64, 1.1, 0.28, -0.78, 0.48, 0.8], [0.34, 0.38, 0.45, 0.42, 0.71, 0.85, 0.42, -0.66, 0.52, 0.4], [0.42, 0.29, 0.5, 0.42, 0.75, 0.69, 0.55, -0.53, 0.55], [1.2, 0.24, 0.54, 0.42, 0.73, 0.65, 0.58, -0.5, 0.55],
       ],
+      // One of these for each bullet it turns. In between the point dips, so that the blade never crosses the middle of the screen.
+      // To the left, to the right, and flat, knocked up from below
+      turn0: [
+        [0, 0.48, 0.86, 0.42, 0.48, 0.76, 0.5, -0.65, 0.55, -0.4], [0.02, 0.44, 0.85, 0.42, 0.38, 0.66, 0.52, -0.62, 0.55, -0.7], [0.042, 0.37, 0.81, 0.42, 0.2, 0.32, 0.56, -0.58, 0.55, -1], [0.062, 0.33, 0.78, 0.42, 0.11, 0.14, 0.58, -0.56, 0.55, -1],
+        [0.095, 0.335, 0.79, 0.42, 0.14, 0.2, 0.58, -0.56, 0.55, -1], [0.14, 0.33, 0.77, 0.42, 0.16, 0.26, 0.58, -0.56, 0.55, -1], [0.2, 0.29, 0.66, 0.42, 0.3, 0.6, 0.58, -0.53, 0.55, -0.5], [0.3, 0.25, 0.54, 0.42, 0.72, 0.66, 0.58, -0.5, 0.55],
+      ],
+      turn1: [
+        [0, 0.52, 0.86, 0.42, 0.52, 0.76, 0.45, -0.7, 0.55, 0.4], [0.02, 0.56, 0.86, 0.42, 0.61, 0.66, 0.4, -0.74, 0.53, 0.7], [0.042, 0.63, 0.83, 0.42, 0.79, 0.32, 0.34, -0.78, 0.5, 1], [0.062, 0.67, 0.8, 0.42, 0.88, 0.14, 0.3, -0.8, 0.5, 1],
+        [0.095, 0.66, 0.81, 0.42, 0.85, 0.2, 0.3, -0.8, 0.5, 1], [0.14, 0.655, 0.79, 0.42, 0.83, 0.26, 0.3, -0.8, 0.5, 1], [0.2, 0.62, 0.7, 0.42, 0.72, 0.7, 0.32, -0.78, 0.5, 0.6], [0.3, 0.58, 0.62, 0.42, 0.6, 1.1, 0.3, -0.76, 0.5],
+      ],
+      turn2: [
+        [0, 0.32, 0.8, 0.42, 0.7, 1.0, 0.55, -0.56, 0.55], [0.02, 0.28, 0.72, 0.42, 0.73, 0.88, 0.56, -0.54, 0.55], [0.042, 0.22, 0.59, 0.42, 0.76, 0.735, 0.58, -0.5, 0.55], [0.062, 0.2, 0.525, 0.42, 0.77, 0.67, 0.59, -0.5, 0.55],
+        [0.095, 0.215, 0.55, 0.42, 0.77, 0.695, 0.58, -0.5, 0.55], [0.14, 0.23, 0.55, 0.42, 0.765, 0.695, 0.58, -0.5, 0.55], [0.3, 0.24, 0.53, 0.42, 0.74, 0.65, 0.58, -0.5, 0.55],
+      ],
+      fall0: [[0, 0.335, 0.79, 0.42, 0.14, 0.2, 0.58, -0.56, 0.55, -1], [0.05, 0.36, 0.92, 0.42, 0.2, 0.36, 0.54, -0.6, 0.55, -1], [0.11, 0.42, 1.18, 0.42, 0.32, 0.7, 0.48, -0.64, 0.55, -1], [0.17, 0.47, 1.5, 0.43, 0.42, 1.15, 0.44, -0.68, 0.55, -1]], // and away again, for a gun
+      fall1: [[0, 0.66, 0.81, 0.42, 0.85, 0.2, 0.3, -0.8, 0.5, 1], [0.05, 0.655, 0.94, 0.42, 0.82, 0.38, 0.32, -0.78, 0.5, 1], [0.11, 0.64, 1.2, 0.42, 0.74, 0.74, 0.34, -0.76, 0.52, 1], [0.17, 0.62, 1.5, 0.43, 0.67, 1.15, 0.36, -0.74, 0.54, 1]],
       drop: [ // nothing came: the guard falls away
         [0, 0.24, 0.53, 0.42, 0.73, 0.645, 0.58, -0.5, 0.55], [0.04, 0.245, 0.62, 0.42, 0.7, 0.625, 0.56, -0.52, 0.55], [0.08, 0.28, 0.73, 0.42, 0.67, 0.61, 0.52, -0.56, 0.55], [0.12, 0.33, 0.84, 0.42, 0.645, 0.62, 0.48, -0.6, 0.55],
         [0.155, 0.41, 0.97, 0.42, 0.625, 0.7, 0.42, -0.65, 0.55], [0.19, 0.49, 1.14, 0.42, 0.6, 0.86, 0.4, -0.7, 0.55], [0.24, 0.55, 1.45, 0.43, 0.6, 1.2, 0.4, -0.7, 0.55],
@@ -904,6 +924,20 @@
         [0, 0.64, 0.8, 0.42, 0.6, 0.35, 0.5, -0.6, 0.55, -1], [0.018, 0.52, 0.7, 0.42, 0.4, 0.22, 0.54, -0.57, 0.55, -1], [0.036, 0.45, 0.66, 0.42, 0.3, 0.2, 0.58, -0.54, 0.55, -1], [0.06, 0.43, 0.65, 0.42, 0.275, 0.21, 0.58, -0.54, 0.55, -1],
         [0.1, 0.43, 0.66, 0.42, 0.28, 0.22, 0.58, -0.54, 0.55, -1], [0.2, 0.425, 0.68, 0.42, 0.285, 0.24, 0.57, -0.55, 0.55, -1], [0.3, 0.42, 0.7, 0.42, 0.29, 0.27, 0.57, -0.55, 0.55, -1], [1.2, 0.42, 0.7, 0.42, 0.29, 0.27, 0.57, -0.55, 0.55, -1],
       ],
+      turn0: [ // the same three, closer in
+        [0, 0.5, 0.86, 0.42, 0.5, 0.68, 0.5, -0.64, 0.55, -0.6], [0.018, 0.46, 0.83, 0.42, 0.42, 0.58, 0.54, -0.6, 0.55, -0.8], [0.038, 0.39, 0.76, 0.42, 0.28, 0.36, 0.58, -0.55, 0.55, -1], [0.056, 0.36, 0.73, 0.42, 0.22, 0.29, 0.6, -0.53, 0.55, -1],
+        [0.09, 0.365, 0.745, 0.42, 0.245, 0.32, 0.6, -0.53, 0.55, -1], [0.14, 0.365, 0.74, 0.42, 0.26, 0.33, 0.6, -0.53, 0.55, -1], [0.2, 0.355, 0.71, 0.42, 0.38, 0.29, 0.59, -0.54, 0.55, -1], [0.3, 0.35, 0.69, 0.42, 0.485, 0.25, 0.58, -0.54, 0.55, -1],
+      ],
+      turn1: [
+        [0, 0.54, 0.86, 0.42, 0.54, 0.68, 0.46, -0.66, 0.55, 0.4], [0.018, 0.58, 0.84, 0.42, 0.61, 0.58, 0.42, -0.7, 0.54, 0.7], [0.038, 0.63, 0.79, 0.42, 0.73, 0.37, 0.38, -0.74, 0.52, 1], [0.056, 0.66, 0.76, 0.42, 0.79, 0.3, 0.36, -0.75, 0.52, 1],
+        [0.09, 0.655, 0.775, 0.42, 0.77, 0.33, 0.36, -0.75, 0.52, 1], [0.14, 0.655, 0.77, 0.42, 0.76, 0.34, 0.36, -0.75, 0.52, 1], [0.3, 0.68, 0.8, 0.44, 0.7, 0.4, 0.4, -0.68, 0.58, 0.2],
+      ],
+      turn2: [
+        [0, 0.38, 0.88, 0.42, 0.62, 0.98, 0.54, -0.58, 0.55], [0.018, 0.36, 0.8, 0.42, 0.62, 0.86, 0.55, -0.56, 0.55], [0.038, 0.33, 0.66, 0.42, 0.61, 0.67, 0.57, -0.53, 0.55], [0.056, 0.32, 0.62, 0.42, 0.605, 0.6, 0.58, -0.52, 0.55],
+        [0.09, 0.325, 0.64, 0.42, 0.605, 0.625, 0.58, -0.52, 0.55], [0.14, 0.33, 0.645, 0.42, 0.605, 0.63, 0.58, -0.52, 0.55], [0.3, 0.34, 0.67, 0.42, 0.6, 0.64, 0.58, -0.53, 0.55],
+      ],
+      fall0: [[0, 0.365, 0.745, 0.42, 0.245, 0.32, 0.6, -0.53, 0.55, -1], [0.04, 0.38, 0.86, 0.42, 0.28, 0.44, 0.57, -0.56, 0.55, -1], [0.09, 0.43, 1.08, 0.42, 0.36, 0.7, 0.5, -0.62, 0.55, -1], [0.14, 0.48, 1.4, 0.43, 0.46, 1.1, 0.44, -0.68, 0.55, -1]],
+      fall1: [[0, 0.655, 0.775, 0.42, 0.77, 0.33, 0.36, -0.75, 0.52, 1], [0.04, 0.655, 0.88, 0.42, 0.75, 0.46, 0.37, -0.74, 0.52, 1], [0.09, 0.645, 1.1, 0.42, 0.7, 0.72, 0.39, -0.72, 0.54, 1], [0.14, 0.63, 1.4, 0.43, 0.65, 1.1, 0.4, -0.7, 0.55, 1]],
       drop: [
         [0, 0.35, 0.69, 0.42, 0.485, 0.25, 0.58, -0.54, 0.55, -1], [0.04, 0.37, 0.78, 0.42, 0.49, 0.36, 0.55, -0.58, 0.55, -1], [0.08, 0.42, 0.94, 0.42, 0.52, 0.56, 0.5, -0.62, 0.55, -1], [0.12, 0.48, 1.15, 0.42, 0.56, 0.86, 0.45, -0.66, 0.55, -1], [0.16, 0.54, 1.45, 0.43, 0.6, 1.25, 0.42, -0.7, 0.55, -1],
       ],
@@ -972,10 +1006,11 @@
     if (held && -p.loose < Math.min(until('regain'), p.slashAge, p.parryAge)) return ['regain', -p.loose];
     if (thrown) return ['held', 0]; // that slash is over
     if (p.parryAge <= p.slashAge) {
-      const { won, end } = guardOf(p), t = p.parryAge - Math.min(end, dropAt);
-      if (t < 0) return [`parry${guard}`, p.parryAge];
-      if (won && held) return t < until('twirl') ? ['twirl', t] : ['held', 0];
-      return t < until('drop') ? ['drop', t] : back(t - until('drop'));
+      const { won, end } = guardOf(p), t = p.parryAge - Math.min(end, dropAt), turned = turnedOne(p), away = turned && p.turn < 2 ? `fall${p.turn}` : 'drop';
+      if (t < 0) return turned ? [`turn${p.turn}`, p.turnAge] : [`parry${guard}`, p.parryAge];
+      const spin = t + (turned && p.turn === 1 ? 0.05 : 0); // from the right it joins in halfway round
+      if (won && held) return spin < until('twirl') ? ['twirl', spin] : ['held', 0];
+      return t < until(away) ? [away, t] : back(t - until(away));
     }
     if (!held) return null;
     const cut = `cut${p.slash}`;
@@ -984,9 +1019,11 @@
   }
   // A guard turns bullets until `open`, and is held up a moment longer unless it turned one. Works for anyone who can parry
   function guardOf(p) {
-    const open = p.guardEnd - C.parry.hold, won = open > p.blade.window + 0.001;
-    return { open, won, end: won ? open : p.guardEnd };
+    const open = p.guardEnd - C.parry.hold, turned = turnedOne(p), won = turned || open > p.blade.window + 0.001;
+    return { open, won, end: won ? Math.max(open, turned ? p.parryAge - p.turnAge + 0.1 : 0) : p.guardEnd }; // the last bullet still gets its move
   }
+  // Has it turned a bullet since it went up? Online, the news of that and of the guard don't always arrive together
+  function turnedOne(p) { return p.turnAge <= p.parryAge + (p.type === 'remote' ? 0.1 : 0); }
   // How white a guarding blade is: solid while it can turn something, then fading
   const whiteOf = (p) => { const { open } = guardOf(p); return p.parryAge < 0.03 || p.parryAge > open + 0.13 ? 0 : p.parryAge < open ? 1 : 1 - (p.parryAge - open) / 0.13; };
   function whiten(sword, w, bright = 0.86, lit = 1) { // the steel, then the edge, which has a colour of its own the rest of the time
@@ -1065,19 +1102,21 @@
     whiten(mine, whiteOf(p));
     if (m) {
       const [name, t] = m;
-      if (name !== now[0] || t < now[1]) blend = shown && { from: shown, t: 0 };
+      if (name !== now[0] || t < now[1]) blend = shown && { from: shown, t: 0, time: name === 'twirl' && now[0].startsWith('turn') ? 0.06 : FADE };
       now = m;
-      let pose = poseAt(name, t);
+      let pose = poseAt(name, t), under = 0;
       if (blend) {
         blend.t += dt;
-        const k = smooth(Math.min(1, blend.t / FADE)), f = blend.from, same = f[3] * pose[3] + f[4] * pose[4] + f[5] * pose[5] + f[6] * pose[6] < 0 ? -1 : 1; // two ways to write one turn
+        const k = smooth(Math.min(1, blend.t / blend.time)), f = blend.from, same = f[3] * pose[3] + f[4] * pose[4] + f[5] * pose[5] + f[6] * pose[6] < 0 ? -1 : 1; // two ways to write one turn
         pose = pose.map((v, i) => lerp(f[i] * (i > 2 && i < 7 ? same : 1), v, k));
+        if (name.startsWith('turn')) under = Math.sin(Math.PI * k); // from one bullet to the next it goes round below what you are aiming at, point ahead
         if (k === 1) blend = null;
       }
       const [x, y, z, qx, qy, qz, qw, ax, ay, az, spin] = pose, shudder = Math.sin(clock * 70) * Math.max(guardKick, p.fatigueT > 0 ? 0.22 : 0);
       if (!tmpV) { tmpV = new T.Vector3(); tmpW = new T.Vector3(); }
-      bladeRig.position.set(x + shudder * 0.006, y, z + guardKick * 0.03);
+      bladeRig.position.set(x + shudder * 0.006, y - under * 0.075, z + guardKick * 0.03);
       bladeRig.quaternion.set(qx, qy, qz, qw).normalize();
+      if (under) bladeRig.quaternion.premultiply(alongQ.setFromAxisAngle(tmpV.set(1, 0, 0), -0.7 * under));
       held[kind].rotation.x = spin * 2 * Math.PI;
       shown = pose; shown[10] %= 1; // once round is where it was
       armRig.position.copy(bladeRig.position);
@@ -1596,7 +1635,10 @@
   const ASHEN = [0.05, 0.05, 0.06], EMBER = [2.6, 0.12, 0.16], WHITE = [1.4, 1.4, 1.5], GOLD = [1.9, 1.15, 0.4], HOT = [1.7, 1.6, 1.4];
   const jolt = (n) => { shake = Math.min(1.2, Math.max(shake, n)); };
   TV.on('shot', (e) => { if (e.player) { kick = 1; fired = true; jolt(0.25); } });
+  let turnedAt = -9;
   TV.on('parry', (e) => {
+    const again = clock - turnedAt < 0.25; turnedAt = clock;
+    if (again) { jolt(0.3); guardKick = 1; shock(e, 1.8, 0.35, true); burst(e.x, e.y, e.z, WHITE, 5, 9, 0.2, 0.025); burst(e.x, e.y, e.z, EMBER, 3, 8, 0.25, 0.025); return; }
     jolt(e.perfect ? 1 : 0.6);
     if (e.perfect) { cut = 0.5; punch = 0.7; }
     guardKick = 1;

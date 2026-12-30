@@ -16,14 +16,14 @@
   function other(b) {
     return { id: b.id, look: b.look, loadout: b.loadout, blade: b.blade, dead: b.dead, pos: xyz(b.pos), vel: xyz(b.vel), yaw: b.yaw, pitch: b.pitch, h: b.h, grounded: b.grounded, sliding: b.sliding,
       state: b.state, destabilized: b.destabilized, reeling: b.reeling, brokenT: b.brokenT, reloading: b.reloading, wall: b.wall, rope: b.rope, emote: b.emote && { ...b.emote },
-      weapon: b.weapon, slash: b.slash, slashAge: b.slashAge, parryAge: b.parryAge, guardEnd: b.guardEnd, shotAge: b.shotAge, hurtT: b.hurtT };
+      weapon: b.weapon, slash: b.slash, slashAge: b.slashAge, parryAge: b.parryAge, guardEnd: b.guardEnd, turn: b.turn, turnAge: b.turnAge, shotAge: b.shotAge, hurtT: b.hurtT };
   }
   function me(p) {
     const w = p.wallRun, full = p.stunT > 0;
     return { id: ME, look: TV.Render.worn, loadout: p.loadout, blade: p.blade, dead: p.dead, pos: xyz(p.pos), vel: xyz(p.vel), yaw: p.bodyYaw, pitch: p.emote ? 0 : p.viewPitch, h: p.h, grounded: p.grounded, sliding: p.sliding,
       state: p.helpless ? 'stagger' : 'move', destabilized: full, reeling: p.helpless && p.flatSpeed < 2.5, brokenT: full ? C.instability.broken - p.stunT : p.helpless ? C.parry.stagger - p.reelT : 9, reloading: p.reloadT > 0,
       wall: w ? [w.nx, w.nz] : null, rope: p.grapple && xyz(p.grapple), emote: p.emote && { id: p.emote.id, t: p.emote.t },
-      weapon: p.weapon, slash: p.slash, slashAge: p.slashAge, parryAge: p.parryAge, guardEnd: p.guardEnd, shotAge: p.weapon ? 9 : Math.max(0, p.gun.interval - p.fireCd), hurtT: 0 };
+      weapon: p.weapon, slash: p.slash, slashAge: p.slashAge, parryAge: p.parryAge, guardEnd: p.guardEnd, turn: p.turn, turnAge: p.turnAge, shotAge: p.weapon ? 9 : Math.max(0, p.gun.interval - p.fireCd), hurtT: 0 };
   }
   const shot = (b) => ({ pos: xyz(b.pos), dir: b.dir, speed: b.speed, age: b.age, damage: b.damage, parried: b.parried, vigil: b.vigil, by: b.owner === 'player' ? ME : b.shooter && b.shooter.id });
 
@@ -91,7 +91,7 @@
       if (!g) cast.set(p.id, (g = { type: 'remote', k: {}, t: 0, attacking: false }));
       here.add(p.id);
       Object.assign(g, p, near ? { pos: mid(p.pos, q.pos), vel: mid(p.vel, q.vel), yaw: p.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * k, pitch: p.pitch + (q.pitch - p.pitch) * k } : {});
-      for (const t of ['slashAge', 'parryAge', 'shotAge', 'brokenT']) g[t] = p[t] + late;
+      for (const t of ['slashAge', 'parryAge', 'turnAge', 'shotAge', 'brokenT']) g[t] = p[t] + late;
       if (p.emote) g.emote = { id: p.emote.id, t: p.emote.t + late };
       g.prev = g.pos;
     }

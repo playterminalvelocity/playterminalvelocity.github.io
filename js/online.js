@@ -36,7 +36,7 @@
       this.dead = true; // until we hear where they are
       this.landed = true; this.grounded = true; this.sliding = false; this.reloading = false;
       this.state = 'move'; this.t = 0; this.hurtT = 0; this.k = { finisher: D.finisher };
-      this.weapon = 0; this.slash = 0; this.slashAge = 9; this.parryAge = 9; this.guardEnd = 0; this.shotAge = 9; this.rope = null;
+      this.weapon = 0; this.slash = 0; this.slashAge = 9; this.parryAge = 9; this.guardEnd = 0; this.turn = 0; this.turnAge = 9; this.shotAge = 9; this.rope = null;
       this.wall = null; // the way the wall they are running along faces
       this.full = false; this.brokenT = 9; this.slowest = 9; this.running = false; // staggered, and full: destabilized. For how long, the slowest they have gone since, and whether they are on the move
       this.emote = null; this.dance = null; // dancing: { id, t: for how long }, and the same with from, when it began by their own clock
@@ -57,6 +57,8 @@
       return (dir.x * Math.sin(this.yaw) + dir.z * Math.cos(this.yaw)) * c - dir.y * Math.sin(this.pitch) > C.parry.facing;
     }
     clashed() { /* their own browser throws them back */ }
+    // They turned a bullet, with this one of the three moves
+    deflect(n) { if (n !== this.turn || this.turnAge > 0.06) { this.turn = n; this.turnAge = 0; } }
 
     // d: see sendState
     hear(d, now) {
@@ -88,7 +90,7 @@
 
     tick(dt, game) {
       this.prev = { ...this.pos };
-      this.slashAge += dt; this.parryAge += dt; this.shotAge += dt; this.brokenT += dt; this.hurtT -= dt; this.t = this.state === 'stagger' ? 1 : 0;
+      this.slashAge += dt; this.parryAge += dt; this.turnAge += dt; this.shotAge += dt; this.brokenT += dt; this.hurtT -= dt; this.t = this.state === 'stagger' ? 1 : 0;
       const b = this.buf;
       if (!b.length) return;
       const at = game.time - this.off - game.delay;
@@ -633,7 +635,7 @@
       TV.emit('parry', { perfect, x: at.x, y: at.y, z: at.z });
       if (!bullet) return;
       if (bullet.net) this.turned.add(bullet.net);
-      this.room.event({ k: 'reflect', old: bullet.net || 0, id: bullet.id, p: arr(bullet.pos), d: arr(bullet.dir), sp: bullet.speed, dm: bullet.damage, ...(bullet.vigil ? { vg: arr(bullet.vigil) } : {}) });
+      this.room.event({ k: 'reflect', old: bullet.net || 0, id: bullet.id, p: arr(bullet.pos), d: arr(bullet.dir), sp: bullet.speed, dm: bullet.damage, tn: this.player.turn, ...(bullet.vigil ? { vg: arr(bullet.vigil) } : {}) });
       bullet.net = 0;
     }
 
@@ -712,6 +714,7 @@
           for (const b of this.bullets.list) if (b.net ? b.net === m.old : owner === this.meId && b.id === id && b.owner === 'player') b.dead = true;
           const b = this.incoming(m, who);
           b.parried = true;
+          who.bot.deflect(whole(m.tn, 0, 2));
           if (Array.isArray(m.vg)) { b.vigil = unit(m.vg); this.seenShot(b.vigil, b.pos); }
           TV.emit('deflect', { ...b.pos, bot: who.bot });
           return;

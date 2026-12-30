@@ -33,6 +33,7 @@
       this.slash = 0; this.slashStep = 0; this.slashAge = 9; this.slashCd = 0; this.slashBuf = 0; this.comboT = 0; this.struck = true;
       this.swungAge = 9; // since the last slash began. slashAge forgets when you switch weapons
       this.parryAge = 9; this.parryT = 0; this.parryCd = 0; this.guardEnd = 0;
+      this.turn = 0; this.turnAge = 9; // the last bullet turned: with which of the three moves, and how long ago. Only for looks, see render.js
       this.finish = null; this.safeT = 0; // finisher in progress, and the protection it gives
       this.instability = 0;               // 0 to 1, see config.js
       this.wasted = 0; this.caught = true; // parries in a row that caught nothing, and whether the latest one did
@@ -612,7 +613,7 @@
 
     updateParry(input, dt) {
       const open = this.guarding;
-      this.parryAge += dt; this.parryT -= dt; this.parryCd -= dt;
+      this.parryAge += dt; this.turnAge += dt; this.parryT -= dt; this.parryCd -= dt;
       if (open && !this.guarding && !this.caught) this.waste();
       if (!input.parryP || this.parryCd > 0 || this.finish || this.helpless || this.fatigueT > 0) return;
       this.caught = false;
@@ -637,7 +638,15 @@
       this.guardEnd = Math.max(this.guardEnd, this.parryAge + this.parryT + P.hold);
       this.ammo = perfect ? this.gun.mag : Math.min(this.gun.mag, this.ammo + Math.ceil(this.gun.mag * (R ? R.ammo : P.ammo)));
       if (this.ammo > 0) this.reloadT = 0;
+      if (bullet) this.deflect();
       return perfect;
+    }
+    // A move for each bullet: always the same one first, then either of the other two. Two at practically the same moment share one
+    deflect() {
+      const first = this.turnAge > this.parryAge;
+      if (!first && this.turnAge < 0.04) return;
+      this.turn = first ? 0 : (this.turn + (Math.random() < 0.5 ? 1 : 2)) % 3;
+      this.turnAge = 0;
     }
   }
 
