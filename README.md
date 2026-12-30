@@ -106,7 +106,7 @@ Every map has an edge, with ground past it. Nothing stops you from going there, 
 
 You can parry it: face the shot and press F at the last moment. It becomes your bullet and flies wherever you are looking. It does 45 damage to another player, or 90 to the head. The next shot follows 1.6 seconds later, and each one after that comes sooner, until they are half a second apart.
 
-In practice mode a shot only sends you back to the middle, so that is the place to learn the timing. To change the timings, edit `vigil` in `js/config.js`. Where a map ends is its `edge`, in `js/maps.js`, or in `js/world.js` for The Runway and The Shaft. On Deadfall it is where the mountains begin: `rim` in `js/deadfall.js`.
+In practice mode a shot only sends you back to the middle, so that is the place to learn the timing. To change the timings, edit `vigil` in `js/config.js`. Where a map ends is its `edge`, in `js/maps.js`, or in `js/world.js` for The Runway and The Shaft. On Deadfall it is where the mountains begin: `rim` in `js/deadfall.js`. On Low Tide it is the sea.
 
 ## Playing online
 
@@ -149,6 +149,12 @@ The numbers are under `ranked` in `js/config.js`, the ranks in `js/ranks.js`, th
 
 | Map | |
 | --- | --- |
+| Low Tide | Two wrecked cargo ships on black sand at night, with cranes over them. Open air. Not in 1v1. |
+| Blackout | A narrow neon street in the rain, with balconies, shops and alleys. The power fails now and then. Open air. |
+| The Opera | A burnt-out theatre: seats, balconies, a stage and a maze behind it. Indoors. |
+| Ward Zero | An abandoned hospital on two floors, joined where the upper one fell in. Indoors. |
+| Cold Storage | A server hall: tight rows on the floor, catwalks above. Indoors. Not in 1v1. |
+| Dead Air | An airliner that broke in two over a canyon. Small, 1v1 only. |
 | Deadfall | A snow forest at night, in a bowl of mountains. Open air. |
 | Dead Mall | Two floors round an atrium, with escalators, a footbridge and gutted shops. Indoors. |
 | Requiem | A ruined cathedral with side galleries. Indoors. |
@@ -163,13 +169,21 @@ To look around a map on your own, start a private match on it and press **Ready*
 
 Dead Mall, Requiem, Last Stop, Skyline and Black Mile are built large so there is room to move fast: Dead Mall is about 147 by 91 metres. To change their size, edit `mapScale` under `online` in `js/config.js`. It works along each side, so 1.75 gives about three times the floor space of 1. Copies with different sizes can't join each other.
 
-**Deadfall** is about 125 metres across and always the same size. It is the only map with open ground, and that plays differently:
+**Deadfall** is about 125 metres across and always the same size. Its ground is open and uneven, and that plays differently:
 
 - A slide gathers speed downhill and loses less of it on ice. A frozen stream runs right through the valley.
 - A grapple catches branches as well as trunks. Two pairs of hunters' platforms stand in the trees, joined by rope bridges.
 - The mountains all round are out of bounds. You can run up them, but red-banded stakes mark where the Vigil starts to watch. Slide back down in time and you come in fast.
 
 The numbers for slopes and ice are `downhill` and `ice` under `slide` in `js/config.js`.
+
+The six newest maps are written in metres and always the same size too:
+
+- **Low Tide:** the sea all round is out of bounds. Hulls are long enough to run along, and a grapple catches the cranes.
+- **Blackout:** every 42 seconds the power goes for 8 seconds. Only the signs and the blades still glow. It goes by the clock of the round, so it is dark for everyone at once. The numbers are `cut` in `js/blackout.js`.
+- **The Opera:** the chandelier and the bars above the stage hold a grapple. Stairs behind the side doors lead up to the balconies and the gallery over the stage.
+- **Cold Storage:** the tops of the racks are a third way through, between the floor and the catwalks.
+- **Dead Air:** you can fight through the cabin, on its roof, or on the ledges down in the canyon. Falling to the bottom kills.
 
 ## Emotes
 
@@ -301,6 +315,9 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/world.js` | The Runway and The Shaft, collision, raycasts, open ground |
 | `js/maps.js` | The five larger online maps. Add one here, then list it under `online` in `js/config.js`. |
 | `js/deadfall.js`, `js/winter.js` | The snow forest: the lie of the land and what stands on it; what all of it looks like, and the falling snow |
+| `js/harbour.js`, `js/wreck.js`, `js/blackout.js`, `js/storage.js`, `js/opera.js`, `js/ward.js` | Low Tide, Dead Air, Blackout, Cold Storage, The Opera and Ward Zero, one file each |
+| `js/draft.js` | What those six are drawn with: walls with doors, floors with holes, stairs, railings, and building one half twice |
+| `js/ground.js` | Sand, sea, rain, the power cut and the failing tubes |
 | `js/nav.js` | Enemy pathfinding |
 | `js/player.js` | Movement, wall running, guns, blade combo, finisher, parry, instability |
 | `js/bullets.js` | Projectiles and parrying |
