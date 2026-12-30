@@ -53,9 +53,10 @@ TV.C = {
   //   live, weight          how far into a slash it can still meet another blade, and how well it holds its own against one
   //   reach, blow           how far away it can finish somebody, and how much of a finisher's damage it does
   //   window, perfect       how long a parry turns things away, and how long that is a perfect one
+  //   guard                 once it has turned a bullet, it goes on turning them until this long after the press
   blades: {
-    katana: { name: 'KATANA', damage: [30, 38], range: 5, cone: 0.35, slash: 0.32, gap: 0.45, strike: 0.07, lunge: 3, live: 0.24, weight: 1, reach: 7, blow: 1, window: 0.2, perfect: 0.09 },
-    dagger: { name: 'DAGGER', damage: [18, 22], range: 3.2, cone: 0.5, slash: 0.27, gap: 0.4, strike: 0.06, lunge: 3, live: 0.12, weight: 0.6, reach: 5.5, blow: 0.7, window: 0.1, perfect: 0.045 },
+    katana: { name: 'KATANA', damage: [30, 38], range: 5, cone: 0.35, slash: 0.32, gap: 0.45, strike: 0.07, lunge: 3, live: 0.24, weight: 1, reach: 7, blow: 1, window: 0.2, perfect: 0.09, guard: 0.4 },
+    dagger: { name: 'DAGGER', damage: [18, 22], range: 3.2, cone: 0.5, slash: 0.27, gap: 0.4, strike: 0.06, lunge: 3, live: 0.12, weight: 0.6, reach: 5.5, blow: 0.7, window: 0.1, perfect: 0.045, guard: 0.3 },
   },
   // A slash at a staggered enemy pulls you in for a finishing blow
   finisher: { cone: 0.6, travel: 0.12, strikeAt: 0.13, length: 0.45, safe: 0.5 },
@@ -63,13 +64,13 @@ TV.C = {
   // ammo: how much of a magazine turning a blade gives back. A perfect parry always fills it
   // stagger: anyone whose slash is parried, you or them, can't attack or parry for this long. It has nothing to do with the instability bar
   // shot: turning bullets, the same in every mode. damage: next to what it would have done to you, however fast you are and however good
-  //   the parry. guard: one press turns them for this long at most. gap: then this long before you can parry again. ammo, steady: what one
+  //   the parry. How long one press turns them is guard, under blades. gap: then this long before you can parry again. ammo, steady: what one
   //   that isn't perfect gives back, of a magazine and of the instability bar. Every one goes where you look,
   //   and does no more to a head than to a body
   parry: {
     hold: 0.2, cooldown: 0.5, radius: 2.4, facing: 0.2,
     speedMult: 1.7, minSpeed: 75, ammo: 0.3, stagger: 1.2,
-    shot: { damage: 1, guard: 0.3, gap: 0.4, ammo: 0.15, steady: 0.1 },
+    shot: { damage: 1, gap: 0.4, ammo: 0.15, steady: 0.1 },
   },
   // Two slashes that meet cut nobody. push, up: how hard both are thrown apart. rest: added to the wait before the next slash.
   // same: online, reports this close together are about one clash

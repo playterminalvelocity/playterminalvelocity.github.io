@@ -632,7 +632,7 @@
     parried(bullet) {
       const S = this.blade, perfect = this.parryAge <= S.perfect, R = bullet && P.shot;
       if (!this.caught) { this.caught = true; this.wasted = 0; this.steady(R && !perfect ? R.steady : I.parry); } // once for each press, however many bullets it turns
-      this.parryT = Math.max(this.parryT, R ? Math.min(S.window, R.guard - this.parryAge) : S.window); // one good parry carries through a burst
+      this.parryT = Math.max(this.parryT, R ? Math.min(S.window, S.guard - this.parryAge) : S.window); // one good parry carries through a burst
       this.parryCd = R ? this.parryT + R.gap : Math.min(this.parryCd, 0.08);
       this.guardEnd = Math.max(this.guardEnd, this.parryAge + this.parryT + P.hold);
       this.ammo = perfect ? this.gun.mag : Math.min(this.gun.mag, this.ammo + Math.ceil(this.gun.mag * (R ? R.ammo : P.ammo)));
