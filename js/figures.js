@@ -382,10 +382,10 @@
   // ---------- Movement ----------
   // Bending an elbow by 2k while the upper arm drops by k keeps the hand pointing where the pose
   // wants it, so aim and sword angles match the blocky models exactly.
-  function arm(j, n, x, z, bend, ease, wx = 0, wz = 0) {
+  function arm(j, n, x, z, bend, ease, wx = 0, wz = 0, roll = 0) {
     const a = j[`arm${n}`].rotation, e = j[`elbow${n}`].rotation, h = j[`hand${n}`].rotation;
     a.x = mix(a.x, x - bend, ease); a.z = mix(a.z, z, ease);
-    e.x = mix(e.x, bend * 2, ease); h.x = mix(h.x, wx - bend, ease); h.y = mix(h.y, -wz, ease);
+    e.x = mix(e.x, bend * 2, ease); h.x = mix(h.x, wx - bend, ease); h.y = mix(h.y, -wz, ease); h.z = mix(h.z, roll, ease);
   }
 
   // p: the pose render.js picked, as arm angles (0 = hanging, PI/2 = straight ahead)
@@ -405,7 +405,7 @@
     if (b.rope || b.state === 'zip') l = 0.45;
     else if (b.state === 'burst') l = 0.05;
     const free = !aim && !b.rope && !b.reeling && !['windup', 'burst', 'zip', 'guard', 'lunge'].includes(b.state), loose = free || aim && b.type === 'remote' && !b.rope; // pump both arms when running, or the one without a gun
-    arm(j, 'R', p.rx - (free && !cut ? ahead * 0.3 : 0), -p.rz, r, ease, p.wx, p.wz);
+    arm(j, 'R', p.rx - (free && !cut ? ahead * 0.3 : 0), -p.rz, r, ease, p.wx, p.wz, cut && cut[6] || 0);
     if (loose) arm(j, 'L', mix(p.lx, 0.3, pump) - ahead * 0.8, p.lz * 0.8 + across * 0.4, mix(l, 0.62, pump), ease);
     else arm(j, 'L', p.lx, p.lz * 0.8, l, ease);
 
