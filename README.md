@@ -52,13 +52,14 @@ To change later, press **Q**, then click, or press 1 or 2. Q again closes the ca
 | Reach | 5 metres | 3.2 metres |
 | Finisher | From up to 7 metres away | From up to 5.5 metres away, with 70% of the damage |
 | A parry works for | 0.2 seconds, perfect in the first 0.09 | 0.1 seconds, perfect in the first 0.045 |
+| Against a burst of bullets, up to | 0.4 seconds | 0.3 seconds |
 | When katana and dagger clash at the same speed | The instability bar goes up 11% | It goes up 27% |
 
 You always parry with your blade, so a Gunner has 0.1 seconds with the rifle in hand as well. A finisher still executes anything but Kestrel and other players in one blow. To change any of this, edit `loadouts` and `blades` in `js/config.js`. The time to choose is `pick` in the same file, and 0 starts a match at once with the loadout used last. How long a change takes is `swap`, under `weapons`.
 
 **Damage:** everyone has 100 health. A rifle bullet does 12 and a pistol bullet 18, and one to the head does double, so at running speed the rifle needs 9 to the body or 5 to the head. Going faster than you can run makes everything you do hit harder, up to 2.5 times. The hit marker is red for the head only, and larger for a kill.
 
-**Parrying bullets:** a bullet you send back does what it would have done to you, however well you timed it. One press turns bullets for 0.3 seconds at most, and then you can't parry for 0.4. It always goes where you look, so you have to aim it yourself, and one to the head doesn't do double. A normal parry gives back a little ammo and takes 10% off your instability bar. A perfect one fills your ammo and takes off 25%. It works the same in every mode. The numbers are `shot` under `parry` in `js/config.js`.
+**Parrying bullets:** a bullet you send back does what it would have done to you, however well you timed it. One press turns bullets for 0.4 seconds at most with the katana and 0.3 with the dagger, and then you can't parry for 0.4. It always goes where you look, so you have to aim it yourself, and one to the head doesn't do double. A normal parry gives back a little ammo and takes 10% off your instability bar. A perfect one fills your ammo and takes off 25%. It works the same in every mode. The numbers are `shot` under `parry` in `js/config.js`, and how long one press lasts is `guard` under `blades`.
 
 ## Recoil
 
