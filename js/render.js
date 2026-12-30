@@ -557,6 +557,39 @@
     return [1.3 + TV.clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.6, 1.2) * 0.2, TV.clamp(-Math.atan2(Math.sin(side), Math.cos(side)), -0.7, 0.5)];
   }
 
+  // A thin red line round everyone you are up against, so that you can make them out from far away. It is the same at any distance and
+  // is drawn behind the body and in front of the world: only the edge of it ever shows, and nothing of it through a wall
+  let edging = null, dark = 0; // dark: how far the power is out, on maps where it fails
+  function edge(v, on) {
+    if (!edging) {
+      const E = C.outline, u = { px: { value: new T.Vector2() }, tone: { value: new T.Color().setRGB(...E.color) }, full: { value: E.strength } };
+      edging = new T.ShaderMaterial({
+        side: T.DoubleSide, depthWrite: false, fog: false, uniforms: u,
+        // Every spot of the picture is lit once: the first layer uses up its alpha, and the layers after it add nothing. Otherwise hair, collar and coat add up, the more so the further off somebody is
+        blending: T.CustomBlending, blendSrc: T.DstAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.ZeroFactor,
+        vertexShader: `uniform vec2 px;
+          void main(){
+            vec4 p = modelViewMatrix * vec4(position, 1.); vec3 n = normalMatrix * normal;
+            gl_Position = projectionMatrix * p; gl_Position.xy += n.xy / max(length(n.xy), 1e-4) * px * clamp(14. / -p.z, 1., 2.2) * gl_Position.w; // wider up close, where the body is bigger too
+          }`,
+        fragmentShader: 'uniform vec3 tone; uniform float full; void main(){ gl_FragColor = vec4(tone * full, 1.); }',
+      });
+    }
+    if (!v.edges) {
+      v.edges = []; if (!on) return;
+      const arms = new Set((v.weapons || []).concat([...v.kits.values()].flat())), look = (o) => { // the body and what it wears, without what it holds
+        if (arms.has(o) || o === v.flare || o === v.eyes) return;
+        for (const q of [...o.children]) look(q);
+        if (!o.isMesh || !o.castShadow || o.material.transparent) return;
+        const m = new T.Mesh(o.geometry, edging); m.renderOrder = 0.4; m.frustumCulled = o.frustumCulled; v.edges.push([m, o, o.renderOrder]); o.add(m);
+      };
+      look(v.root);
+    }
+    for (const [m, o, was] of v.edges) { m.visible = on; o.renderOrder = on ? Math.max(0.5, was) : was; }
+    v.edged = on;
+  }
+  function unedge(v) { for (const [m, o, was] of v.edges || []) { m.removeFromParent(); o.renderOrder = was; } v.edges = null; v.edged = false; }
+
   // Destabilized: whatever they wear goes blood red, and glows. Then back to its own colours. Someone whose slash was parried
   // is open to a finisher as well, but keeps theirs
   function redden(v, on) {
@@ -577,6 +610,8 @@
     if (next) addSpare(next.id, next.look.skin, next.look); // one at a time
     else if (me && !views.has(ME)) { const v = buildBot(me); v.root.visible = false; views.set(ME, v); }
     for (const id of spare.keys()) if (!TV.Looks.FOES[id] && !cast.some((b) => b.id === id)) dropSpare(id);
+    const foes = !live || TV.Replay.on ? null : match.online ? new Set(match.enemies.map((p) => p.bot)) : new Set(match.everyone); // whoever gets a red edge
+    if (edging) { const E = C.outline, u = edging.uniforms; u.px.value.set(2 * E.width / innerHeight / cam.aspect, 2 * E.width / innerHeight); u.full.value = E.strength; u.tone.value.setRGB(...E.color).multiplyScalar(1 - dark * E.dark); }
     for (const b of me && views.has(ME) ? [...match.everyone, me] : match.everyone) {
       if (b.dead) continue;
       if (b === me && match.self) views.get(ME).root.visible = true; // in the kill cam you are one of them
@@ -592,6 +627,8 @@
       const winding = b.state === 'windup', k = winding ? 1 - b.t / (b.windFor || b.k.windup) : 0;
       const hurt = b.hurtT > 0 ? 0.7 : 0, red = b.destabilized && !hurt ? 0.2 + (calm.matches ? 0 : 0.07 * Math.sin(clock * 9)) : 0;
       if (!!red !== !!v.dye) redden(v, red);
+      const edged = !!foes && foes.has(b) && !red && C.outline.strength > 0; // all red already says more
+      if (edged !== !!v.edged) edge(v, edged);
       for (const m of v.flash) if (red) m.emissive.setRGB(red, 0, red * 0.04); else m.emissive.setScalar(hurt);
       v.eyes.visible = b.attacking && Math.sin(clock * 40) > -0.3 || b.state === 'lunge' || b.state === 'roar';
       v.flare.visible = winding;
@@ -1514,6 +1551,7 @@
     sky.material.uniforms.flash.value = flash;
     clouds.material.uniforms.flash.value = flash;
     const power = TV.Ground.mains(mood, match, clock, dt, live), tube = quiet ? 1 : TV.Ground.tube(clock);
+    dark = 1 - power;
     hemi.intensity = mood.hemi * lerp(0.42, 1, power) + flash * (mood.hemi < 2 ? 0.6 : 2);
     if (mood.cut || mood.tubes) {
       for (const [k, v] of [['mains', power], ['lit', power], ['tube', tube]]) worldMats[k].color.copy(steady[k]).multiplyScalar(0.02 + 0.98 * v);
@@ -1602,7 +1640,7 @@
 
     buildVigil(); buildSmears();
     TV.Corpses.init(T, scene, burst); TV.Wings.init(T, scene);
-    const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 });
+    const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 }); // no stencil: asking for one made every frame 17 ms slower
     composer = new X.EffectComposer(renderer, target);
     composer.addPass(new X.RenderPass(scene, cam));
     handPass = new X.RenderPass(hands, handCam);
@@ -1657,6 +1695,8 @@
     const box = new T.BoxGeometry(0.1, 0.1, 0.1);
     show(new T.Mesh(box, new T.MeshBasicMaterial({ transparent: true, depthWrite: false }))); show(new T.Mesh(box, hot(1, 1, 1)));
     show(new T.Sprite(new T.SpriteMaterial({ map: ring || (ring = ringTex()), transparent: true, depthWrite: false })));
+    if (!edging) edge({}, false);
+    show(new T.Mesh(box, edging));
     for (const o of [...TV.Winter.samples(), ...TV.Ground.samples(), ...TV.Wings.samples()]) show(o);
     for (const k of ['sand', 'server', 'wet', 'glass', 'sheet', 'steel', 'sheenR']) { const g = new T.PlaneGeometry(0.1, 0.1); g.setAttribute('color', new T.Float32BufferAttribute(new Array(12).fill(1), 3)); const m = new T.Mesh(g, worldMats[k]); m.receiveShadow = true; show(m); }
     const painted = TV.Weapons.paint(TV.Avatars.pistol(), 'blank');
@@ -1863,6 +1903,7 @@
     scene.remove(v.root);
     for (const pair of v.kits.values()) for (const w of pair) if (!w.visible) w.removeFromParent();
     if (v.dye) redden(v, false);
+    unedge(v);
     TV.Corpses.add(v.root, e, e.bot.vel);
     for (const m of v.owned) m.dispose();
   }

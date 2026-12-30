@@ -1,8 +1,8 @@
 // All sound is synthesised, so there are no audio files to load.
 (() => {
-  let ctx, out, master, noiseBuf, windGain, windFilter, veil; // veil: dulls everything while you are destabilized
+  let ctx, out, master, noiseBuf, windGain, windFilter, wetGain, wetFilter, dripT = 0, veil; // veil: dulls everything while you are destabilized
 
-  const CLEAR = 20000, DULL = 620;
+  const CLEAR = 20000, DULL = 620, RAIN = 0.045; // RAIN: how loud it is
   function start() {
     if (ctx) { ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -23,6 +23,14 @@
     windGain = ctx.createGain(); windGain.gain.value = 0;
     src.connect(windFilter).connect(windGain).connect(out);
     src.start();
+    // Rain: a soft hiss with a low murmur under it. Two copies at speeds that don't fit together, so that no loop can be heard in it
+    wetGain = ctx.createGain(); wetGain.gain.value = 0; wetGain.connect(out);
+    wetFilter = ctx.createBiquadFilter(); wetFilter.type = 'lowpass'; wetFilter.Q.value = 0.2; wetFilter.frequency.value = 5200; wetFilter.connect(wetGain);
+    for (const [speed, type, f, q, gain] of [[0.83, 'highpass', 900, 0.3, 0.3], [0.31, 'bandpass', 340, 0.4, 0.9]]) {
+      const s = ctx.createBufferSource(), c = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = speed; c.type = type; c.frequency.value = f; c.Q.value = q; g.gain.value = gain;
+      s.connect(c).connect(g).connect(wetFilter); s.start(0, speed);
+    }
   }
 
   function env(gain, dur) {
@@ -57,7 +65,7 @@
     for (const [k, loud, last] of [[1, 1, 1], [2.76, 0.7, 0.62], [5.4, 0.42, 0.36], [8.93, 0.24, 0.2]]) for (const off of [1, 1.007]) tone('sine', base * k * off, base * k * off * bend, long * last, gain * loud * 0.5);
   }
 
-  function air(speed, dazed, cold) { // cold: out in the open in winter, where there is always some wind
+  function air(speed, dazed, cold, wet = 0) { // cold: out in the open in winter, where there is always some wind. wet: how much rain there is to hear, see ground.js
     if (!ctx) return;
     veil.frequency.setTargetAtTime(dazed ? DULL : Math.min(CLEAR, ctx.sampleRate * 0.45), ctx.currentTime, dazed ? 0.14 : 0.3); // not before the blow itself is heard
     out.gain.value = TV.settings.vol;
@@ -65,6 +73,8 @@
     const gust = cold ? 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1) : 0;
     windGain.gain.setTargetAtTime(Math.max(k * 0.35, cold ? 0.05 + gust * 0.06 : 0), t, 0.08);
     windFilter.frequency.setTargetAtTime(220 + k * 900 + gust * 260 * (1 - k), t, 0.08);
+    wetGain.gain.setTargetAtTime(wet * RAIN, t, 0.25); wetFilter.frequency.setTargetAtTime(700 + wet * wet * 4600, t, 0.2); // duller from indoors
+    if (wet && t > dripT) { dripT = t + 0.12 + Math.random() * 0.5; const f = 900 + Math.random() * 1500; tone('sine', f, f * 1.35, 0.035, 0.012 + Math.random() * 0.012); } // drops close by
   }
 
   TV.on('shot', (e) => {

@@ -189,6 +189,10 @@ TV.C = {
     drain: [4, 6, 9, 13, 17], idleSpeed: 6, idleDrain: 1.8, breakDrain: 0.3, hurt: 35,
   },
 
+  // The thin red line round enemies, the same at any distance.
+  // width: in pixels. strength: 0 turns it off, 1 is the full color. Up close the line is up to 2.2 times as wide, in step with the body. dark: how much of it goes when the power fails on Blackout.
+  outline: { width: 1.4, strength: 0.3, dark: 0.7, color: [0.4, 0.008, 0.022] },
+
   // Online play. bullet: how fast shots fly. safe: protection after you respawn, until you attack.
   // mapScale: how large the maps in maps.js are built, along each side. 1.75 gives about 3x the floor space of 1.
   // Everyone in a match needs the same value.

@@ -2,7 +2,7 @@
 // `mood`, and render.js calls in here. Only for show: the shape of the ground is in world.js. Snow has a file of its own, winter.js.
 (() => {
   const W = TV.World, PI = Math.PI, DROPS = 1300, BOX = [20, 13, 20];
-  let T, mats, sea, rain, pos, roofs = null, power = 1, out = false;
+  let T, mats, sea, rain, pos, roofs = null, power = 1, out = false, open = 0;
 
   function init(three, scene, m, moonDir) {
     T = three; mats = m;
@@ -53,7 +53,7 @@
 
   // A new map is on: which of these does it have?
   function show(mood) {
-    sea.visible = mood.sea !== undefined; rain.visible = !!mood.rain; power = 1; out = false; roofs = null;
+    sea.visible = mood.sea !== undefined; rain.visible = !!mood.rain; power = 1; out = false; roofs = null; open = 0;
     if (sea.visible) { const s = sea.material.uniforms; sea.position.y = mood.sea; s.hor.value.setRGB(...mood.hor); s.mid.value.setRGB(...mood.mid); s.far.value = mood.fog[1]; }
     if (!mood.rain) return;
     // How high the highest thing over each square metre is, so that it never rains indoors
@@ -88,8 +88,12 @@
 
   function tick(dt, clock, eye) {
     if (sea.visible) { const s = sea.material.uniforms; s.time.value = clock; s.eye.value.copy(eye); sea.position.x = eye.x; sea.position.z = eye.z; }
-    if (rain.visible) pour(Math.min(dt, 0.1), eye);
+    if (!rain.visible) return;
+    pour(Math.min(dt, 0.1), eye);
+    let n = 0; for (const [x, z] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) if (eye.y > over(eye.x + x, eye.z + z)) n++; // near a door you hear more of it than at the back of a shop
+    open += (n / 5 - open) * (1 - Math.exp(-dt * 5));
   }
 
-  TV.Ground = { init, build, show, tick, mains, tube, samples: () => [sea, rain].map((m) => { const q = m.clone(); q.visible = true; return q; }) };
+  TV.Ground = { get wet() { return rain && rain.visible ? 0.3 + 0.7 * open : 0; }, // how much of the rain there is to hear: 1 out in it, less under a roof, 0 without any
+    init, build, show, tick, mains, tube, samples: () => [sea, rain].map((m) => { const q = m.clone(); q.visible = true; return q; }) };
 })();
