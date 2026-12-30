@@ -20,7 +20,7 @@
     hemi: 2.3, sky: 0x7d8aa6, ground: 0x1c1e24, moon: 3.4, light: 0xb4c3dc, from: [-0.45, 0.62, -0.55], fog: [30, 175], view: [50, 22, 3],
     zen: [0.002, 0.0025, 0.004], mid: [0.011, 0.013, 0.019], hor: [0.035, 0.04, 0.05], stars: 0, winter: false,
   };
-  let mapNow = null, mood = NIGHT;
+  let mapNow = null, mood = NIGHT, steady = {}; // steady: the colours of lamps that can fail, at full power
   const beacons = [], roomLights = [];
   const views = new Map();
   const parts = [];
@@ -112,6 +112,101 @@
     }
     return canvasTex(c);
   }
+  // Sand and earth: grain without joints. ripple: how much the wind or the water has combed it
+  function grit(base, ripple = 0) {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+    const soft = (x, y, r, col) => { for (const a of [-512, 0, 512]) for (const b of [-512, 0, 512]) { if (x + a + r < 0 || x + a - r > 512 || y + b + r < 0 || y + b - r > 512) continue; const q = g.createRadialGradient(x + a, y + b, 0, x + a, y + b, r); q.addColorStop(0, col); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x + a - r, y + b - r, r * 2, r * 2); } };
+    for (let i = 0; i < 60; i++) soft(Math.random() * 512, Math.random() * 512, 30 + Math.random() * 90, i % 2 ? 'rgba(0,0,0,.13)' : 'rgba(255,255,255,.035)');
+    if (ripple) for (let y = 0; y < 512; y += 16) { g.strokeStyle = `rgba(0,0,0,${ripple})`; g.lineWidth = 5; g.beginPath(); for (let x = 0; x <= 512; x += 8) g.lineTo(x, y + Math.sin(x / 512 * 12.566 + y * 0.05) * 5 + Math.sin(x / 512 * 37.7 + y) * 2); g.stroke(); }
+    for (let i = 0; i < 9000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.16)'; const s = 1 + Math.random() * 1.8; g.fillRect(Math.random() * 512, Math.random() * 512, s, s); }
+    return canvasTex(c);
+  }
+  // Rock in layers, none of them straight or alike, with cracks across
+  function strata(base) {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+    for (let y = 0; y < 512;) {
+      const h = 10 + Math.random() * 46, a = Math.random() * 6.28, line = (x) => Math.sin(x / 512 * 6.283 + a) * 7 + Math.sin(x / 512 * 18.85 + a * 3) * 3 + Math.sin(x / 512 * 56.5 + a * 5) * 1.5;
+      g.fillStyle = Math.random() < 0.55 ? `rgba(0,0,0,${0.06 + Math.random() * 0.26})` : `rgba(255,225,205,${Math.random() * 0.07})`;
+      g.beginPath(); for (let x = 0; x <= 512; x += 8) g.lineTo(x, y + line(x)); for (let x = 512; x >= 0; x -= 8) g.lineTo(x, y + h + line(x) * 0.7); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 1 + Math.random() * 1.6; g.beginPath(); for (let x = 0; x <= 512; x += 8) g.lineTo(x, y + line(x)); g.stroke();
+      y += h;
+    }
+    g.lineWidth = 1.3;
+    for (let i = 0; i < 26; i++) { let x = Math.random() * 512, y = Math.random() * 512; g.strokeStyle = 'rgba(0,0,0,.36)'; g.beginPath(); g.moveTo(x, y); for (let n = 0; n < 6; n++) g.lineTo(x += Math.random() * 16 - 8, y += 7 + Math.random() * 14); g.stroke(); }
+    for (let i = 0; i < 7000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,240,230,.045)' : 'rgba(0,0,0,.13)'; const s = 1 + Math.random() * 3; g.fillRect(Math.random() * 512, Math.random() * 512, s, s); }
+    return canvasTex(c);
+  }
+  // Bricks, 4 m of wall to a picture
+  function bricks(base, gap) {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d'), H = 16, L = 512 / 12; g.fillStyle = gap; g.fillRect(0, 0, 512, 512);
+    for (let y = 0; y < 32; y++) for (let x = -1; x < 12; x++) { const X = (x + (y % 2) / 2) * L; g.fillStyle = base; g.fillRect(X + 1, y * H + 1, L - 2, H - 2); g.fillStyle = `rgba(${Math.random() < 0.6 ? '0,0,0' : '255,235,225'},${Math.random() * 0.12})`; g.fillRect(X + 1, y * H + 1, L - 2, H - 2); }
+    for (let i = 0; i < 22; i++) { const x = Math.random() * 512, l = 60 + Math.random() * 300, q = g.createLinearGradient(0, 0, 0, l); q.addColorStop(0, 'rgba(0,0,0,.3)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x, 0, 4 + Math.random() * 16, l); }
+    return canvasTex(c);
+  }
+  // Painted scenery: a dead wood under a big moon, 4 m to a picture, cracked where the heat got at it
+  function backdrop(W = 512, stretch = null) {
+    const c = document.createElement('canvas'); c.width = W; c.height = 512;
+    const g = c.getContext('2d'), k = W / 512, sky = g.createLinearGradient(0, 0, 0, 512); sky.addColorStop(0, '#1b1a30'); sky.addColorStop(0.65, '#5b3a4c'); sky.addColorStop(1, '#8a5a4a'); g.fillStyle = sky; g.fillRect(0, 0, W, 512);
+    g.fillStyle = '#b8a88c'; g.beginPath(); g.arc(330, 170, 62, 0, 7); g.fill(); g.fillStyle = 'rgba(70,50,60,.35)'; for (const [x, y, r] of [[310, 150, 16], [352, 186, 22], [340, 140, 9]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+    for (const [tone, n, low] of [['#3a2838', Math.round(9 * k), 410], ['#1a121d', Math.round(7 * k), 460], ['#0a070c', Math.round(5 * k), 512]]) {
+      g.strokeStyle = g.fillStyle = tone; g.fillRect(0, low, W, 512 - low);
+      for (let i = 0; i < n; i++) {
+        const grow = (x, y, a, l, w) => { if (w < 1) return; const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke(); for (const s of [-1, 1]) grow(X, Y, a + s * (0.25 + Math.random() * 0.5), l * (0.62 + Math.random() * 0.2), w * 0.62); };
+        grow((i + 0.2 + Math.random() * 0.6) / n * W, low + 6, -1.57 + Math.random() * 0.2 - 0.1, 70 + Math.random() * 60, 7 + (low - 400) / 14);
+      }
+    }
+    for (let i = 0; i < 16 * k; i++) { const x = Math.random() * W, y = Math.random() * 512, r = 14 + Math.random() * 60, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(6,4,3,.75)'); q.addColorStop(0.6, 'rgba(12,7,4,.4)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    const t = canvasTex(c); if (stretch) { t.repeat.set(4 / stretch[0], 4 / stretch[1]); t.offset.set(0.5, -stretch[2] / stretch[1]); } // as wide and high as this, in metres, from this height up
+    return t;
+  }
+  // Light lying on wet ground, soft at the edges
+  function pools(list, mat) {
+    const geo = new T.BufferGeometry(), p = [], u = [], idx = [];
+    for (const b of list) { const k = p.length / 3; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(b.x + i * b.w, b.y, b.z + j * b.d); u.push((i + 1) / 2, (j + 1) / 2); } idx.push(k, k + 2, k + 1, k, k + 3, k + 2); }
+    geo.setAttribute('position', new T.Float32BufferAttribute(p, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); geo.setIndex(idx);
+    const m = new T.Mesh(geo, mat); m.renderOrder = 1;
+    return m;
+  }
+  function blur() {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (let i = 0; i <= 8; i++) q.addColorStop(i / 8, `rgba(255,255,255,${(1 - i / 8) ** 2})`); g.fillStyle = q; g.fillRect(0, 0, 128, 128);
+    return new T.CanvasTexture(c);
+  }
+  // Boulders: a ball of 80 faces, dented at every corner. They fill the box they are given
+  function boulders(list, mat) {
+    const ico = new T.IcosahedronGeometry(1, 1).attributes.position, p = [], nor = [], uv = [], q = new T.Quaternion(), e = new T.Euler(), v = [0, 1, 2].map(() => new T.Vector3()), n = new T.Vector3(), s = new T.Vector3();
+    const dent = (x, y, z, i) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + i * 19.19) * 43758.5453; return 0.8 + (h - Math.floor(h)) * 0.42; };
+    list.forEach((b, i) => {
+      q.setFromEuler(e.set(b.rx || 0, b.ry || 0, b.rz || 0));
+      for (let k = 0; k < ico.count; k += 3) {
+        for (let a = 0; a < 3; a++) { v[a].fromBufferAttribute(ico, k + a); const r = dent(...['x', 'y', 'z'].map((w) => Math.round(v[a][w] * 100) / 100), i); v[a].multiplyScalar(r); for (const [w, h] of [['x', b.w], ['y', b.h], ['z', b.d]]) v[a][w] = TV.clamp(v[a][w] * 1.25, -1, 1) * h * 0.54; v[a].applyQuaternion(q); }
+        n.subVectors(v[1], v[0]).cross(s.subVectors(v[2], v[0])).normalize();
+        for (const w of v) { p.push(w.x + b.x, w.y + b.y, w.z + b.z); nor.push(n.x, n.y, n.z); uv.push((Math.abs(n.x) > Math.abs(n.z) ? w.z + b.z : w.x + b.x) / 6, (w.y + b.y) / 6); }
+      }
+    });
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(p, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    const m = new T.Mesh(geo, mat); m.castShadow = m.receiveShadow = true;
+    return m;
+  }
+  // Shelves of machines with small lights on them. Two pictures: what the moon shows, and what glows by itself
+  function racks() {
+    const [a, b] = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = c.height = 512; return c; }), g = a.getContext('2d'), l = b.getContext('2d');
+    g.fillStyle = '#17191d'; g.fillRect(0, 0, 512, 512); l.fillStyle = '#000'; l.fillRect(0, 0, 512, 512);
+    for (let x = 0; x < 512; x += 128) {
+      for (let y = 4; y < 508; y += 18) {
+        const k = Math.random();
+        g.fillStyle = k < 0.12 ? '#08090b' : `rgb(${26 + k * 14},${28 + k * 14},${33 + k * 16})`; g.fillRect(x + 7, y, 114, 15);
+        g.fillStyle = 'rgba(0,0,0,.5)'; for (let i = 0; i < 12; i++) g.fillRect(x + 46 + i * 6, y + 4, 3, 7);
+        if (k < 0.12) continue;
+        for (let i = 0; i < 4; i++) if (Math.random() < 0.55) { l.fillStyle = Math.random() < 0.2 ? '#ff2a3c' : Math.random() < 0.22 ? '#8a4dff' : '#9fc4ff'; l.fillRect(x + 12 + i * 7, y + 5, 3, 3); }
+      }
+      g.fillStyle = '#060708'; g.fillRect(x, 0, 5, 512); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(x + 5, 0, 1, 512);
+    }
+    return { map: canvasTex(a), emissiveMap: canvasTex(b) };
+  }
   function canvasTex(c) {
     const t = new T.CanvasTexture(c);
     t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
@@ -161,6 +256,7 @@
       block: lam('#55575d'), gantry: lam('#2c2e33', true), pylon: lam('#24262a', true),
     };
     worldMats.strip = hot(2.4, 0.09, 0.14);
+    const glowing = blur();
     Object.assign(worldMats, {
       tile: skin(tiled('#53555c', 4, '#1b1c20', 0.09)), ceramic: skin(tiled('#666a72', 12, '#24262b', 0.05)), plaster: lam('#4a4b52'), stone: lam('#504f52'), marble: lam('#7a7880'),
       concrete: lam('#46484d'), asphalt: lam('#25272b'), ballast: skin(tiled('#26262a', 20, '#121214', 0.4)), rubble: lam('#3c3b3d'),
@@ -170,7 +266,18 @@
       glass: new T.MeshLambertMaterial({ color: 0x8fa3c4, transparent: true, opacity: 0.1, depthWrite: false }), water: new T.MeshPhongMaterial({ color: 0x050608, specular: 0x8896b4, shininess: 90 }),
       paint: flat(0x9a9890), wax: flat(0xb8ac98), red: worldMats.strip, violet: hot(1.0, 0.24, 2.3), cold: hot(0.95, 1.12, 1.6), dim: hot(0.13, 0.15, 0.19), flame: hot(4.2, 1.7, 0.5),
       paneR: hot(0.62, 0.035, 0.06), paneV: hot(0.2, 0.05, 0.5), paneD: hot(0.05, 0.07, 0.14), windows: new T.MeshBasicMaterial({ map: windows(16, 8, 0.25) }), city: new T.MeshBasicMaterial({ map: windows(5, 5, 0.3), color: 0x9a9fb0 }),
+      // Ships, sand and rock
+      hull: skin(slats('#3a3e45', 3, false, 0.3)), hullred: skin(slats('#5c1f1d', 3, false, 0.3)), hullpale: lam('#6b6a66', true), rust: lam('#5a3a2e', true), sand: skin(grit('#55575c', 0.1), { vertexColors: true }),
+      rock: skin(strata('#5b4844')), dust: skin(grit('#5a4a45')), plane: skin(tiled('#777a80', 5, '#54565b', 0)), cabin: flat(0x26272c), stripe: flat(0x7a1420), seat: flat(0x2b2f42), linen: flat(0x8d8f92), amber: hot(2.3, 1.05, 0.32),
+      // The street in the rain. mains and lit go out when the power does, tube flickers; the sheens are neon in wet asphalt
+      wet: new T.MeshPhongMaterial({ map: grime('#24262c'), specular: 0x55607c, shininess: 60 }), brick: skin(bricks('#544c55', '#1d1b21')), mains: hot(1.15, 1.25, 1.55), tube: hot(1.15, 1.3, 1.4), lit: new T.MeshBasicMaterial({ map: windows(6, 3, 0.42) }),
+      ...Object.fromEntries([['sheenR', 0.9, 0.05, 0.1], ['sheenV', 0.42, 0.1, 0.95], ['sheenC', 0.3, 0.38, 0.6]].map(([k, r, g, b]) => { const m = hot(r, g, b); Object.assign(m, { transparent: true, map: glowing, opacity: 0.3, depthWrite: false, blending: T.AdditiveBlending }); return [k, m]; })),
+      // The cold halls, the burnt theatre, the hospital
+      server: skin(null, { ...racks(), emissive: 0xffffff, emissiveIntensity: 2.6 }), frost: skin(tiled('#5a616b', 3, '#2a2e35', 0.05)), pipe: lam('#5d646e', true),
+      velvet: flat(0x4a0b14), scene: skin(backdrop()), backdrop: skin(backdrop(1350, [22.4, 8.4, 6])), char: skin(slats('#2d2520', 9, false, 0.45)), boards: skin(slats('#5a4030', 14, false, 0.4)), gilt: lam('#6d5630', true), paper: lam('#47262b'),
+      clinic: skin(tiled('#66706d', 8, '#39403e', 0.07)), lino: skin(tiled('#4b5452', 4, '#343b39', 0.08)), sheet: flat(0x7f8a88, { side: T.DoubleSide }),
     });
+    steady = Object.fromEntries(['mains', 'lit', 'tube'].map((k) => [k, worldMats[k].color.clone()]));
     for (let i = 0; i < 5; i++) { const l = new T.PointLight(0xffffff, 0, 20, 2); scene.add(l); roomLights.push(l); }
     // A red beacon near each corner, pulsing slowly
     const lamp = hot(5, 0.2, 0.3);
@@ -180,6 +287,7 @@
       scene.add(light, bulb);
       beacons.push(light); lampBulbs.push(bulb);
     }
+    TV.Ground.init(T, scene, worldMats, moonDir);
     showMap();
   }
 
@@ -192,7 +300,7 @@
     if (!places[mapNow]) scene.add((places[mapNow] = buildMap()));
     for (const k in places) places[k].visible = k === mapNow;
     beacons.forEach((b, i) => { const l = W.lamps[i]; b.visible = lampBulbs[i].visible = true; b.position.set(...(l ? l.light : [0, -200, 0])); lampBulbs[i].position.set(...(l ? l.bulb : [0, -200, 0])); });
-    roomLights.forEach((b, i) => { // [x, y, z, colour, strength, reach]. Unused ones stay on at zero, so nothing has to recompile.
+    roomLights.forEach((b, i) => { // [x, y, z, colour, strength, reach, and 'mains' or 'tube' if it can fail]. Unused ones stay on at zero, so nothing has to recompile.
       const l = W.lights[i];
       b.intensity = l ? l[4] : 0;
       if (l) { b.position.set(l[0], l[1], l[2]); b.color.setHex(l[3]); b.distance = l[5]; }
@@ -201,7 +309,7 @@
     hemi.color.setHex(mood.sky); hemi.groundColor.setHex(mood.ground); moon.color.setHex(mood.light);
     const s = sky.material.uniforms; for (const k of ['zen', 'mid', 'hor']) s[k].value.setRGB(...mood[k]); s.stars.value = mood.stars;
     clouds.material.uniforms.hor.value.setRGB(...mood.hor);
-    ash.visible = !mood.winter; TV.Winter.flakes.visible = mood.winter;
+    ash.visible = !mood.winter && !mood.rain; TV.Winter.flakes.visible = mood.winter; TV.Ground.show(mood); clouds.visible = mood.sea === undefined;
     // Bigger maps need a wider moon shadow
     const c = moon.shadow.camera, half = 62 * W.size;
     moon.position.copy(moonDir).setLength(110 * W.size); moon.shadow.normalBias = 0.05 * W.size;
@@ -214,9 +322,9 @@
     const stripGeo = new T.BoxGeometry(1, 1, 1);
     const groups = new Map(), put = (b, solid) => { const key = `${b.kind}${solid ? '' : '+'}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(b); };
     for (const b of TV.World.boxes) if (b.kind) put(asBox(b), true); // the others have a shape of their own
-    if (TV.World.land) place.add(TV.Winter.build(moonDir, mood.hor, mats));
+    if (TV.World.land) place.add(mood.winter ? TV.Winter.build(moonDir, mood.hor, mats) : TV.Ground.build());
     for (const b of TV.World.decor) put(b, false);
-    for (const [key, list] of groups) place.add(merge(list, mats[list[0].kind], !key.endsWith('+')));
+    for (const [key, list] of groups) place.add(key.startsWith('sheen') ? pools(list, mats[list[0].kind]) : key === 'rock+' ? boulders(list, mats.rock) : merge(list, mats[list[0].kind], !key.endsWith('+')));
     for (const s of TV.World.signs) place.add(lettering(s));
     for (const b of TV.World.boxes) {
       if (b.kind !== 'deck') continue;
@@ -1394,7 +1502,7 @@
     return m;
   }
 
-  function weather(dt) {
+  function weather(dt, match, live) {
     const quiet = calm.matches;
     if (!mood.winter) nextBolt -= dt;
     if (nextBolt <= 0) { // distant lightning: one soft flash, never a strobe
@@ -1405,11 +1513,18 @@
     flash = Math.max(0, flash - dt * 1.8);
     sky.material.uniforms.flash.value = flash;
     clouds.material.uniforms.flash.value = flash;
-    hemi.intensity = mood.hemi + flash * (mood.hemi < 2 ? 0.6 : 2);
+    const power = TV.Ground.mains(mood, match, clock, dt, live), tube = quiet ? 1 : TV.Ground.tube(clock);
+    hemi.intensity = mood.hemi * lerp(0.42, 1, power) + flash * (mood.hemi < 2 ? 0.6 : 2);
+    if (mood.cut || mood.tubes) {
+      for (const [k, v] of [['mains', power], ['lit', power], ['tube', tube]]) worldMats[k].color.copy(steady[k]).multiplyScalar(0.02 + 0.98 * v);
+      roomLights.forEach((b, i) => { const l = TV.World.lights[i]; if (l && l[6]) b.intensity = l[4] * (l[6] === 'tube' ? tube : power); });
+    }
     beacons.forEach((b, i) => { b.intensity = 26 + 18 * Math.sin(clock * 2.2 + i * 1.7); });
 
     const c = cam.position;
     if (mood.winter) { TV.Winter.tick(dt, clock, c); return; }
+    TV.Ground.tick(dt, clock, c);
+    if (!ash.visible) return;
     for (let i = 0; i < ASH; i++) {
       const j = i * 3;
       ashPos[j] += (0.5 + (i % 5) * 0.08) * dt;
@@ -1542,7 +1657,8 @@
     const box = new T.BoxGeometry(0.1, 0.1, 0.1);
     show(new T.Mesh(box, new T.MeshBasicMaterial({ transparent: true, depthWrite: false }))); show(new T.Mesh(box, hot(1, 1, 1)));
     show(new T.Sprite(new T.SpriteMaterial({ map: ring || (ring = ringTex()), transparent: true, depthWrite: false })));
-    for (const o of [...TV.Winter.samples(), ...TV.Wings.samples()]) show(o);
+    for (const o of [...TV.Winter.samples(), ...TV.Ground.samples(), ...TV.Wings.samples()]) show(o);
+    for (const k of ['sand', 'server', 'wet', 'glass', 'sheet', 'steel', 'sheenR']) { const g = new T.PlaneGeometry(0.1, 0.1); g.setAttribute('color', new T.Float32BufferAttribute(new Array(12).fill(1), 3)); const m = new T.Mesh(g, worldMats[k]); m.receiveShadow = true; show(m); }
     const painted = TV.Weapons.paint(TV.Avatars.pistol(), 'blank');
     hands.add(painted); for (const root of [gunRig, hookRig, swordRig, painted]) getReady({ root }, hands, handCam); hands.remove(painted);
     warm = 3;
@@ -1637,7 +1753,7 @@
     sky.position.copy(cam.position);
     clouds.position.x = cam.position.x * 0.5; clouds.position.z = cam.position.z * 0.5;
 
-    weather(dt);
+    weather(dt, TV.Game && TV.Game.match || match, live);
     syncBots(match, a, wdt, live); syncSmears();
     kickUp(match, wdt); syncEffects(match, a, wdt);
     syncRings(dt); // these keep going through a freeze frame

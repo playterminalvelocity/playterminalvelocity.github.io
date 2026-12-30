@@ -198,10 +198,10 @@ TV.C = {
     sendRate: 1 / 40, delay: 0.06, relayDelay: 0.03, timeout: 9,
     // size: players on each side, 0 for free-for-all. time: longest round (or whole free-for-all), in seconds.
     modes: {
-      ffa: { name: 'Battlegrounds', note: 'Everyone for themselves, up to 8 players. First to 20 kills.', max: 8, size: 0, kills: 20, time: 480, respawn: 2.5, maps: ['deadfall', 'mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
-      '1v1': { name: '1v1', note: 'One against one. First to 5 rounds.', max: 2, size: 1, wins: 5, time: 90, maps: ['deadfall', 'shaft', 'requiem', 'metro', 'skyline', 'blackmile', 'mall'] },
-      '2v2': { name: '2v2', note: 'Two teams of two. Win a round by taking out the other team. First to 5.', max: 4, size: 2, wins: 5, time: 110, maps: ['deadfall', 'mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
-      '3v3': { name: '3v3', note: 'Two teams of three. Win a round by taking out the other team. First to 5.', max: 6, size: 3, wins: 5, time: 130, maps: ['deadfall', 'mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
+      ffa: { name: 'Battlegrounds', note: 'Everyone for themselves, up to 8 players. First to 20 kills.', max: 8, size: 0, kills: 20, time: 480, respawn: 2.5, maps: ['harbour', 'blackout', 'opera', 'ward', 'storage', 'deadfall', 'mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
+      '1v1': { name: '1v1', note: 'One against one. First to 5 rounds.', max: 2, size: 1, wins: 5, time: 90, maps: ['wreck', 'blackout', 'opera', 'ward', 'deadfall', 'shaft', 'requiem', 'metro', 'skyline', 'blackmile', 'mall'] },
+      '2v2': { name: '2v2', note: 'Two teams of two. Win a round by taking out the other team. First to 5.', max: 4, size: 2, wins: 5, time: 110, maps: ['harbour', 'blackout', 'opera', 'ward', 'storage', 'deadfall', 'mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
+      '3v3': { name: '3v3', note: 'Two teams of three. Win a round by taking out the other team. First to 5.', max: 6, size: 3, wins: 5, time: 130, maps: ['harbour', 'blackout', 'opera', 'ward', 'storage', 'deadfall', 'mall', 'requiem', 'metro', 'skyline', 'blackmile'] },
     },
   },
 };

@@ -129,6 +129,7 @@
   TV.on('dashReady', () => tone('sine', 620, 760, 0.07, 0.07));
   TV.on('slide', () => noise('lowpass', 1400, 400, 0.3, 0.25));
   TV.on('jump', (e) => tone('sine', e.wall ? 260 : 190, e.wall ? 420 : 300, 0.09, 0.18));
+  TV.on('power', (e) => { if (e.on) { tone('sine', 48, 60, 0.7, 0.3); tone('square', 120, 122, 0.18, 0.06); } else { tone('sine', 130, 26, 0.9, 0.5); noise('lowpass', 900, 60, 0.5, 0.35); } }); // it fails, or comes back
   TV.on('land', (e) => tone('sine', 120, 45, 0.14, Math.min(0.45, e.force * 0.022)));
   TV.on('grapple', () => { tone('square', 700, 1300, 0.06, 0.1); noise('bandpass', 1200, 3000, 0.14, 0.25); });
   TV.on('grappleMiss', () => tone('square', 200, 150, 0.07, 0.07));
