@@ -151,11 +151,12 @@ The numbers are under `ranked` in `js/config.js`, the ranks in `js/ranks.js`, th
 
 | Map | |
 | --- | --- |
+| Last Ride | An abandoned amusement park: a carousel, a big wheel, a mirror maze, and a coaster track you can run along. Open air. Not in 1v1. |
 | Low Tide | Two wrecked cargo ships on black sand at night, with cranes over them. Open air. Not in 1v1. |
-| Blackout | A narrow neon street in the rain, with balconies, shops and alleys. The power fails now and then. Open air. |
+| Blackout | A wide neon street in the rain, with a square, a stalled tram, bridges, shops and alleys. The power fails now and then. Open air. |
 | The Opera | A burnt-out theatre: seats, balconies, a stage and a maze behind it. Indoors. |
 | Ward Zero | An abandoned hospital on two floors, joined where the upper one fell in. Indoors. |
-| Cold Storage | A server hall: tight rows on the floor, catwalks above. Indoors. Not in 1v1. |
+| Cold Storage | A server hall: wide aisles between high and low rows, catwalks above. Indoors. Not in 1v1. |
 | Dead Air | An airliner that broke in two over a canyon. Small, 1v1 only. |
 | Deadfall | A snow forest at night, in a bowl of mountains. Open air. |
 | Dead Mall | Two floors round an atrium, with escalators, a footbridge and gutted shops. Indoors. |
@@ -179,8 +180,10 @@ Dead Mall, Requiem, Last Stop, Skyline and Black Mile are built large so there i
 
 The numbers for slopes and ice are `downhill` and `ice` under `slide` in `js/config.js`.
 
-The six newest maps are written in metres and always the same size too:
+The seven newest maps are written in metres and always the same size too:
 
+- **How big:** Low Tide, Blackout, The Opera, Ward Zero and Cold Storage each have about 14,000 to 16,500 square metres to fight on, all floors counted. All but Low Tide are drawn small and then pulled apart along lines, which are the numbers in `stretch` at the top of each map's file: [where, how many metres to put in].
+- **Last Ride:** about 17,800 square metres. The left and right half are the same. The coaster track goes all the way round and is broken over the path at both ends of the park, so you have to jump there; stairs beside the path lead up to it. A grapple catches the wheel, its cabins, the tents and the two drop towers. Past the fence the Vigil watches.
 - **Low Tide:** the sea all round is out of bounds. Hulls are long enough to run along, and a grapple catches the cranes.
 - **Blackout:** every 42 seconds the power goes for 8 seconds. Only the signs and the blades still glow. It goes by the clock of the round, so it is dark for everyone at once. You hear the rain, and it gets quieter and duller under a roof; `RAIN` in `js/audio.js` is how loud it is. The numbers are `cut` in `js/blackout.js`.
 - **The Opera:** the chandelier and the bars above the stage hold a grapple. Stairs behind the side doors lead up to the balconies and the gallery over the stage.
@@ -318,7 +321,9 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/maps.js` | The five larger online maps. Add one here, then list it under `online` in `js/config.js`. |
 | `js/deadfall.js`, `js/winter.js` | The snow forest: the lie of the land and what stands on it; what all of it looks like, and the falling snow |
 | `js/harbour.js`, `js/wreck.js`, `js/blackout.js`, `js/storage.js`, `js/opera.js`, `js/ward.js` | Low Tide, Dead Air, Blackout, Cold Storage, The Opera and Ward Zero, one file each |
-| `js/draft.js` | What those six are drawn with: walls with doors, floors with holes, stairs, railings, and building one half twice |
+| `js/ride.js` | Last Ride |
+| `js/shapes.js` | Round things for maps: wheels, tents, posts, pipes and ropes. Only what you see; what stops you is always a box |
+| `js/draft.js` | What those seven are drawn with: walls with doors, floors with holes, stairs, railings, and building one half twice |
 | `js/ground.js` | Sand, sea, rain, the power cut and the failing tubes |
 | `js/nav.js` | Enemy pathfinding |
 | `js/player.js` | Movement, wall running, guns, blade combo, finisher, parry, instability |
