@@ -17,7 +17,7 @@
       this.vigil = new TV.Vigil(); // who shoots you if you leave the map
       this.killer = null; // { name } of whoever finished you, if anyone did
       this.queue = [];
-      this.spawnT = 0; this.breakT = 2; this.wave = 0;
+      this.spawnT = 0; this.breakT = 2; this.wave = 0; this.waveAt = -99; // waveAt: when this one began
       this.score = 0; this.kills = 0; this.parries = 0; this.perfects = 0; this.finishers = 0; this.topSpeed = 0;
       this.tally = { gunner: 0, duelist: 0, sniper: 0, rival: 0 }; // kills by enemy type
       this.practiceType = 'gunner'; this.respawnT = 1;
@@ -47,7 +47,9 @@
       this.player.wish = TV.Looks.loadoutOf(this.look);
       this.askT = 0;
     }
-    get choosable() { return !this.player.dead; }
+    // Not in the middle of a fight: between waves, and as one begins. In practice whenever you like
+    get choosable() { return !this.player.dead && (this.mode !== 'waves' || this.holding || !this.hostiles || this.time - this.waveAt < C.grace); }
+    get locked() { return 'LOADOUT LOCKED UNTIL THE NEXT WAVE'; } // what Q says the rest of the time
     get holding() { return this.askT > 0; } // does everything wait for that?
 
     get counts() { return this.mode !== 'practice'; } // can you die?
@@ -131,7 +133,7 @@
         add('sniper', Math.min(4, Math.floor(n / 3)));
         this.queue.sort(() => Math.random() - 0.5);
       }
-      this.spawnT = 0;
+      this.spawnT = 0; this.waveAt = this.time;
       TV.emit('wave', { n, boss });
     }
 

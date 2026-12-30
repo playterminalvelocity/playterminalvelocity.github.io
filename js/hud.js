@@ -369,10 +369,10 @@
     head: [18, () => { g.beginPath(); g.arc(0, 0, 5, 0, 6.283); g.stroke(); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) stroke([x * 3, y * 3], [x * 8, y * 8]); }],
   };
 
-  function killFeed(m) {
+  function killFeed(m, top = m) {
     const size = 15, row = 28, gap = 8;
     kills.forEach((k, i) => {
-      const y = m + i * (row + 4), mine = k.who === 'you';
+      const y = top + i * (row + 4), mine = k.who === 'you';
       const icons = k.way === 'fall' ? [] : [k.finisher ? 'finisher' : k.blade === 'dagger' ? 'dagger' : k.way, ...(k.head ? ['head'] : [])].filter((n) => ICONS[n]);
       const parts = [
         ...(k.by ? [{ name: k.by }] : []), ...icons.map((icon) => ({ icon })), { name: k.who }, ...(k.way === 'fall' ? [{ plain: 'FELL' }] : []),
@@ -430,7 +430,10 @@
   function onlineHead(match, m) {
     const R = match.rules, cx = w / 2, me = match.me, playing = ['count', 'live', 'end'].includes(match.phase);
     if (match.ping !== null) text(`${match.ping} MS`, m, m + 4, 13, match.ping > 120 ? RED : DIM, 'left', 600);
-    if (match.phase === 'count' && !match.holding) text(String(Math.max(1, Math.ceil(match.t))), cx, h * 0.41, 72, INK, 'center', 700);
+    if (match.phase === 'count' && match.t > C.lead) { // you have chosen, the others are still at it
+      const n = match.here.filter((p) => !match.picked.has(p.id)).length;
+      if (!match.holding && n) text(`WAITING FOR ${n} MORE TO CHOOSE`, cx, h * 0.41, 20, INK, 'center', 700);
+    } else if (match.phase === 'count' && !match.holding) text(String(Math.max(1, Math.ceil(match.t))), cx, h * 0.41, 72, INK, 'center', 700);
     if (match.phase === 'wait' || match.phase === 'soon') {
       const n = match.people.size, missing = [...match.people.values()].filter((p) => !p.in);
       const need = match.teams && match.pub ? R.max : Math.max(2, n);
@@ -446,6 +449,7 @@
     }
     if (match.phase === 'over' && match.canReturn) text('Press L to return everyone to the lobby', cx, h - m - 14, 16, INK, 'center', 600);
     if (!playing) return;
+    if (match.phase === 'end' && match.t < 0 && !match.player.dead) text('Next round after the kill cam', cx, h * 0.27, 17, INK, 'center', 600);
     const late = match.phase === 'live' && match.t < 15;
     if (match.teams) {
       const us = me.team, foes = match.enemies;
@@ -488,6 +492,20 @@
     }
   }
 
+  // ---------- The kill cam, see replay.js ----------
+  const WAYS = { pistol: 'WITH A PISTOL', rifle: 'WITH A RIFLE', parry: 'WITH YOUR OWN SHOT', katana: 'WITH A KATANA', dagger: 'WITH A DAGGER', finisher: 'WITH A FINISHER' };
+  function killCam(match, m) {
+    const R = TV.Replay, { by, you } = R, strip = Math.max(64, h * 0.1), y = h - strip / 2, wide = w > 700;
+    g.fillStyle = 'rgba(6,6,9,.94)'; g.fillRect(0, 0, w, strip); g.fillRect(0, h - strip, w, strip);
+    g.fillStyle = 'rgba(236,236,240,.14)'; g.fillRect(0, h - strip, w, 3); g.fillStyle = RED; g.fillRect(0, h - strip, w * R.done, 3);
+    if (you) { const s = TV.Render.project(you.pos.x, you.pos.y + you.h + 0.4, you.pos.z); if (s.on) text('YOU', s.x * w, s.y * h, 15, INK, 'center', 700); }
+    const way = by.how.fin ? 'finisher' : by.how.m ? by.kit.blade : by.how.rf ? 'parry' : by.kit.gun;
+    text(by.name.toUpperCase(), w / 2, y - 9, 24, FOE, 'center', 700);
+    text(`GOT YOU ${WAYS[way] || ''}${by.how.h ? ', TO THE HEAD' : ''}`.trim(), w / 2, y + 15, 13, INK, 'center', 600);
+    if (wide) text('KILL CAM', m, y, 18, RED, 'left', 700);
+    if (!TV.Pick.open) { text(wide ? 'CLICK OR SPACE TO SKIP' : 'CLICK TO SKIP', w - m, wide ? y - 9 : h - strip - 16, 14, INK, 'right', 600); if (wide) text('Q TO CHANGE LOADOUT', w - m, y + 13, 13, DIM, 'right', 600); }
+  }
+
   function downNote(match, m) {
     const by = match.killer, watch = match.watch;
     if (watch) {
@@ -498,11 +516,11 @@
     if (match.phase === 'live' || by) text('DOWN', w / 2, h / 2, 64, RED, 'center', 700);
     if (by) text(`${by.name.toUpperCase()} GOT YOU`, w / 2, h / 2 + 48, 17, INK, 'center', 600);
     const left = match.rules.respawn - match.downT;
-    if (match.phase === 'live') text(match.teams ? 'You are back next round' : `Back in ${Math.max(1, Math.ceil(left))}`, w / 2, h / 2 + 76, 15, DIM, 'center', 500);
+    if (match.phase === 'live' && !match.recap) text(match.teams ? 'You are back next round' : `Back in ${Math.max(1, Math.ceil(left))}`, w / 2, h / 2 + 76, 15, DIM, 'center', 500);
   }
 
   // Bottom right: what you carry, with the keys for it, then ammo or combo
-  function arms(p, right, by) {
+  function arms(p, right, by, free) { // free: can you change your loadout now?
     const carried = [p.first, 1 - p.first], other = Object.values(C.loadouts).find((k) => k !== p.loadout);
     let sx = right;
     for (let i = 1; i >= 0; i--) {
@@ -513,7 +531,7 @@
       if (on) { g.fillStyle = RED; g.fillRect(sx - tw, by - 66, tw, 2); }
       sx -= tw + 18;
     }
-    text(`Q ${other.name.toUpperCase()}`, sx - 8, by - 76, 13, DIM, 'right', 500);
+    if (free) text(`Q ${other.name.toUpperCase()}`, sx - 8, by - 76, 13, DIM, 'right', 500);
     if (p.weapon === 0) {
       text(p.reloadT > 0 ? 'RELOAD' : String(p.ammo), right, by - 34, p.reloadT > 0 ? 24 : 46, p.ammo <= 3 ? RED : INK, 'right', 700);
       const fill = p.reloadT > 0 ? 1 - p.reloadT / p.gun.reload : 1, mag = p.gun.mag, pip = mag > 12 ? 7 : 12;
@@ -539,7 +557,7 @@
       bar(m, by - 6, 200, 5, p.hp / C.player.hp, low ? RED : INK);
     }
 
-    if (!match.holding) arms(p, w - m, by); // nothing in your hands yet
+    if (!match.holding) arms(p, w - m, by, match.choosable); // nothing in your hands yet
 
     if (practice) {
       text(`PARRIES ${match.parries}`, w / 2, m + 4, 18, INK, 'center', 700);
@@ -665,7 +683,9 @@
       v.addColorStop(0, 'rgba(160,10,25,0)'); v.addColorStop(1, `rgba(160,10,25,${0.22 + Math.sin(clock * 5) * 0.06})`);
       g.fillStyle = v; g.fillRect(0, 0, w, h);
     }
-    killFeed(Math.max(20, Math.min(44, w * 0.03)));
+    const cam = p.dead && TV.Replay.on && !runs;
+    if (cam) killCam(match, Math.max(20, Math.min(44, w * 0.03)));
+    killFeed(Math.max(20, Math.min(44, w * 0.03)), cam ? Math.max(64, h * 0.1) + 16 : undefined);
     if (p.dead) {
       const m = Math.max(20, Math.min(44, w * 0.03));
       if (!match.online) {
@@ -674,6 +694,7 @@
         if (runs) scoreboard(match, runs);
         return;
       }
+      if (cam) { onlineHead(match, Math.min(m, 20)); return; }
       if (match.watch) tags(match);
       if (!runs && !match.holding && match.phase !== 'over') downNote(match, m);
       onlineHead(match, m);

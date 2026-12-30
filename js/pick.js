@@ -1,5 +1,5 @@
 // Choosing what you fight with. Two cards, Blader on the left and Gunner on the right: they come up by themselves when a match
-// starts, for as long as C.pick says, and with Q whenever you like after that. The mouse stays captured, so there is no pointer.
+// starts, for as long as C.pick says, and with Q after that whenever you are not in a fight, see choosable in match.js and online.js. The mouse stays captured, so there is no pointer.
 // Pushing it towards a card lights that one up, and a click takes it. The pictures are made by tools/posters.js.
 (() => {
   const C = TV.C, KITS = Object.entries(C.loadouts), $ = (id) => document.getElementById(id);
@@ -63,6 +63,7 @@
   // Q. At the start it stays until you have chosen
   function toggle(m) {
     if (when === 'start') return;
+    if (!m.choosable) { if (m.locked) TV.emit('callout', { text: m.locked, tone: 'plain' }); return; }
     called = !called;
     frame(m, true);
   }

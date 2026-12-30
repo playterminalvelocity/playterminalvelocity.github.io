@@ -6,7 +6,7 @@
 // The host is the referee: who is in, on which team, when rounds start and who won.
 // Everything received is range-checked.
 (() => {
-  const C = TV.C, D = C.online, W = TV.World, VERSION = `19-${D.mapScale}`;
+  const C = TV.C, D = C.online, W = TV.World, VERSION = `20-${D.mapScale}`;
   const num = (v, lo, hi, or = 0) => (Number.isFinite(v) ? TV.clamp(v, lo, hi) : or);
   const whole = (v, lo, hi) => Math.floor(num(v, lo, hi, lo));
   const vec = (a, lim) => {
@@ -133,6 +133,8 @@
       this.people = new Map(); // everyone in the room by number, us included
       this.life = 0; this.lost = null; this.judgeT = 0; this.downT = 0; this.killer = null; this.watchN = 0;
       this.sendT = 0; this.sent = 0; this.heard = new Map(); this.pingT = 0; this.ping = null;
+      this.picked = new Set(); // who has chosen what to fight with, before the first round
+      this.recap = false; this.watching = new Map(); // recap: our kill cam is on or about to be, see replay.js. watching: for the host, who has one and when it is over at the latest
       this.bulletSpeed = D.bullet;
       this.turned = new Set(); // bullets we have parried
       this.crossed = new Map(); // when two players last clashed
@@ -248,7 +250,7 @@
     left(id) {
       const p = this.people.get(id);
       if (!p) return;
-      this.people.delete(id); this.heard.delete(id);
+      this.people.delete(id); this.heard.delete(id); this.watching.delete(id);
       if (!p.ai) TV.emit('callout', { text: `${p.name.toUpperCase()} LEFT`, tone: 'plain' });
       if (this.comp && !p.ai && this.playing) this.callBots(); // their team is not left one short
       this.tellList();
@@ -277,11 +279,18 @@
     // others when they have chosen
     get outside() { return this.holding && this.fighting && this.me.in && this.me.alive; }
     choose(gun) {
+      if (!this.choosable) return;
       const { outside } = this;
       super.choose(gun);
       if (outside) this.place();
+      if (this.phase === 'count' && this.round === 1 && !this.picked.has(this.meId)) { this.picked.add(this.meId); this.room.event({ k: 'picked' }); }
     }
-    get choosable() { return this.me.in && !this.lost && this.phase !== 'over'; }
+    // Not in the middle of a fight: while you are down, between rounds, and back in Battlegrounds until your protection is over
+    get choosable() {
+      if (!this.me.in || this.lost || this.phase === 'over') return false;
+      return !this.fighting || this.player.dead || this.holding || this.player.safeT > 0 && this.time - this.bornAt < D.safe;
+    }
+    get locked() { return this.me.in && this.fighting ? 'LOADOUT LOCKED UNTIL YOU ARE DOWN' : ''; }
 
     switchTeam() { if (this.host) this.moveTeam(this.me); else this.room.event({ k: 'team' }, 0); }
     moveTeam(p) {
@@ -384,7 +393,7 @@
       const { weapon, loadout } = this.player;
       this.player = new TV.Player(this.look, this.home);
       if (this.player.loadout === loadout) this.player.weapon = weapon; // whichever you were holding
-      this.life++; this.downT = 0; this.killer = null;
+      this.life++; this.bornAt = this.time; this.downT = 0; this.killer = null;
       if (this.fighting) this.player.safeT = D.safe;
     }
 
@@ -407,8 +416,9 @@
     }
 
     startRound(n, map, points) {
-      this.round = n; this.points = points; this.phase = 'count'; this.t = D.countdown; this.judgeT = 0; this.winner = -1;
+      this.round = n; this.points = points; this.phase = 'count'; this.t = D.countdown; this.judgeT = 0; this.winner = -1; this.watching.clear();
       if (n === 1) {
+        this.picked.clear();
         this.t = C.pick || D.countdown; this.askT = this.me.in ? C.pick : 0;
         this.parries = this.perfects = this.finishers = this.topSpeed = 0;
         for (const p of this.people.values()) { p.kills = p.deaths = 0; p.st = [0, 0, 0, 0]; }
@@ -465,9 +475,13 @@
           if (!this.enough) this.setPhase('wait');
           else if (this.t <= 0) { this.evenUp(); this.newRound(1, W.map, [0, 0]); }
           break;
+        case 'count': // nobody left to wait for
+          if (this.round === 1 && this.t > C.lead && this.here.every((p) => this.picked.has(p.id))) { this.t = C.lead; this.room.event({ k: 'go', t: C.lead }); }
+          break;
         case 'live': this.judge(dt); break;
         case 'end':
-          if (this.t > 0) break;
+          for (const [id, t] of this.watching) if (this.time > t) this.watching.delete(id);
+          if (this.t > 0 || this.watching.size) break; // the next round waits for the kill cams
           if (Math.max(...this.points) >= this.rules.wins) this.callOver(this.points[0] > this.points[1] ? 0 : 1);
           else this.newRound(this.round + 1, W.map, this.points);
           break;
@@ -539,7 +553,7 @@
       if (p.dead) {
         this.downT += dt;
         if (input.fireP) this.watchN++;
-        if (!this.teams && this.me.in && this.fighting && this.downT >= this.rules.respawn) { this.me.alive = true; this.place(); }
+        if (!this.teams && this.me.in && this.fighting && this.downT >= this.rules.respawn && !(this.recap && this.downT < 9)) { this.me.alive = true; this.place(); }
       }
       this.bots = this.enemies.filter((q) => !q.bot.dead).map((q) => q.bot);
       super.tick(still ? { ...input, ...IDLE, emoteP: input.emoteP } : input, dt); // nothing to be won by dancing, so that is always allowed
@@ -638,13 +652,19 @@
       p.dead = true; p.grapple = null; p.finish = null; this.downT = 0; this.killer = by || (how.by === 'vigil' ? TV.Match.VIGIL : null);
       this.room.event({ k: 'died', lf: this.life, by: by ? by.id : -1, dm: damage, ...how });
       this.record(this.me, by, how);
-      TV.emit('died');
+      TV.emit('died', { by: by && by.bot, how });
+    }
+    // Our kill cam is over, or skipped
+    recapped() {
+      this.recap = false;
+      if (this.host) this.watching.delete(this.meId); else if (this.teams) this.room.event({ k: 'seen' }, 0);
     }
 
     // Everyone keeps count of who killed whom; the host's list settles any difference
     record(who, by, how) {
       who.alive = false; who.deaths++;
       if (by) by.kills++;
+      if (this.host && this.teams && by && !who.ai && C.killCam.time) this.watching.set(who.id, this.time + C.killCam.wait + C.killCam.time + 0.5);
       const tag = (q) => (q.id === this.meId ? 'you' : { name: q.name.toUpperCase(), ally: !this.enemy(q) }), kit = by && (by.bot || this.player).loadout;
       TV.emit('slain', by
         ? { who: tag(who), by: tag(by), hand: by.bot && by.bot.id, way: how.m ? 'blade' : how.rf ? 'parry' : kit.gun, blade: how.m && kit.blade, head: !!how.h, finisher: !!how.fin }
@@ -668,12 +688,15 @@
         case 'over': if (!from) this.finishMatch(whole(m.w, -1, 7), this.pair(m.s)); return;
         case 'bye': if (!from && this.comp && this.playing && this.enemy(who)) this.finishMatch(this.me.team, this.points); return; // the host walked out on us
         case 'pong': if (!from) { const ms = (this.time - num(m.t, 0, 1e7)) * 1000; if (ms >= 0) this.ping = Math.round(this.ping === null ? ms : this.ping * 0.7 + ms * 0.3); } return;
+        case 'go': if (!from && this.phase === 'count') { this.t = num(m.t, 0, C.lead); this.askT = Math.min(this.askT, this.t); } return;
         // To the host only
+        case 'seen': this.watching.delete(from); return;
         case 'in': if (!this.host) return; if (this.pub || m.on === this.kind + this.pick) this.letIn(who); else this.room.event({ k: 'lobby', w: 'rules' }, from); return; // it changed in the meantime
         case 'team': if (this.host) this.moveTeam(who); return;
         case 'look': if (this.host && !who.in) { who.look = TV.Looks.clean(m.look); who.bot = new Remote(from, who.look); this.tellList(); } return;
         case 'ping': if (this.host) this.room.send({ k: 'pong', t: num(m.t, 0, 1e7) }, from); return;
         // From anyone
+        case 'picked': this.picked.add(from); return;
         case 's': {
           const b = who.bot, was = b.state === 'stagger', full = b.destabilized, fine = !b.dead;
           b.hear(m.d, this.time);

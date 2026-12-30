@@ -510,10 +510,12 @@
       if (slow > 0) { slow -= dt; scale = Math.min(scale, 0.4); }
       if (hitstop > 0) { hitstop -= dt; scale = 0.02; }
     }
+    if (TV.Replay.on && !TV.Pick.open && (input.fireP || input.jumpP)) { TV.Replay.skip(); input.fireP = input.jumpP = false; }
     acc += dt * scale;
     while (acc >= C.STEP) {
       acc -= C.STEP;
-      if (!attempt('rules', () => match.tick(input, C.STEP))) acc = 0;
+      if (!attempt('rules', () => TV.Replay.step(() => match.tick(input, C.STEP)))) acc = 0;
+      attempt('replay', () => TV.Replay.tick(C.STEP));
       for (const k of EDGES) input[k] = false;
       input.slot = -1;
     }
@@ -533,7 +535,7 @@
     const running = state === 'playing' || match.online;
     if (running) advance(dt);
     const live = state !== 'menu';
-    attempt('picture', () => TV.Render.frame(match, acc / C.STEP, state === 'paused' && !match.online ? 0 : dt, live, running ? scale : 1));
+    attempt('picture', () => TV.Render.frame(TV.Replay.on ? TV.Replay.view : match, acc / C.STEP, state === 'paused' && !match.online ? 0 : dt, live, running ? scale : 1));
     attempt('pick', () => TV.Pick.frame(match, state === 'playing' && !held.has('Tab')));
     if (TV.Wheel.open && (state !== 'playing' || TV.Pick.open || match.player.dead || held.has('Tab'))) TV.Wheel.close();
     attempt('hud', () => TV.Hud.frame(match, dt, live && state !== 'over', state === 'playing' && held.has('Tab') ? runs : null));
@@ -616,7 +618,7 @@
     const wear = (l) => { settings.look = l; save('tv.settings', settings); };
     TV.Pick.init({ choose: (gun) => { wear({ ...settings.look, gun }); match.choose(gun); } });
     TV.Wheel.init({ wheel: () => settings.wheel || TV.Wheel.clean(), keep: (w) => { settings.wheel = w; settings.emotes = Object.keys(TV.Emotes.LIST).length; save('tv.settings', settings); } });
-    TV.Ranks.init(() => match);
+    TV.Ranks.init(() => match); TV.Replay.init(() => match);
     addEventListener('pagehide', () => { if (match.comp) match.quit(); }); // closing the page is leaving too
     TV.Board.init({ best: () => best, prefer, comp: () => settings.comp, setComp: (on) => { settings.comp = on; save('tv.settings', settings); }, waves: () => start('waves'), find: () => findMatch() });
     TV.Store.init({ look: () => settings.look, wear, unlocked, match: () => match, leave: showMenu });

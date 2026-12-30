@@ -28,6 +28,8 @@ TV.C = {
     gunner: { name: 'Gunner', gun: 'rifle', blade: 'dagger', first: 'gun', note: 'Steady fire but a short blade' },
   },
   pick: 10, // how long you have to choose one when a match starts, in seconds. 0 starts at once with the one used last
+  lead: 5, // once everyone has chosen, the rest of that is skipped and it counts down from here
+  grace: 5, // solo waves: a loadout can be changed between waves, and for this long into one. Online it is while you are down and between rounds
   weapons: { switch: 0.28, swap: 0.6 }, // how long your hands are busy: drawing the other weapon, and changing to the other loadout
   // tap: one shot for each click. The rest of what recoil does, in degrees:
   //   steady        this many shots in a row go exactly where you aim, with your feet on the ground
@@ -154,6 +156,9 @@ TV.C = {
     crate: { price: 250, free: 1, sure: 10, least: 'sever' },
   },
   killFeed: 5, // seconds each line stays up
+  // The kill cam online, see replay.js. time: how long it is, in seconds, and 0 for none. after: how much of that comes after the blow. wait: from the blow
+  // until it starts. steady: clicks this soon after that don't skip it, they are left over from the fight
+  killCam: { time: 5, after: 0.8, wait: 0.9, steady: 0.35 },
 
   // Which characters everyone sees: sculpted, or one of the older sets, blocky and vroid. Only sculpted ones can change clothes.
   models: 'sculpted',

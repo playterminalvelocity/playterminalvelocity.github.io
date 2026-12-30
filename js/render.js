@@ -455,13 +455,14 @@
   }
 
   function syncBots(match, a, dt, live) {
-    const me = live ? mirror(match.player) : null, seen = new Set(me ? [ME] : []), cast = me ? [...(match.cast || []), me] : match.cast || [], next = cast.find((b) => !spare.has(b.id));
+    const me = live ? match.self || mirror(match.player) : null, seen = new Set(me ? [ME] : []), cast = me ? [...(match.cast || []), me] : match.cast || [], next = cast.find((b) => !spare.has(b.id));
     if (next) addSpare(next.id, next.look.skin, next.look); // one at a time
     else if (me && !views.has(ME)) { const v = buildBot(me); v.root.visible = false; views.set(ME, v); }
     for (const id of spare.keys()) if (!TV.Looks.FOES[id] && !cast.some((b) => b.id === id)) dropSpare(id);
     for (const b of me && views.has(ME) ? [...match.everyone, me] : match.everyone) {
       if (b.dead) continue;
-      if (b === me) { const v = views.get(ME); v.root.visible = room * smooth(out) > 0.7; if (!out) { if (v.low) { TV.Stance.rest(v); v.path = []; } continue; } }
+      if (b === me && match.self) views.get(ME).root.visible = true; // in the kill cam you are one of them
+      else if (b === me) { const v = views.get(ME); v.root.visible = room * smooth(out) > 0.7; if (!out) { if (v.low) { TV.Stance.rest(v); v.path = []; } continue; } }
       seen.add(b.id);
       let v = views.get(b.id);
       if (!v) views.set(b.id, (v = buildBot(b)));
@@ -495,7 +496,7 @@
         else if (b.reloading) { rx = 0.9; rz = 0.4; lx = 0.9; lz = 0.5; }
         else { rx = Math.PI / 2 + (b.rope ? Math.min(b.pitch, 0.15) : b.pitch) - v.low.nose; rz = 0; } // looking up a rope doesn't drag the gun up too
         swings = blade && !guard && (b.slash === 2 ? b.slashAge > 0.09 && b.slashAge < 0.24 : b.slashAge > 0.03 && b.slashAge < 0.19);
-        if (b === me) swings = false; // your own is in front of your eyes
+        if (b === me && !match.self) swings = false; // your own is in front of your eyes
         if (b.rope) [lx, lz] = ropeArm(b, v.root.position, 1.35 - low * 0.65);
         if (b.reeling) { cut = null; swings = false; } // the pose is in stance.js
         else if (b.state === 'stagger') { // they can still run, but that is all
@@ -1471,6 +1472,9 @@
     for (const [id, v] of [...views]) dropView(id, v);
   }
 
+  // The kill cam comes or goes: nothing that lies about belongs in it
+  function scrub() { TV.Corpses.clear(); TV.Wings.clear(); parts.length = 0; for (const v of views.values()) v.path = []; }
+
   // Out of the round: look over a team-mate's shoulder
   function follow(b, a) {
     const c = Math.cos(b.pitch * 0.6), d = { x: -Math.sin(b.yaw) * c, y: Math.sin(b.pitch * 0.6), z: -Math.cos(b.yaw) * c };
@@ -1627,7 +1631,7 @@
   // Hand the character over to become a body
   function fall(e) {
     const v = views.get(e.bot.id);
-    if (!v) return;
+    if (!v || TV.Replay.on && !e.replay) return;
     views.delete(e.bot.id);
     for (const m of [v.rope, v.laser]) if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
     v.root.remove(v.flare); v.flare.material.dispose();
@@ -1667,5 +1671,5 @@
   TV.on('grapple', () => { hookPunch = 1; });
   TV.on('land', (e) => { landDip = Math.min(0.28, e.force * 0.012); const p = TV.Game.match && TV.Game.match.player.pos; if (p && onSnow(p)) burst(p.x, p.y + 0.1, p.z, POWDER, 40, 2 + e.force * 0.25, 0.7, 0.04, 6); });
 
-  TV.Render = { get lost() { return lost; }, get worn() { return look; }, init, reset, frame, setLight, card, spare, project, stage, spot, portrait, setStyle, openDock, setLook: (l) => setLook(TV.Looks.clean(l)), debug: () => ({ renderer, scene, hemi, moon, bloom, gunRig, bladeRig, cam, handCam }) };
+  TV.Render = { get lost() { return lost; }, get worn() { return look; }, init, reset, scrub, frame, setLight, card, spare, project, stage, spot, portrait, setStyle, openDock, setLook: (l) => setLook(TV.Looks.clean(l)), debug: () => ({ renderer, scene, hemi, moon, bloom, gunRig, bladeRig, cam, handCam }) };
 })();
