@@ -151,6 +151,7 @@ The numbers are under `ranked` in `js/config.js`, the ranks in `js/ranks.js`, th
 
 | Map | |
 | --- | --- |
+| Express | Three freight trains side by side at full speed, at night. Fall off and you are dead. Open air. Not in 1v1. |
 | Last Ride | An abandoned amusement park: a carousel, a big wheel, a mirror maze, and a coaster track you can run along. Open air. Not in 1v1. |
 | Low Tide | Two wrecked cargo ships on black sand at night, with cranes over them. Open air. Not in 1v1. |
 | Blackout | A wide neon street in the rain, with a square, a stalled tram, bridges, shops and alleys. The power fails now and then. Open air. |
@@ -180,9 +181,10 @@ Dead Mall, Requiem, Last Stop, Skyline and Black Mile are built large so there i
 
 The numbers for slopes and ice are `downhill` and `ice` under `slide` in `js/config.js`.
 
-The seven newest maps are written in metres and always the same size too:
+The eight newest maps are written in metres and always the same size too:
 
 - **How big:** Low Tide, Blackout, The Opera, Ward Zero and Cold Storage each have about 14,000 to 16,500 square metres to fight on, all floors counted. All but Low Tide are drawn small and then pulled apart along lines, which are the numbers in `stretch` at the top of each map's file: [where, how many metres to put in].
+- **Express:** about 15,500 square metres on three trains, 186 metres long. The red and the blue train are the same, turned round. The trains stand still and the land goes by: forest, fields, towns, a station, a river, a tunnel with another train coming the other way before it. It goes by the computer's clock, so everyone in a match sees about the same. The gaps between the trains are 5 metres. You can jump them with a run-up, and there are planks at four places. Falling on the tracks kills, except in the lobby and during your spawn protection, when you are put back. Bots mind the edge. A grapple catches the crane and what hangs from it. The land and its order are `PLAN` in `js/rush.js`, the speed is `rush` in `js/express.js`, and `RAIL` in `js/audio.js` is how loud the train is.
 - **Last Ride:** about 17,800 square metres. The left and right half are the same. The coaster track goes all the way round and is broken over the path at both ends of the park, so you have to jump there; stairs beside the path lead up to it. A grapple catches the wheel, its cabins, the tents and the two drop towers. Past the fence the Vigil watches.
 - **Low Tide:** the sea all round is out of bounds. Hulls are long enough to run along, and a grapple catches the cranes.
 - **Blackout:** every 42 seconds the power goes for 8 seconds. Only the signs and the blades still glow. It goes by the clock of the round, so it is dark for everyone at once. You hear the rain, and it gets quieter and duller under a roof; `RAIN` in `js/audio.js` is how loud it is. The numbers are `cut` in `js/blackout.js`.
@@ -322,8 +324,9 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/deadfall.js`, `js/winter.js` | The snow forest: the lie of the land and what stands on it; what all of it looks like, and the falling snow |
 | `js/harbour.js`, `js/wreck.js`, `js/blackout.js`, `js/storage.js`, `js/opera.js`, `js/ward.js` | Low Tide, Dead Air, Blackout, Cold Storage, The Opera and Ward Zero, one file each |
 | `js/ride.js` | Last Ride |
+| `js/express.js`, `js/rush.js` | Express: the trains; the land, the tunnel and the other train that go by |
 | `js/shapes.js` | Round things for maps: wheels, tents, posts, pipes and ropes. Only what you see; what stops you is always a box |
-| `js/draft.js` | What those seven are drawn with: walls with doors, floors with holes, stairs, railings, and building one half twice |
+| `js/draft.js` | What those eight are drawn with: walls with doors, floors with holes, stairs, railings, and building one half twice |
 | `js/ground.js` | Sand, sea, rain, the power cut and the failing tubes |
 | `js/nav.js` | Enemy pathfinding |
 | `js/player.js` | Movement, wall running, guns, blade combo, finisher, parry, instability |
