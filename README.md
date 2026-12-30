@@ -17,7 +17,7 @@ A fast browser FPS. The faster you move, the harder you hit.
 | Right click (hold) | Grapple, fired from the left hand |
 | F | Parry. Sends bullets back and refills ammo. Parrying a blade staggers its owner. Missing makes you unstable, see below. |
 | Scroll, 1, 2 | Switch weapon. 1 is your first, 2 your second. |
-| Q | Change your loadout: Blader or Gunner |
+| Q | Change your loadout, Blader or Gunner, when you are not in a fight |
 | R | Reload |
 | G (hold) | Emote wheel: point with the mouse, let go to do it. Stand still for it. Tap G, or do anything else, to end it. |
 | Tab (hold) | Scoreboard: kills and your five best runs, or everyone in an online match |
@@ -31,9 +31,13 @@ In practice mode, B changes which enemy you practise against, including the boss
 
 ## Loadouts
 
-When a match begins, two cards come up and everyone has 10 seconds to choose. On your own it starts as soon as you have chosen. Online it starts for everyone at the same moment, and nobody can move before that. If you don't choose, you play the one you used last.
+When a match begins, two cards come up and everyone has 10 seconds to choose. On your own it starts as soon as you have chosen. Online it starts for everyone at the same moment, and nobody can move before that. Once everyone has chosen, the rest of the 10 seconds is skipped and it counts down from 5. If you don't choose, you play the one you used last.
 
-To change in the middle of a match, press **Q**, then click, or press 1 or 2. Q again closes the cards. You can keep running while they are up.
+To change later, press **Q**, then click, or press 1 or 2. Q again closes the cards. You can't change in the middle of a fight:
+
+- **Online:** while you are down and between rounds. In Battlegrounds also in the first moment back, while you are still protected and have not attacked.
+- **Solo waves:** between waves, and in the first 5 seconds of one (`grace` in `js/config.js`).
+- **Practice, and warming up online:** whenever you like.
 
 - Changing takes 0.6 seconds. It has to wait while you parry, finish somebody or are destabilized.
 - Each gun keeps the bullets it had, so changing is not a free reload.
@@ -116,6 +120,7 @@ Press **Play**. At the top, choose **Quick Play** or **Competitive**. To meet st
 - **Quick Play:** you warm up in an arena while the game looks for people. Battlegrounds starts with two players and others can drop in. Team modes start when they are full.
 - **Private:** you get a lobby with a six-character code. Send it to your friends: they press **Private match** too and type it in under **Got a code?** Whoever made the lobby sets the mode and the map with the arrows. If somebody was **Ready** already, they have to press it again. The match starts when everyone has. Teams can be uneven, such as 1 against 2. If you host the folder on a website, the button copies an invite link instead.
 - **Bots:** in a private match the host can fill the empty places with bots: **None**, **Easy**, **Medium** or **Hard**, with the third pair of arrows. They have the same health, weapons and rules as you, choose their own loadout, and only differ in how well they aim, react, parry and move. A friend who joins takes the place of one, and if somebody leaves a bot steps in. A match with bots in it pays no coins and doesn't count towards contracts or achievements. The host's computer plays them. How good each level is stands under `crowd` in `js/config.js`.
+- **Kill cam:** when another player or a bot takes you out, you see the last 5 seconds again over their shoulder. Click or press Space to skip it. The next round waits for it, and in Battlegrounds you come back when it is over. A fall and the Vigil have none, and neither do solo waves and practice. Each browser keeps the last seconds itself, so nothing extra is sent. The numbers are `killCam` in `js/config.js`, and a `time` of 0 turns it off.
 - **Return to lobby:** in a private match the host can press Esc and **Return to lobby**, or L once a match is over. Everyone goes back together, with the same code, and the host can pick another mode. You keep the coins you earned, but a match that was not finished pays nothing for winning or playing it to the end.
 - When a match ends the next one starts by itself, and everyone chooses a loadout again. In public, and in private with the map set to Random, it moves to another map.
 
@@ -306,6 +311,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/crowd.js`, `js/routes.js` | The bots in private matches: what they decide to do, and how they find their way around the online maps |
 | `js/game.js` | Input, menus, main loop |
 | `js/board.js` | The board that Play opens, and the lobby of a private match. Their looks are in `css/board.css`, their pictures in `art`. |
+| `js/replay.js` | The kill cam: keeps the last seconds of an online match and shows them again. |
 | `js/pick.js` | The two cards for choosing a loadout, at the start of a match and with Q. Their looks are in `css/pick.css`, their pictures in `art`. |
 | `js/wardrobe.js` | The locker screen |
 | `js/store.js` | The store: coins, what you own, and its screen |
