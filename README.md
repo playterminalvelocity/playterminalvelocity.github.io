@@ -23,6 +23,8 @@ A fast browser FPS. The faster you move, the harder you hit.
 | Tab (hold) | Scoreboard: kills and your five best runs, or everyone in an online match |
 | Esc | Pause |
 
+**Change controls**, in the settings, on the pause screen and in How to play, puts any of this on other keys or mouse buttons, two for each. Click a place and press what you want there; to use the left button, click the same place again. If something else had that key, the two change places. The small cross or Delete clears a place, and **Restore defaults** puts everything back. Esc always pauses. What you hold down, such as the slide, can't go on the mouse wheel. The game shows your own keys everywhere.
+
 In practice mode, B changes which enemy you practise against, including the boss. Leave the arena to practise against the Vigil.
 
 **Waves:** Kestrel, the boss, arrives every fifth wave. Beat Kestrel once and the whole kit is yours in the locker, or buy it in the store. Your style rank (Drift, Surge, Sever, Mach, Terminal) multiplies your score. Repeating the same trick earns less.
@@ -31,7 +33,7 @@ In practice mode, B changes which enemy you practise against, including the boss
 
 ## With a controller
 
-Works on a PC in every mode, and on a phone in practice. Pair it with the computer or phone by Bluetooth, or plug it in, open the game and press any button. The buttons are named as on the controller you hold. Xbox, PlayStation and Nintendo controllers are known. The table has Xbox names, and on the others it is the button in the same place.
+Works on a PC in every mode, and on a phone in practice. Pair it with the computer or phone by Bluetooth, or plug it in, open the game and press any button. The buttons are drawn as on the controller you hold. Xbox, PlayStation and Nintendo controllers are known. The table has Xbox names, and on the others it is the button in the same place.
 
 | Button | Action |
 | --- | --- |
@@ -47,13 +49,15 @@ Works on a PC in every mode, and on a phone in practice. Pair it with the comput
 | D-pad right | Next enemy in practice. After a private match, the host takes everyone back to the lobby. |
 | View (hold), Menu | Scoreboard, pause |
 
-In the menus the left stick or the D-pad moves, A presses, B goes back, LB and RB switch tabs, and the right stick scrolls or turns what you look at. Names and match codes need a keyboard.
+**Change controls** moves these to other buttons, two for each. A chooses a place, the next button you press goes there, and X clears one. The sticks and Menu stay as they are. In the menus the buttons always do the same:
+
+The left stick or the D-pad moves, A presses, B goes back, LB and RB switch tabs, and the right stick scrolls or turns what you look at. Names and match codes need a keyboard.
 
 **Aiming is slower beside an enemy**, as on a phone, but never in Competitive, and it can be turned off in the settings. The view never turns by itself, and on a controller guns never fire by themselves. The settings also have the controller's sensitivity, and looking up by pushing down.
 
 Mouse, keyboard or a finger on the screen take over again as soon as they are used. A browser may want one click or tap before it plays sound or goes fullscreen. Controllers a browser has no button layout for, such as some in Firefox, are not recognised: use Chrome or Edge.
 
-The controls are in `js/pad.js`, their numbers are `pad` in `js/config.js`.
+The controls are in `js/pad.js`, their numbers are `pad` in `js/config.js`. What each key and button does for a new player is the list at the top of `js/keys.js`, the screen to change it is `js/controls.js` with `css/controls.css`, and the drawings of buttons are in `js/glyphs.js`.
 
 ## On a phone
 
@@ -389,7 +393,10 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/emotes.js`, `js/beat.js`, `js/jiggy.js`, `js/pharaoh.js`, `js/scuba.js`, `js/brazilian.js`, `js/dab.js` | Emotes: the moves, how their music is played, and the five songs |
 | `js/wheel.js` | The emote wheel, in a match and in the Locker. Its looks are in `css/wheel.css`, its pictures in `art`. |
 | `js/touch.js` | Playing on a phone: the stick, the buttons and the gun that fires by itself. Its looks are in `css/touch.css`. |
-| `js/pad.js` | Playing with a controller, in a match and in the menus, and the names of its buttons. Its looks are in `css/pad.css`. |
+| `js/pad.js` | Playing with a controller, in a match and in the menus. Its looks are in `css/pad.css`. |
+| `js/keys.js` | Which key, mouse button or controller button does what, and what the player changed |
+| `js/controls.js` | The screen to change that. Its looks are in `css/controls.css`. |
+| `js/glyphs.js` | Drawings of keys, the mouse and the buttons of each kind of controller, for the page and the game screen |
 | `js/aid.js` | What phones and controllers share: wall runs without holding jump, and noticing an enemy beside the crosshair |
 | `js/figures.js` | How the sculpted characters are put together, and how everyone moves |
 | `js/clothes.js`, `js/heads.js` | The two bodies and most clothes; faces, hair, headwear and masks |

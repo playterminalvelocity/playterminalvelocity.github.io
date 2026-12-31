@@ -14,15 +14,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=202612302254">
-  <link rel="stylesheet" href="css/board.css?v=202612302254">
-  <link rel="stylesheet" href="css/ranks.css?v=202612302254">
-  <link rel="stylesheet" href="css/goals.css?v=202612302254">
-  <link rel="stylesheet" href="css/crate.css?v=202612302254">
-  <link rel="stylesheet" href="css/pick.css?v=202612302254">
-  <link rel="stylesheet" href="css/wheel.css?v=202612302254">
-  <link rel="stylesheet" href="css/touch.css?v=202612302254">
-  <link rel="stylesheet" href="css/pad.css?v=202612302254">
+  <link rel="stylesheet" href="css/style.css?v=202612310134">
+  <link rel="stylesheet" href="css/board.css?v=202612310134">
+  <link rel="stylesheet" href="css/ranks.css?v=202612310134">
+  <link rel="stylesheet" href="css/goals.css?v=202612310134">
+  <link rel="stylesheet" href="css/crate.css?v=202612310134">
+  <link rel="stylesheet" href="css/pick.css?v=202612310134">
+  <link rel="stylesheet" href="css/wheel.css?v=202612310134">
+  <link rel="stylesheet" href="css/touch.css?v=202612310134">
+  <link rel="stylesheet" href="css/pad.css?v=202612310134">
+  <link rel="stylesheet" href="css/controls.css?v=202612310134">
 </head>
 <body>
   <canvas id="view" tabindex="-1"></canvas>
@@ -76,7 +77,7 @@
     <div id="set">
       <div id="set-wheel"><strong id="set-name" aria-live="polite"></strong></div>
       <div id="set-list"></div>
-      <p class="quiet">Click a place on the wheel, then the emote you want there. In a match, hold G to open it.</p>
+      <p class="quiet">Click a place on the wheel, then the emote you want there. In a match, hold <kbd class="byhand" data-key="emotes" data-one></kbd><kbd class="bypad" data-pad-key="emotes" data-one></kbd> to open it.</p>
     </div>
     <div id="slots" class="slots"><button id="turn">Turn around</button></div>
     <div class="actions">
@@ -174,6 +175,7 @@
       <button id="reload" data-act="reload" hidden>Reload</button>
     </div>
     <div class="settings">
+      <button class="remap" data-act="controls">Change controls</button>
       <label><span><span class="pc">Mouse</span><span class="phone">Aim</span> sensitivity</span> <output data-out="sens"></output><input type="range" min="0.1" max="3" step="0.05" data-set="sens"></label>
       <label class="stick">Controller sensitivity <output data-out="stick"></output><input type="range" min="0.2" max="2.5" step="0.05" data-set="stick"></label>
       <label>Field of view <output data-out="fov"></output><input type="range" min="80" max="120" step="1" data-set="fov"></label>
@@ -227,7 +229,7 @@
   </dialog>
   <dialog id="help" class="popup" aria-labelledby="help-title">
     <div class="sheet" tabindex="-1" autofocus>
-      <header><h2 id="help-title">How to play</h2><button data-act="close">Close</button></header>
+      <header><h2 id="help-title">How to play</h2><span class="ends"><button class="remap" data-act="controls">Change controls</button><button data-act="close">Close</button></span></header>
       <div class="columns phone byhand">
         <div>
           <h3>Move</h3>
@@ -253,10 +255,10 @@
         <div>
           <h3>Move</h3>
           <dl class="keys">
-            <dt><kbd>Left stick</kbd></dt><dd>Run</dd>
+            <dt><kbd data-pad-key="stick-left"></kbd></dt><dd>Run</dd>
             <dt><kbd data-pad-key="jump"></kbd></dt><dd>Jump along a wall to run on it, and jump again to kick off.</dd>
             <dt><kbd data-pad-key="dash"></kbd></dt><dd>Dash, two charges</dd>
-            <dt><kbd data-pad-key="slide"></kbd></dt><dd>Hold to slide. Holding the right stick down does the same.</dd>
+            <dt><kbd data-pad-key="slide"></kbd></dt><dd>Hold to slide</dd>
             <dt><kbd data-pad-key="grapple"></kbd></dt><dd>Hold to grapple</dd>
             <dt><kbd data-pad-key="emotes"></kbd></dt><dd>Hold for the emote wheel, point with the right stick and let go. Stand still for it. Tap it to stop.</dd>
           </dl>
@@ -264,7 +266,7 @@
         <div>
           <h3>Fight</h3>
           <dl class="keys">
-            <dt><kbd>Right stick</kbd></dt><dd>Look around. Keep it all the way over to turn faster.</dd>
+            <dt><kbd data-pad-key="stick-right"></kbd></dt><dd>Look around. Keep it all the way over to turn faster.</dd>
             <dt><kbd data-pad-key="fire"></kbd></dt><dd>Shoot, or slash with the blade. Hold for the rifle, tap for each pistol shot.</dd>
             <dt><kbd data-pad-key="parry"></kbd></dt><dd>Parry. Time it to send bullets back where you look. Parry a blade, then slash to finish.</dd>
             <dt><kbd data-pad-key="swap"></kbd></dt><dd>Switch weapon</dd>
@@ -280,28 +282,29 @@
         <div>
           <h3>Move</h3>
           <dl class="keys">
-            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Run</dd>
-            <dt><kbd>Space</kbd></dt><dd>Jump. Hold it against a wall to wall run, let go to kick off.</dd>
-            <dt><kbd>Shift</kbd></dt><dd>Dash, two charges</dd>
-            <dt><kbd>Ctrl</kbd></dt><dd>Hold to slide</dd>
-            <dt><kbd>Right click</kbd></dt><dd>Hold to grapple</dd>
-            <dt><kbd>G</kbd></dt><dd>Hold for the emote wheel, point with the mouse and let go. Stand still for it. Tap G to stop.</dd>
+            <dt><kbd data-key="fwd"></kbd><kbd data-key="left"></kbd><kbd data-key="back"></kbd><kbd data-key="right"></kbd></dt><dd>Run</dd>
+            <dt><kbd data-key="jump"></kbd></dt><dd>Jump. Hold it against a wall to wall run, let go to kick off.</dd>
+            <dt><kbd data-key="dash"></kbd></dt><dd>Dash, two charges</dd>
+            <dt><kbd data-key="slide"></kbd></dt><dd>Hold to slide</dd>
+            <dt><kbd data-key="grapple"></kbd></dt><dd>Hold to grapple</dd>
+            <dt><kbd data-key="emotes"></kbd></dt><dd>Hold for the emote wheel, point with the mouse and let go. Stand still for it. Tap it to stop.</dd>
           </dl>
         </div>
         <div>
           <h3>Fight</h3>
           <dl class="keys">
-            <dt><kbd>Left click</kbd></dt><dd>Shoot, or slash with the blade. Hold for the rifle, click for each pistol shot.</dd>
-            <dt><kbd>F</kbd></dt><dd>Parry. Time it to send bullets back. They go where you look, so aim at the shooter. Parry a blade, then slash to finish.</dd>
-            <dt><kbd>Scroll</kbd></dt><dd>Switch weapon, or press 1 for your first and 2 for your second.</dd>
-            <dt><kbd>Q</kbd></dt><dd>Change your loadout</dd>
-            <dt><kbd>R</kbd></dt><dd>Reload</dd>
-            <dt><kbd>Tab</kbd></dt><dd>Hold to see the scoreboard</dd>
+            <dt><kbd data-key="fire"></kbd></dt><dd>Shoot, or slash with the blade. Hold for the rifle, click for each pistol shot.</dd>
+            <dt><kbd data-key="parry"></kbd></dt><dd>Parry. Time it to send bullets back. They go where you look, so aim at the shooter. Parry a blade, then slash to finish.</dd>
+            <dt><kbd data-key="swap"></kbd></dt><dd>Switch weapon. <kbd data-key="first"></kbd> is your first, <kbd data-key="second"></kbd> your second.</dd>
+            <dt><kbd data-key="kit"></kbd></dt><dd>Change your loadout</dd>
+            <dt><kbd data-key="reload"></kbd></dt><dd>Reload</dd>
+            <dt><kbd data-key="board"></kbd></dt><dd>Hold to see the scoreboard</dd>
+            <dt><kbd data-key="pause"></kbd></dt><dd>Pause</dd>
           </dl>
         </div>
       </div>
       <h3>Loadouts</h3>
-      <p class="pc">You have 10 seconds to choose when a match begins. If everyone is done sooner, the countdown starts at once. Press <span class="byhand">Q</span><span class="bypad" data-pad-key="kit"></span> to change it: online while you are down and between rounds, in solo waves between waves and in the first 5 seconds of one, and in practice at any time.</p>
+      <p class="pc">You have 10 seconds to choose when a match begins. If everyone is done sooner, the countdown starts at once. Press <kbd class="byhand" data-key="kit" data-one></kbd><kbd class="bypad" data-pad-key="kit" data-one></kbd> to change it: online while you are down and between rounds, in solo waves between waves and in the first 5 seconds of one, and in practice at any time.</p>
       <ul>
         <li><b>Blader:</b> katana first, pistol second. A long reach, and time to parry.</li>
         <li><b>Gunner:</b> rifle first, dagger second. The dagger has about two thirds of the katana&rsquo;s reach and damage, and your parry works for only half as long, even with the rifle in hand.</li>
@@ -353,6 +356,7 @@
     <div class="sheet" tabindex="-1" autofocus>
       <header><h2 id="settings-title">Settings</h2><button data-act="close">Close</button></header>
       <div class="settings">
+        <button class="remap" data-act="controls">Change controls</button>
         <label><span><span class="pc">Mouse</span><span class="phone">Aim</span> sensitivity</span> <output data-out="sens"></output><input type="range" min="0.1" max="3" step="0.05" data-set="sens"></label>
         <label class="stick">Controller sensitivity <output data-out="stick"></output><input type="range" min="0.2" max="2.5" step="0.05" data-set="stick"></label>
       <label>Field of view <output data-out="fov"></output><input type="range" min="80" max="120" step="1" data-set="fov"></label>
@@ -365,6 +369,15 @@
       <label class="check"><input type="checkbox" data-set="light"> Lighter graphics <span class="quiet">Try this if the game stutters or stops</span></label>
         <button data-act="report" hidden>Copy problem report</button>
       </div>
+    </div>
+  </dialog>
+
+  <!-- Which button does what. js/controls.js fills it in. After the settings and the help, as it opens over either -->
+  <dialog id="controls" class="popup" aria-labelledby="controls-title">
+    <div class="sheet" tabindex="-1" autofocus>
+      <header><h2 id="controls-title">Controls</h2><span class="ends"><button id="binds-reset">Restore defaults</button><button data-act="close">Close</button></span><p id="binds-note" role="status"></p></header>
+      <div class="sides"><button id="tab-key" class="pc" type="button">Keyboard and mouse</button><button id="tab-pad" type="button">Controller</button></div>
+      <div id="binds"></div>
     </div>
   </dialog>
 
@@ -400,72 +413,75 @@
     window.THREE = THREE;
     window.THREEX = { GLTFLoader, cloneSkinned, RoundedBoxGeometry, EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass };
   </script>
-  <script defer src="js/config.js?v=202612302254"></script>
-  <script defer src="js/aid.js?v=202612302254"></script>
-  <script defer src="js/touch.js?v=202612302254"></script>
-  <script defer src="js/pad.js?v=202612302254"></script>
-  <script defer src="js/world.js?v=202612302254"></script>
-  <script defer src="js/maps.js?v=202612302254"></script>
-  <script defer src="js/deadfall.js?v=202612302254"></script>
-  <script defer src="js/draft.js?v=202612302254"></script>
-  <script defer src="js/harbour.js?v=202612302254"></script>
-  <script defer src="js/wreck.js?v=202612302254"></script>
-  <script defer src="js/blackout.js?v=202612302254"></script>
-  <script defer src="js/storage.js?v=202612302254"></script>
-  <script defer src="js/opera.js?v=202612302254"></script>
-  <script defer src="js/ward.js?v=202612302254"></script>
-  <script defer src="js/ride.js?v=202612302254"></script>
-  <script defer src="js/express.js?v=202612302254"></script>
-<script defer src="js/shapes.js?v=202612302254"></script>
-  <script defer src="js/nav.js?v=202612302254"></script>
-  <script defer src="js/finishes.js?v=202612302254"></script>
-  <script defer src="js/looks.js?v=202612302254"></script>
-  <script defer src="js/store.js?v=202612302254"></script>
-  <script defer src="js/goals.js?v=202612302254"></script>
-  <script defer src="js/style.js?v=202612302254"></script>
-  <script defer src="js/emotes.js?v=202612302254"></script>
-  <script defer src="js/player.js?v=202612302254"></script>
-  <script defer src="js/bullets.js?v=202612302254"></script>
-  <script defer src="js/vigil.js?v=202612302254"></script>
-  <script defer src="js/bots.js?v=202612302254"></script>
-  <script defer src="js/rival.js?v=202612302254"></script>
-  <script defer src="js/match.js?v=202612302254"></script>
-  <script defer src="js/ranks.js?v=202612302254"></script>
-  <script defer src="js/net.js?v=202612302254"></script>
-  <script defer src="js/online.js?v=202612302254"></script>
-<script defer src="js/routes.js?v=202612302254"></script>
-<script defer src="js/crowd.js?v=202612302254"></script>
-  <script defer src="js/replay.js?v=202612302254"></script>
-  <script defer src="js/audio.js?v=202612302254"></script>
-  <script defer src="js/jiggy.js?v=202612302254"></script>
-  <script defer src="js/pharaoh.js?v=202612302254"></script>
-  <script defer src="js/scuba.js?v=202612302254"></script>
-  <script defer src="js/brazilian.js?v=202612302254"></script>
-  <script defer src="js/dab.js?v=202612302254"></script>
-  <script defer src="js/beat.js?v=202612302254"></script>
-  <script defer src="js/music.js?v=202612302254"></script>
-  <script defer src="js/figures.js?v=202612302254"></script>
-  <script defer src="js/clothes.js?v=202612302254"></script>
-  <script defer src="js/heads.js?v=202612302254"></script>
-  <script defer src="js/crew.js?v=202612302254"></script>
-  <script defer src="js/wings.js?v=202612302254"></script>
-  <script defer src="js/nocturne.js?v=202612302254"></script>
-  <script defer src="js/stance.js?v=202612302254"></script>
-  <script defer src="js/weapons.js?v=202612302254"></script>
-  <script defer src="js/vrm.js?v=202612302254"></script>
-  <script defer src="js/avatars.js?v=202612302254"></script>
-  <script defer src="js/corpses.js?v=202612302254"></script>
-  <script defer src="js/winter.js?v=202612302254"></script>
-  <script defer src="js/ground.js?v=202612302254"></script>
-<script defer src="js/rush.js?v=202612302254"></script>
-  <script defer src="js/vault.js?v=202612302254"></script>
-  <script defer src="js/render.js?v=202612302254"></script>
-  <script defer src="js/hud.js?v=202612302254"></script>
-  <script defer src="js/crate.js?v=202612302254"></script>
-  <script defer src="js/wardrobe.js?v=202612302254"></script>
-  <script defer src="js/board.js?v=202612302254"></script>
-  <script defer src="js/pick.js?v=202612302254"></script>
-  <script defer src="js/wheel.js?v=202612302254"></script>
-  <script defer src="js/game.js?v=202612302254"></script>
+  <script defer src="js/config.js?v=202612310134"></script>
+  <script defer src="js/glyphs.js?v=202612310134"></script>
+  <script defer src="js/keys.js?v=202612310134"></script>
+  <script defer src="js/aid.js?v=202612310134"></script>
+  <script defer src="js/touch.js?v=202612310134"></script>
+  <script defer src="js/pad.js?v=202612310134"></script>
+  <script defer src="js/world.js?v=202612310134"></script>
+  <script defer src="js/maps.js?v=202612310134"></script>
+  <script defer src="js/deadfall.js?v=202612310134"></script>
+  <script defer src="js/draft.js?v=202612310134"></script>
+  <script defer src="js/harbour.js?v=202612310134"></script>
+  <script defer src="js/wreck.js?v=202612310134"></script>
+  <script defer src="js/blackout.js?v=202612310134"></script>
+  <script defer src="js/storage.js?v=202612310134"></script>
+  <script defer src="js/opera.js?v=202612310134"></script>
+  <script defer src="js/ward.js?v=202612310134"></script>
+  <script defer src="js/ride.js?v=202612310134"></script>
+  <script defer src="js/express.js?v=202612310134"></script>
+<script defer src="js/shapes.js?v=202612310134"></script>
+  <script defer src="js/nav.js?v=202612310134"></script>
+  <script defer src="js/finishes.js?v=202612310134"></script>
+  <script defer src="js/looks.js?v=202612310134"></script>
+  <script defer src="js/store.js?v=202612310134"></script>
+  <script defer src="js/goals.js?v=202612310134"></script>
+  <script defer src="js/style.js?v=202612310134"></script>
+  <script defer src="js/emotes.js?v=202612310134"></script>
+  <script defer src="js/player.js?v=202612310134"></script>
+  <script defer src="js/bullets.js?v=202612310134"></script>
+  <script defer src="js/vigil.js?v=202612310134"></script>
+  <script defer src="js/bots.js?v=202612310134"></script>
+  <script defer src="js/rival.js?v=202612310134"></script>
+  <script defer src="js/match.js?v=202612310134"></script>
+  <script defer src="js/ranks.js?v=202612310134"></script>
+  <script defer src="js/net.js?v=202612310134"></script>
+  <script defer src="js/online.js?v=202612310134"></script>
+<script defer src="js/routes.js?v=202612310134"></script>
+<script defer src="js/crowd.js?v=202612310134"></script>
+  <script defer src="js/replay.js?v=202612310134"></script>
+  <script defer src="js/audio.js?v=202612310134"></script>
+  <script defer src="js/jiggy.js?v=202612310134"></script>
+  <script defer src="js/pharaoh.js?v=202612310134"></script>
+  <script defer src="js/scuba.js?v=202612310134"></script>
+  <script defer src="js/brazilian.js?v=202612310134"></script>
+  <script defer src="js/dab.js?v=202612310134"></script>
+  <script defer src="js/beat.js?v=202612310134"></script>
+  <script defer src="js/music.js?v=202612310134"></script>
+  <script defer src="js/figures.js?v=202612310134"></script>
+  <script defer src="js/clothes.js?v=202612310134"></script>
+  <script defer src="js/heads.js?v=202612310134"></script>
+  <script defer src="js/crew.js?v=202612310134"></script>
+  <script defer src="js/wings.js?v=202612310134"></script>
+  <script defer src="js/nocturne.js?v=202612310134"></script>
+  <script defer src="js/stance.js?v=202612310134"></script>
+  <script defer src="js/weapons.js?v=202612310134"></script>
+  <script defer src="js/vrm.js?v=202612310134"></script>
+  <script defer src="js/avatars.js?v=202612310134"></script>
+  <script defer src="js/corpses.js?v=202612310134"></script>
+  <script defer src="js/winter.js?v=202612310134"></script>
+  <script defer src="js/ground.js?v=202612310134"></script>
+<script defer src="js/rush.js?v=202612310134"></script>
+  <script defer src="js/vault.js?v=202612310134"></script>
+  <script defer src="js/render.js?v=202612310134"></script>
+  <script defer src="js/hud.js?v=202612310134"></script>
+  <script defer src="js/crate.js?v=202612310134"></script>
+  <script defer src="js/wardrobe.js?v=202612310134"></script>
+  <script defer src="js/board.js?v=202612310134"></script>
+  <script defer src="js/pick.js?v=202612310134"></script>
+  <script defer src="js/wheel.js?v=202612310134"></script>
+  <script defer src="js/controls.js?v=202612310134"></script>
+  <script defer src="js/game.js?v=202612310134"></script>
 </body>
 </html>
