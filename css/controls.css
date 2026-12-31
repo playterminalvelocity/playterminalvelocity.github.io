@@ -1,0 +1,39 @@
+/* The Controls screen, see js/controls.js, and the drawings of buttons, see js/glyphs.js */
+.glyph { display: inline-block; flex: none; height: var(--high, 1.6em); width: calc(var(--high, 1.6em) * var(--w, 1)); vertical-align: middle; font: 700 14px "Chakra Petch", Consolas, monospace; }
+kbd:has(.glyph) { display: inline-flex; gap: .3rem; padding: 0; background: none; border: 0; vertical-align: middle; --high: 1.5rem; }
+.keys dd kbd:has(.glyph) { --high: 1.35rem; }
+#pick-keys, #wheel-keys { line-height: 1.8; }
+.ends { display: flex; flex-wrap: wrap; gap: .6rem; }
+.touch:not(.has-pad) .remap { display: none !important; }
+
+/* The head stays where it is while the list goes by under it */
+#controls .sheet { padding-top: 0; }
+#controls .sheet > header { position: sticky; top: 0; z-index: 2; margin-inline: -.5rem; padding: clamp(1rem, 3vh, 1.75rem) .5rem .9rem; background: #0a0a0c; }
+#controls .sides { margin: 0 0 1rem; }
+#controls { scroll-padding-top: 9rem; }
+.touch #controls .sides { grid-template-columns: 1fr; }
+#binds-note { flex-basis: 100%; min-height: 1.4em; margin: 0; line-height: 1.4; }
+#binds-note.bad, .bind .bad { color: #ff7884; }
+#binds section + section { margin-top: 1.25rem; }
+#binds h3 { margin: 0 0 .4rem; padding: .45rem .9rem; border: 0; font-size: 1rem; color: #0a0a0c; background: var(--ink); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+.bind-row { display: grid; grid-template-columns: 1fr minmax(6.5rem, 11rem) minmax(6.5rem, 11rem); align-items: center; gap: .4rem; margin-top: .3rem; padding-left: .9rem; background: #111114; }
+.bind-row:hover { background: #18181c; }
+.bind-row b { font-weight: 600; line-height: 1.25; }
+.cell { position: relative; display: grid; }
+.cell.fixed { grid-column: 2 / -1; place-items: center; min-height: 46px; opacity: .75; }
+.cell .glyph { --high: 30px; }
+.bind { display: grid; place-items: center; width: 100%; min-height: 46px; padding: 0 1.6rem; clip-path: none; letter-spacing: 0; text-transform: none; background: #1e1e24; }
+.bind:hover:not(:disabled) { background: #2b2b34; }
+.bind:disabled .glyph { opacity: .45; }
+.bind i { font-style: normal; font-weight: 600; font-size: .9375rem; color: #7f7f8a; }
+.bind.waiting { padding: 0 .3rem; border-color: var(--red); background: #2a1217; }
+.bind.waiting i { color: #fff; }
+.wipe { position: absolute; inset: 0 0 0 auto; display: grid; place-items: center; width: 28px; min-height: 0; padding: 0; background: none; border: 0; clip-path: none; color: #a2a2ad; opacity: 0; }
+.wipe:hover { background: none; color: #fff; }
+.wipe svg { width: 11px; fill: none; stroke: currentColor; stroke-width: 2; }
+.bind.waiting + .wipe { display: none; }
+.cell:hover .wipe:not(:disabled), .bind:focus-visible + .wipe { opacity: 1; }
+.touch .wipe:not(:disabled) { opacity: .8; }
+.pad-on .wipe { display: none; }
+.wipe:disabled { display: none; }
+@media (max-width: 560px) { .bind-row { grid-template-columns: 1fr 5.4rem 5.4rem; padding-left: .6rem; font-size: .875rem; } .bind { padding: 0 .9rem; } .wipe { width: 20px; } }@media (max-height: 480px) { #controls .sheet > header { padding-block: .6rem .5rem; gap: .3rem .75rem; } #controls h2 { font-size: 1.75rem; } #controls { scroll-padding-top: 7rem; } }
