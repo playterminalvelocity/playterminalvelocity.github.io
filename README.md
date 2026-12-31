@@ -29,6 +29,32 @@ In practice mode, B changes which enemy you practise against, including the boss
 
 **Ctrl+W:** browsers close the tab on Ctrl+W, which is easy to hit while sliding. With "Play fullscreen" on (the default), Chrome and Edge hand those keys to the game instead. In Firefox the browser asks before closing. Outside fullscreen, Ctrl+Tab also switches browser tabs, so let go of the slide before opening the scoreboard.
 
+## With a controller
+
+Works on a PC in every mode, and on a phone in practice. Pair it with the computer or phone by Bluetooth, or plug it in, open the game and press any button. The buttons are named as on the controller you hold. Xbox, PlayStation and Nintendo controllers are known. The table has Xbox names, and on the others it is the button in the same place.
+
+| Button | Action |
+| --- | --- |
+| Left stick | Move |
+| Right stick | Look. Kept all the way over it turns faster. |
+| A | Jump. Jump once to run along the next wall, again to kick off. |
+| B, or the right stick pressed down (hold) | Slide or crouch |
+| X, Y | Reload, switch weapon |
+| LT (hold), RT | Grapple, attack |
+| LB, RB | Dash, parry |
+| D-pad up (hold) | Emote wheel, point with the right stick |
+| D-pad down | Change your loadout |
+| D-pad right | Next enemy in practice. After a private match, the host takes everyone back to the lobby. |
+| View (hold), Menu | Scoreboard, pause |
+
+In the menus the left stick or the D-pad moves, A presses, B goes back, LB and RB switch tabs, and the right stick scrolls or turns what you look at. Names and match codes need a keyboard.
+
+**Aiming is slower beside an enemy**, as on a phone, but never in Competitive, and it can be turned off in the settings. The view never turns by itself, and on a controller guns never fire by themselves. The settings also have the controller's sensitivity, and looking up by pushing down.
+
+Mouse, keyboard or a finger on the screen take over again as soon as they are used. A browser may want one click or tap before it plays sound or goes fullscreen. Controllers a browser has no button layout for, such as some in Firefox, are not recognised: use Chrome or Edge.
+
+The controls are in `js/pad.js`, their numbers are `pad` in `js/config.js`.
+
 ## On a phone
 
 A first test: practice only, held sideways. The left thumb moves, the right one looks around and has the buttons, and a thumb on a button can aim as well. Three things make up for having only two thumbs:
@@ -363,6 +389,8 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/emotes.js`, `js/beat.js`, `js/jiggy.js`, `js/pharaoh.js`, `js/scuba.js`, `js/brazilian.js`, `js/dab.js` | Emotes: the moves, how their music is played, and the five songs |
 | `js/wheel.js` | The emote wheel, in a match and in the Locker. Its looks are in `css/wheel.css`, its pictures in `art`. |
 | `js/touch.js` | Playing on a phone: the stick, the buttons and the gun that fires by itself. Its looks are in `css/touch.css`. |
+| `js/pad.js` | Playing with a controller, in a match and in the menus, and the names of its buttons. Its looks are in `css/pad.css`. |
+| `js/aid.js` | What phones and controllers share: wall runs without holding jump, and noticing an enemy beside the crosshair |
 | `js/figures.js` | How the sculpted characters are put together, and how everyone moves |
 | `js/clothes.js`, `js/heads.js` | The two bodies and most clothes; faces, hair, headwear and masks |
 | `js/crew.js`, `js/nocturne.js` | Six more kits, with their accessories and gear |
