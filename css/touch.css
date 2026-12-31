@@ -1,0 +1,69 @@
+/* Playing on a phone or tablet, see js/touch.js. Everything here is under .touch, so a computer never sees any of it */
+html:not(.touch) .phone { display: none !important; }
+#touch, #sideways { display: none; }
+.touch .pc { display: none !important; }
+.touch, .touch body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+
+.touch #touch {
+  --t: clamp(.8px, 100vh / 390, 1.25px); --edge: max(env(safe-area-inset-left), env(safe-area-inset-right));
+  position: fixed; inset: 0; display: block; padding-inline: var(--edge);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+@supports (height: 1dvh) { .touch #touch { --t: clamp(.8px, 100dvh / 390, 1.25px); } }
+
+/* Where they are: from the right edge and from the bottom, round the right thumb */
+.pads .pad { position: absolute; right: calc(var(--edge) + var(--x) * var(--t)); bottom: calc(var(--y) * var(--t)); width: calc(var(--d) * var(--t)); height: calc(var(--d) * var(--t)); }
+.pad {
+  min-height: 0; padding: 0; font-size: max(10px, 12 * var(--t)); letter-spacing: 0; color: #fff; text-shadow: 0 0 3px #000, 0 0 6px #000;
+  background: rgb(10 10 13 / .42); border: 1.5px solid rgb(236 236 240 / .42); border-radius: 50%; clip-path: none; touch-action: none;
+}
+.pad:hover { background: rgb(10 10 13 / .42); }
+.pad:active { transform: none; }
+.pad.lit { border-color: #fff; }
+.pad.spent { opacity: .45; }
+.pad.down, .pad.down:hover { background: rgb(236 236 240 / .34); border-color: #fff; opacity: 1; }
+.fire { --x: 96; --y: 70; --d: 88; font-size: calc(17 * var(--t)); background: rgb(150 16 34 / .5); border-color: rgb(255 90 106 / .75); }
+.fire:hover { background: rgb(150 16 34 / .5); }
+.jump { --x: 14; --y: 24; --d: 68; }
+.parry { --x: 12; --y: 104; --d: 76; font-size: calc(14 * var(--t)); }
+.slide { --x: 104; --y: 4; --d: 60; }
+.dash { --x: 192; --y: 34; --d: 62; }
+.grapple { --x: 188; --y: 114; --d: 66; }
+.swap { --x: 106; --y: 172; --d: 58; }
+.reload { --x: 28; --y: 192; --d: 52; }
+
+.tops { position: absolute; top: 6px; left: calc(var(--edge) + 10px); display: flex; gap: 8px; }
+.tops .pad { min-width: 64px; height: 40px; padding: 0 12px; border-radius: 0; }
+
+#stick { position: absolute; top: 0; left: 0; opacity: 0; pointer-events: none; transition: opacity .12s; }
+#stick.down { opacity: 1; }
+#stick::before { content: ""; position: absolute; width: 116px; height: 116px; margin: -58px; border: 1.5px solid rgb(236 236 240 / .4); border-radius: 50%; background: rgb(10 10 13 / .3); }
+#stick i { position: absolute; width: 50px; height: 50px; margin: -25px; border-radius: 50%; background: rgb(236 236 240 / .55); }
+
+.touch #pick .card { transform: none; }
+.touch #pick .card span, .touch [data-when=fight] #pick-keys { display: none; }
+/* While you choose a loadout only the row at the top is left, and the cards take the taps */
+#touch.picking { pointer-events: none; }
+#touch.picking .tops { pointer-events: auto; }
+#touch.picking .pads { display: none; }
+
+@media (orientation: portrait) {
+  .touch body.playing #sideways { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 2rem; text-align: center; background: var(--black); touch-action: none; }
+  #sideways p { margin: 0; font-size: 1.25rem; font-weight: 700; }
+  #sideways svg { width: 72px; fill: none; stroke: var(--red); stroke-width: 2; }
+}
+
+/* The menu: practice and the settings, nothing else yet */
+.touch :is(#menu .field, #dress, #to-store, #best, #to-contracts, #to-feats, #purse) { display: none; }
+.touch .screen:not(#x) { top: 0; padding-left: max(clamp(1.25rem, 3vw, 2.75rem), env(safe-area-inset-left)); }
+.touch #menu { width: min(24rem, 100%); }
+@media (max-height: 480px) {
+  .touch #menu { padding-block: 1rem; }
+  .touch #menu h1 { font-size: 2.25rem; }
+  .touch #menu h1::after { margin-top: .6rem; }
+  .touch #menu .lede { margin-top: .6rem; font-size: 1rem; }
+  .touch #menu .start { margin-top: .8rem; }
+  .touch #menu .dock { margin-top: .75rem; padding: 0; }
+  .touch #menu .note { margin-top: .6rem; padding: .5rem .75rem; font-size: .875rem; line-height: 1.4; }
+  .touch #pause .actions { margin-top: 1rem; gap: .5rem; }
+}
