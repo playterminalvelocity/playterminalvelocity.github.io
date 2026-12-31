@@ -185,6 +185,11 @@ TV.C = {
   // range, pad, delay: the gun fires by itself at an enemy this near and this close to the middle, in metres, after this long on them, in seconds
   touch: { look: 0.0065, split: 0.42, dead: 9, reach: 52, near: 5, slow: 0.6, range: 80, pad: 0.12, delay: 0.1 },
 
+  // Controllers, see pad.js. dead, edge: how far a stick moves before it counts, and where it counts in full, out of 1.
+  // turn, tilt: how fast the view turns with the stick all the way over, in radians a second. Held there it speeds up by boost, after
+  // wait and over rise, in seconds. keep: the emote wheel remembers where the stick was for this long. hold, again: a direction held in a menu repeats
+  pad: { dead: 0.14, edge: 0.95, turn: 3.6, tilt: 2.4, boost: 1.7, wait: 0.12, rise: 0.3, keep: 0.18, hold: 0.36, again: 0.11 },
+
   // Freeze frames, in seconds
   stop: { parry: 0.04, perfect: 0.11, clash: 0.07, broken: 0.14, cut: 0.1, finisher: 0.18, slow: 0.45 },
 

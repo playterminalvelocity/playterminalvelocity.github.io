@@ -51,7 +51,7 @@
     $('wheel').hidden = !to;
     if (!to) return;
     fill(over, -1); $('wheel-name').textContent = '';
-    $('wheel-keys').textContent = dancing ? 'Let go of G in the middle to stop' : 'Move the mouse, then let go of G';
+    $('wheel-keys').textContent = TV.Pad.on ? (dancing ? `Let go of ${TV.Pad.say('emotes')} in the middle to stop` : `Point with the right stick, then let go of ${TV.Pad.say('emotes')}`) : dancing ? 'Let go of G in the middle to stop' : 'Move the mouse, then let go of G';
     TV.emit('pickOpen', {});
   }
   // The mouse is captured, so there is no pointer. Back in the middle, nothing is chosen
@@ -61,6 +61,8 @@
     x *= k; y *= k;
     light(d < PUSH ? -1 : Math.round(Math.atan2(x, -y) / (2 * PI) * PLACES + PLACES) % PLACES);
   }
+  // A stick says where it is, not how far it went: from -1 to 1
+  function point(sx, sy) { x = sx * FAR; y = sy * FAR; light(Math.hypot(x, y) < PUSH ? -1 : Math.round(Math.atan2(x, -y) / (2 * PI) * PLACES + PLACES) % PLACES); }
   function step(by) { // the mouse wheel goes round what is there
     const w = game.wheel(), n = by > 0 ? 1 : PLACES - 1;
     if (!w.some(Boolean)) return;
@@ -120,5 +122,5 @@
     build();
   }
 
-  TV.Wheel = { init, clean, paint, move, step, take, choose, put, hold: (dancing) => turn(true, dancing), close: () => turn(false), get open() { return open; }, get lit() { return lit; } };
+  TV.Wheel = { init, clean, paint, move, point, step, take, choose, put, hold: (dancing) => turn(true, dancing), close: () => turn(false), get open() { return open; }, get lit() { return lit; } };
 })();

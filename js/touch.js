@@ -13,8 +13,7 @@
 
   let game, box, stick, knob, buttons = {}, shown = false;
   const fingers = new Map(); // by pointer id: { role, x, y } and where the stick was put down
-  let hug = false, kick = false; // hug: you jumped, so the next wall is run along. kick: the next step lets go of it
-  let onT = 0, rest = false, near = false; // for the gun that fires by itself, and for the slower aim beside an enemy
+  let onT = 0, rest = false; // for the gun that fires by itself
 
   const PADS = [
     ['fire', 'Fire'], ['parry', 'Parry'], ['jump', 'Jump'], ['slide', 'Slide'], ['dash', 'Dash'], ['grapple', 'Grapple'], ['swap', ''], ['reload', 'Reload'],
@@ -26,7 +25,7 @@
     const p = game.match().player;
     if (role === 'fire') input.fireP = true;
     else if (role === 'parry') input.parryP = true;
-    else if (role === 'jump') { if (p.wallRun) kick = true; else input.jumpP = hug = true; }
+    else if (role === 'jump') TV.Aid.jump(p, input);
     else if (role === 'slide') input.slide = true;
     else if (role === 'dash') input.dashP = true;
     else if (role === 'grapple') input.grapple = input.grappleP = true;
@@ -81,32 +80,15 @@
   function look(dx, dy) {
     const p = game.match().player;
     if (p.dead) return;
-    const k = N.look * TV.settings.sens * (near ? N.slow : 1);
+    const k = N.look * TV.settings.sens * (TV.Aid.near ? N.slow : 1);
     p.yaw -= dx * k; p.pitch = TV.clamp(p.pitch - dy * k, -1.55, 1.55);
   }
 
   // ---------- Every step of the rules ----------
-  // Whoever you point at, and whether anyone is close beside it. Nothing here ever turns the view
-  function sight(match) {
-    const p = match.player, W = TV.World, o = p.eyePos(), d = p.look();
-    let aimed = false; near = false;
-    for (const b of match.bots) {
-      if (b.dead) continue;
-      const e = b.eye(), x = b.pos.x - o.x, y = (b.pos.y + e.y) / 2 - o.y, z = b.pos.z - o.z, l = Math.hypot(x, y, z) || 1;
-      if (l > N.range) continue;
-      const hit = W.rayBox(o, d, W.entityBox(b), N.range, N.pad) >= 0;
-      if (!hit && (x * d.x + y * d.y + z * d.z) / l < Math.cos(N.near * Math.PI / 180) || !W.canSee(o, e)) continue;
-      near = true; aimed = aimed || hit;
-    }
-    return aimed;
-  }
   function tick(input, match, dt) {
     const p = match.player, g = p.gun;
-    // Jump once and every wall you come along is run along, until you land. Jump again to kick off it
-    if (p.grounded && !input.jumpP && p.jumpBuf <= 0) hug = false;
-    input.jump = hug && !kick; kick = false;
-
-    const aimed = sight(match), own = holds('fire');
+    TV.Aid.walls(p, input);
+    const aimed = TV.Aid.sight(match), own = holds('fire');
     onT = aimed ? onT + dt : 0;
     // It stops while its shots would still go straight, and waits until they do again. Holding the button goes on for as long as you like
     if (p.spray >= g.recoil.steady) rest = true; else if (p.spray < g.recoil.steady * 0.35) rest = false;
@@ -117,7 +99,7 @@
 
   // ---------- Every frame ----------
   function clear() {
-    fingers.clear(); hug = kick = near = false; onT = 0;
+    fingers.clear(); TV.Aid.clear(); onT = 0;
     if (!box) return;
     for (const b of Object.values(buttons)) b.classList.remove('down');
     stick.classList.remove('down'); place(null);
@@ -125,7 +107,7 @@
   const put = (b, text) => { if (b.textContent !== text) b.textContent = text; };
   function frame(match, playing) {
     if (!on) return;
-    const p = match.player, show = playing && !p.dead, picking = TV.Pick.open;
+    const p = match.player, show = playing && !p.dead && !TV.Pad.on, picking = TV.Pick.open;
     if (show !== shown) { shown = show; box.hidden = !show; if (!show) clear(); }
     if (!show) return;
     if (picking !== box.classList.contains('picking')) { box.classList.toggle('picking', picking); clear(); Object.assign(game.input, { f: 0, s: 0, slide: false, grapple: false, fire: false }); }

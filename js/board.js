@@ -35,7 +35,7 @@
       },
       practice: {
         name: 'Practice', group: 'Solo', note: 'Offline', text: 'Train your parries for as long as you like. Enemies attack, but nothing hurts you.',
-        facts: [['Players', 'Just you'], ['Damage taken', 'None'], ['Change enemy', 'Press B']],
+        facts: [['Players', 'Just you'], ['Damage taken', 'None'], ['Change enemy', `Press ${TV.Pad.say('foe', 'B')}`]],
       },
       help: { name: 'How to play', group: 'Solo', note: 'Start here', text: 'Every key on one page, the two loadouts, and how parries and the instability bar work.', facts: [] },
     }[id];
@@ -161,7 +161,7 @@
     for (const type of ['pointerover', 'focusin']) {
       $('play').addEventListener(type, (e) => {
         const at = e.target.closest('[data-mode], [data-about]');
-        if (at && (type !== 'focusin' || at.matches(':focus-visible'))) describe(at.dataset.mode || at.dataset.about);
+        if (at && (type !== 'focusin' || TV.Pad.on || at.matches(':focus-visible'))) describe(at.dataset.mode || at.dataset.about);
       });
     }
     // Have the pictures ready, so that the board never opens half empty

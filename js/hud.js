@@ -478,7 +478,7 @@
       }
       return;
     }
-    if (match.phase === 'over' && match.canReturn) text('Press L to return everyone to the lobby', cx, h - m - 14, 16, INK, 'center', 600);
+    if (match.phase === 'over' && match.canReturn) text(`Press ${TV.Pad.say('foe', 'L')} to return everyone to the lobby`, cx, h - m - 14, 16, INK, 'center', 600);
     if (!playing) return;
     if (match.phase === 'end' && match.t < 0 && !match.player.dead) text('Next round after the kill cam', cx, h * 0.27, 17, INK, 'center', 600);
     const late = match.phase === 'live' && match.t < 15;
@@ -534,14 +534,14 @@
     text(by.alone === 'fall' ? 'YOU FELL' : by.alone ? 'THE VIGIL' : by.name.toUpperCase(), w / 2, y - 9, 24, FOE, 'center', 700);
     text(by.alone === 'fall' ? (TV.World.fatal ? 'UNDER THE TRAIN' : 'OUT OF THE MAP') : by.alone ? 'GOT YOU OUT OF BOUNDS' : `GOT YOU ${WAYS[way] || ''}${by.how.h ? ', TO THE HEAD' : ''}`.trim(), w / 2, y + 15, 13, INK, 'center', 600);
     if (wide) text('KILL CAM', m, y, 18, RED, 'left', 700);
-    if (!TV.Pick.open) { text(wide ? 'CLICK OR SPACE TO SKIP' : 'CLICK TO SKIP', w - m, wide ? y - 9 : h - strip - 16, 14, INK, 'right', 600); if (wide) text('Q TO CHANGE LOADOUT', w - m, y + 13, 13, DIM, 'right', 600); }
+    if (!TV.Pick.open) { text(TV.Pad.on ? `${TV.Pad.say('jump').toUpperCase()} TO SKIP` : wide ? 'CLICK OR SPACE TO SKIP' : 'CLICK TO SKIP', w - m, wide ? y - 9 : h - strip - 16, 14, INK, 'right', 600); if (wide) text(`${TV.Pad.say('kit', 'Q').toUpperCase()} TO CHANGE LOADOUT`, w - m, y + 13, 13, DIM, 'right', 600); }
   }
 
   function downNote(match, m) {
     const by = match.killer, watch = match.watch;
     if (watch) {
       text(`WATCHING ${watch.name.toUpperCase()}`, w / 2, h - m - 40, 18, ALLY, 'center', 700);
-      text(match.allies.filter((p) => !p.bot.dead).length > 1 ? 'Click for the next team-mate' : 'You are back next round', w / 2, h - m - 14, 14, DIM, 'center', 500);
+      text(match.allies.filter((p) => !p.bot.dead).length > 1 ? `${TV.Pad.say('fire', 'Click')} for the next team-mate` : 'You are back next round', w / 2, h - m - 14, 14, DIM, 'center', 500);
       return;
     }
     if (match.phase === 'live' || by) text('DOWN', w / 2, h / 2, 64, RED, 'center', 700);
@@ -552,18 +552,18 @@
 
   // Bottom right: what you carry, with the keys for it, then ammo or combo
   function arms(p, right, by, free) { // free: can you change your loadout now?
-    const keys = !TV.Touch.on;
+    const pad = TV.Pad.on, keys = pad || !TV.Touch.on;
     const carried = [p.first, 1 - p.first], other = Object.values(C.loadouts).find((k) => k !== p.loadout);
     let sx = right;
     for (let i = 1; i >= 0; i--) {
-      const on = p.weapon === carried[i], label = `${keys ? `${i + 1} ` : ''}${carried[i] ? p.blade.name : p.gun.name}`;
+      const on = p.weapon === carried[i], label = `${pad ? (on ? '' : `${TV.Pad.say('swap').toUpperCase()} `) : keys ? `${i + 1} ` : ''}${carried[i] ? p.blade.name : p.gun.name}`;
       g.font = `600 13px ${FONT}`;
       const tw = g.measureText(label).width;
       text(label, sx, by - 76, 13, on ? INK : DIM, 'right', on ? 700 : 500);
       if (on) { g.fillStyle = RED; g.fillRect(sx - tw, by - 66, tw, 2); }
       sx -= tw + 18;
     }
-    if (free && keys) text(`Q ${other.name.toUpperCase()}`, sx - 8, by - 76, 13, DIM, 'right', 500);
+    if (free && keys) text(`${TV.Pad.say('kit', 'Q').toUpperCase()} ${other.name.toUpperCase()}`, sx - 8, by - 76, 13, DIM, 'right', 500);
     if (p.weapon === 0) {
       text(p.reloadT > 0 ? 'RELOAD' : String(p.ammo), right, by - 34, p.reloadT > 0 ? 24 : 46, p.ammo <= 3 ? RED : INK, 'right', 700);
       const fill = p.reloadT > 0 ? 1 - p.reloadT / p.gun.reload : 1, mag = p.gun.mag, pip = mag > 12 ? 7 : 12;
@@ -594,7 +594,7 @@
       text(`PARRIES ${match.parries}`, w / 2, m + 4, 18, INK, 'center', 700);
       text(`${match.perfects} perfect${TV.Touch.on ? ', nothing hurts you here' : ''}`, w / 2, m + 28, 13, DIM, 'center', 500);
       if (!danceT && !TV.Touch.on) {
-        text(`B  change target (${match.practiceType})`, w / 2, h - m - 4, 13, DIM, 'center', 500);
+        text(`${TV.Pad.say('foe', 'B')}  change target (${match.practiceType})`, w / 2, h - m - 4, 13, DIM, 'center', 500);
         text('Leave the arena to practise against the Vigil', w / 2, h - m - 26, 13, DIM, 'center', 500);
       }
       if (match.boss) bossBar(match.boss, m);

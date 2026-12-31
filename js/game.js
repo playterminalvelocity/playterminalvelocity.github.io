@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- Settings ----------
-  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', comp: false, map: 'random', light: false, wheel: null, emotes: 2, autofire: true }; // emotes: how many there were when the wheel was last set
+  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', comp: false, map: 'random', light: false, wheel: null, emotes: 2, autofire: true, stick: 1, flip: false, ease: true }; // emotes: how many there were when the wheel was last set
   const best = { wave: 0, score: 0, boss: false, fresh: '' }; // fresh: a kit that has been won and not looked at yet
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem('tv.settings') || '{}'));
@@ -37,7 +37,7 @@
   function clearInput() {
     Object.assign(input, { f: 0, s: 0, jump: false, slide: false, grapple: false, fire: false, slot: -1 });
     for (const k of EDGES) input[k] = false;
-    held.clear(); TV.Wheel.close(); TV.Touch.clear();
+    held.clear(); TV.Wheel.close(); TV.Touch.clear(); TV.Pad.clear();
   }
   clearInput();
   const axes = () => {
@@ -48,6 +48,12 @@
     input.slide = !!on('ControlLeft', 'ControlRight', 'KeyC');
   };
   const PRACTICE = ['gunner', 'sniper', 'duelist', 'rival'], nextFoe = () => match.setPractice(PRACTICE[(PRACTICE.indexOf(match.practiceType) + 1) % PRACTICE.length]);
+
+  // Started with a controller, so the mouse isn't captured: a page may only ask for that in a click
+  let loose = false;
+  const freeMouse = () => loose && !document.pointerLockElement && !TV.Touch.on;
+  // Sound also needs a first click, tap or key
+  const mute = () => { const g = TV.Audio.graph(); return !!g && g.ctx.state !== 'running'; };
 
   addEventListener('keydown', (e) => {
     if (state !== 'playing') return;
@@ -71,6 +77,7 @@
   addEventListener('keyup', (e) => { held.delete(e.code); axes(); if (e.code === 'KeyG') input.emoteP = TV.Wheel.take() || input.emoteP; });
   addEventListener('mousedown', (e) => {
     if (state !== 'playing' || TV.Touch.on) return; // a finger is not a mouse, see touch.js
+    if (freeMouse()) { lockMouse().catch(() => {}); return; } // they have gone back to the mouse
     if (TV.Wheel.open) { if (e.button === 0) input.emoteP = TV.Wheel.take(); else TV.Wheel.close(); return; } // a click does as well as letting go, the right one puts it away
     if (e.button === 0) { if (TV.Pick.open) TV.Pick.take(); else input.fire = input.fireP = true; }
     if (e.button === 2) input.grapple = input.grappleP = true;
@@ -158,7 +165,8 @@
     TV.Audio.start(); TV.Music.start();
     $('lock-note').hidden = $('reload').hidden = true;
     clearInput();
-    if (TV.Touch.on) goFullscreen(); // there is no mouse to capture
+    loose = TV.Pad.on && !TV.Touch.on;
+    if (TV.Touch.on || loose) goFullscreen(); // there is no mouse to capture
     else if (!noLock) {
       const fs = goFullscreen(); // both requests must start inside the same click
       try { await lockMouse(); await fs; } catch (e) {
@@ -174,6 +182,7 @@
     state = 'playing';
     last = came = performance.now(); acc = 0;
     show(null);
+    if (TV.Pad.on) setTimeout(() => { if (state === 'playing' && mute()) TV.emit('callout', { text: TV.Touch.on ? 'TAP THE SCREEN ONCE FOR SOUND' : 'CLICK ONCE FOR SOUND', tone: 'plain' }); }, 900);
   }
 
   function start(mode, noLock) {
@@ -439,6 +448,7 @@
     show('over');
   }
 
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && state === 'playing' && freeMouse()) pause(); }); // Esc, with nothing captured
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) pause(); });
   TV.on('died', () => { if (!match.online) deadT = 1.4; });
   // Freeze frames. Online play can't stop the clock, so there it is only the camera that reacts.
@@ -513,7 +523,7 @@
     acc += dt * scale;
     while (acc >= C.STEP) {
       acc -= C.STEP;
-      if (TV.Touch.on) attempt('touch', () => TV.Touch.tick(input, match, C.STEP));
+      if (TV.Pad.on) attempt('controller', () => TV.Pad.tick(input, match)); else if (TV.Touch.on) attempt('touch', () => TV.Touch.tick(input, match, C.STEP));
       if (!attempt('rules', () => TV.Replay.step(() => match.tick(input, C.STEP)))) acc = 0;
       attempt('replay', () => TV.Replay.tick(C.STEP));
       for (const k of EDGES) input[k] = false;
@@ -527,19 +537,21 @@
     if (match.comp && match.phase === 'over' && match.t <= 0 && state !== 'over' && state !== 'menu') showVerdict();
   }
 
+  const board = () => held.has('Tab') || TV.Pad.board; // the scoreboard
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = TV.clamp((now - last) / 1000, 0, 0.1);
     if (state === 'playing' && now - last > 1000 && now - came > 3000) note(`everything stopped for ${((now - last) / 1000).toFixed(1)} s`);
     last = now;
+    attempt('controller', () => TV.Pad.frame(dt));
     const running = state === 'playing' && !TV.Touch.tall || match.online; // a phone held upright: wait until it is turned
     if (running) advance(dt);
     const live = state !== 'menu';
     attempt('picture', () => TV.Render.frame(TV.Replay.on ? TV.Replay.view : match, acc / C.STEP, state === 'paused' && !match.online ? 0 : dt, live, running ? scale : 1));
-    attempt('pick', () => TV.Pick.frame(match, state === 'playing' && !held.has('Tab')));
+    attempt('pick', () => TV.Pick.frame(match, state === 'playing' && !board()));
     attempt('touch', () => TV.Touch.frame(match, state === 'playing'));
-    if (TV.Wheel.open && (state !== 'playing' || TV.Pick.open || match.player.dead || held.has('Tab'))) TV.Wheel.close();
-    attempt('hud', () => TV.Hud.frame(match, dt, live && state !== 'over', state === 'playing' && held.has('Tab') ? runs : null));
+    if (TV.Wheel.open && (state !== 'playing' || TV.Pick.open || match.player.dead || board())) TV.Wheel.close();
+    attempt('hud', () => TV.Hud.frame(match, dt, live && state !== 'over', state === 'playing' && board() ? runs : null));
     attempt('sound', () => { TV.Audio.air(state === 'playing' && !match.player.dead ? match.player.speed : 0, live && match.player.stunT > 0 && !match.player.dead, state === 'playing' && TV.World.mood.winter, state === 'playing' ? TV.Ground.wet : 0, state === 'playing' ? TV.Rush.roar : null); TV.Beat.hear(state === 'menu' ? null : match, state !== 'playing' && !match.online, state !== 'playing'); TV.Music.set(heat(live), state !== 'playing', state === 'menu' || !match.online && match.holding); }); // on your own, the song starts with the fight
   }
 
@@ -564,6 +576,7 @@
   for (const type of ['click', 'keydown']) {
     addEventListener(type, () => { if (state === 'menu') { TV.Audio.start(); TV.Music.start(); } });
   }
+  for (const type of ['touchend', 'pointerup', 'keydown']) addEventListener(type, () => { if (state !== 'menu' && mute()) TV.Audio.start(); });
 
   const painters = [], paintSettings = () => painters.forEach((f) => f());
   function boot() {
@@ -577,10 +590,15 @@
     }
     if (C.models === 'vroid') { TV.on('character', () => TV.Render.setStyle('vroid')); TV.Vrm.load(); }
     TV.Touch.init({ input, match: () => match, pause, kit: () => TV.Pick.toggle(match), foe: nextFoe });
+    TV.Pad.init({
+      input, match: () => match, state: () => state, pause, kit: () => TV.Pick.toggle(match), loose: freeMouse,
+      next: () => { if (match.phase === 'over' && match.canReturn) match.toLobby(); else if (match.mode === 'practice') nextFoe(); },
+      hands: (on) => { if (!on && state === 'playing' && freeMouse()) TV.emit('callout', { text: 'CLICK TO USE THE MOUSE', tone: 'plain' }); },
+    });
     TV.Hud.init($('hud'));
     for (const el of document.querySelectorAll('[data-set]')) {
       const key = el.dataset.set, outs = document.querySelectorAll(`[data-out="${key}"]`);
-      const text = () => (key === 'vol' || key === 'music' ? `${Math.round(settings[key] * 100)}%` : key === 'fov' ? `${settings.fov}°` : key === 'sens' ? settings.sens.toFixed(2) : '');
+      const text = () => (key === 'vol' || key === 'music' ? `${Math.round(settings[key] * 100)}%` : key === 'fov' ? `${settings.fov}°` : key === 'sens' || key === 'stick' ? settings[key].toFixed(2) : '');
       const paint = () => {
         outs.forEach((o) => { o.textContent = text(); });
         document.querySelectorAll(`[data-set="${key}"]`).forEach((i) => {

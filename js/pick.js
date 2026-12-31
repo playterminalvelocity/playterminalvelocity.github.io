@@ -16,7 +16,7 @@
   function card([id, kit], i) {
     const c = make('button', { type: 'button', tabIndex: -1, className: 'card' }, make('img', { src: `art/${id}.webp`, alt: '', draggable: false }), make('span', { textContent: i + 1 }), make('em', { textContent: 'In use' }),
       make('strong', { textContent: kit.name }), make('small', { textContent: weapons(kit) }), make('small', { textContent: kit.note }));
-    c.addEventListener('pointerenter', () => { if (!document.pointerLockElement && !TV.Touch.on) light(i); });
+    c.addEventListener('pointerenter', () => { if (!document.pointerLockElement && !TV.Touch.on && !TV.Pad.on) light(i); });
     if (TV.Touch.on) c.addEventListener('click', () => take(i)); // a finger can point at it
     return c;
   }
@@ -34,6 +34,12 @@
   }
   const step = (by) => light(lit < 0 ? +(by > 0) : 1 - lit); // the wheel
 
+  // What to press, which changes when they take up a controller
+  function hint() {
+    const start = when === 'start';
+    $('pick-keys').textContent = TV.Pad.on ? (start ? `Left or right, then press ${TV.Pad.say('jump')}` : `${TV.Pad.say('jump')} to change, ${TV.Pad.say('slide')} to close`)
+      : TV.Touch.on ? 'Tap a card' : start ? 'Move the mouse and click, or press 1 or 2' : 'Click to change, Q to close';
+  }
   function turn(to) {
     when = to; left = 0;
     box.hidden = !to;
@@ -43,7 +49,7 @@
     light(start ? -1 : 1 - now, true); // nothing is chosen for you at the start. After that there is only one thing to change to
     cards.forEach((c, i) => c.classList.toggle('mine', !start && i === now));
     $('pick-match').textContent = match.online ? `${match.rules.name}, ${TV.World.maps[TV.World.map].name}` : match.mode === 'waves' ? 'Solo waves' : 'Practice';
-    $('pick-keys').textContent = TV.Touch.on ? 'Tap a card' : start ? 'Move the mouse and click, or press 1 or 2' : 'Click to change, Q to close';
+    hint();
     $('pick-late').textContent = `If time runs out, you play ${KITS[now][1].name}`;
     TV.emit('pickOpen', {});
   }
@@ -81,7 +87,8 @@
     box = $('pick'); cards = KITS.map(card);
     box.prepend(cards[0]); box.append(cards[1]);
     for (const c of cards) c.setAttribute('aria-pressed', 'false');
+    TV.on('hands', () => { if (when) hint(); });
   }
 
-  TV.Pick = { init, frame, toggle, take, move, step, get open() { return !!when; }, get lit() { return lit; } };
+  TV.Pick = { init, frame, toggle, take, light, move, step, get open() { return !!when; }, get lit() { return lit; } };
 })();
