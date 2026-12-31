@@ -29,6 +29,18 @@ In practice mode, B changes which enemy you practise against, including the boss
 
 **Ctrl+W:** browsers close the tab on Ctrl+W, which is easy to hit while sliding. With "Play fullscreen" on (the default), Chrome and Edge hand those keys to the game instead. In Firefox the browser asks before closing. Outside fullscreen, Ctrl+Tab also switches browser tabs, so let go of the slide before opening the scoreboard.
 
+## On a phone
+
+A first test: practice only, held sideways. The left thumb moves, the right one looks around and has the buttons, and a thumb on a button can aim as well. Three things make up for having only two thumbs:
+
+- **Wall runs:** jump once and you run along the next wall you come to. Jump again to kick off.
+- **Guns fire by themselves** when you point at an enemy, in short bursts that stay steady. Hold the button to go on for longer. It can be turned off in the settings.
+- **Aiming is slower beside an enemy.** The view never turns by itself.
+
+The graphics start high and step down until it runs smoothly. The pause screen says how many frames a second it gets. To try it without publishing, run `tools/phone.ps1` and open the address it shows on a phone on the same Wi-Fi.
+
+The controls are in `js/touch.js`, their numbers are `touch` in `js/config.js`, and the steps of the graphics are `STEPS` in `js/render.js`.
+
 ## Loadouts
 
 When a match begins, two cards come up and everyone has 10 seconds to choose. On your own it starts as soon as you have chosen. Online it starts for everyone at the same moment, and nobody can move before that. Once everyone has chosen, the rest of the 10 seconds is skipped and it counts down from 5. If you don't choose, you play the one you used last.
@@ -348,6 +360,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/goals.js` | Contracts and achievements: the lists, what counts, and their screens. Their looks are in `css/goals.css`. |
 | `js/emotes.js`, `js/beat.js`, `js/jiggy.js`, `js/pharaoh.js`, `js/scuba.js`, `js/brazilian.js`, `js/dab.js` | Emotes: the moves, how their music is played, and the five songs |
 | `js/wheel.js` | The emote wheel, in a match and in the Locker. Its looks are in `css/wheel.css`, its pictures in `art`. |
+| `js/touch.js` | Playing on a phone: the stick, the buttons and the gun that fires by itself. Its looks are in `css/touch.css`. |
 | `js/figures.js` | How the sculpted characters are put together, and how everyone moves |
 | `js/clothes.js`, `js/heads.js` | The two bodies and most clothes; faces, hair, headwear and masks |
 | `js/crew.js`, `js/nocturne.js` | Six more kits, with their accessories and gear |
@@ -361,7 +374,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 
 The rules files don't touch the page or the graphics, and run on a fixed 120 Hz step. That keeps the door open for running the same rules on a server, which ranked play would need.
 
-`tools/serve.ps1` is an optional local server for development. `tools/make-songs.ps1` renders the original tracks again if you change `tools/songs.cs`. `tools/posters.js` draws the pictures in `art` again, for when a character changes, or a mode, a loadout, a kit for the store or a finish is added: how to use it is at the top of the file.
+`tools/serve.ps1` is an optional local server for development, and `tools/phone.ps1` one that a phone on the same Wi-Fi can reach. `tools/make-songs.ps1` renders the original tracks again if you change `tools/songs.cs`. `tools/posters.js` draws the pictures in `art` again, for when a character changes, or a mode, a loadout, a kit for the store or a finish is added: how to use it is at the top of the file.
 
 ## If the game stutters or stops
 
