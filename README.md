@@ -39,6 +39,8 @@ A first test: practice only, held sideways. The left thumb moves, the right one 
 
 The graphics start high and step down until it runs smoothly. The pause screen says how many frames a second it gets. To try it without publishing, run `tools/phone.ps1` and open the address it shows on a phone on the same Wi-Fi.
 
+An iPhone can't show a page fullscreen. Share, then Add to Home Screen, puts the game there, and opened from there it has no tabs or address bar. Its picture is `art/icon-*.png`, drawn from `tools/icon.svg`, and the one on a browser tab from `tools/icon-tab.svg`.
+
 The controls are in `js/touch.js`, their numbers are `touch` in `js/config.js`, and the steps of the graphics are `STEPS` in `js/render.js`.
 
 ## Loadouts
