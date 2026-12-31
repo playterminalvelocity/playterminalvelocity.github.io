@@ -1,0 +1,20 @@
+/* Playing with a controller, see js/pad.js. pad-on: it is what they are using. has-pad: one has been connected */
+html:not(.has-pad) .stick { display: none !important; }
+html:not(.pad-on) .bypad, .pad-on .byhand { display: none !important; }
+
+/* What a press goes to is always outlined, and there is no pointer */
+.pad-on, .pad-on * { cursor: none !important; }
+.pad-on input:focus { outline: 2px solid var(--ink); outline-offset: 3px; }
+.pad-on button:focus { outline: 3px solid #fff !important; outline-offset: -3px !important; } /* inside: most buttons have a cut corner, which would cut this off as well */
+.pad-on button:focus:not(.primary, .card, .find) { background-color: #34343d; }
+.pad-on :is(.look, .dyes) input:focus + span { outline: 2px solid var(--ink); outline-offset: 3px; }
+.pad-on .settings input[type=range]:focus { outline-offset: 5px; }
+.pad-on #set-wheel .wheel g:focus .rim { stroke: #fff; stroke-width: 2; }
+
+/* The emote wheel with its name under it, on a screen this low */
+.touch #wheel { --u: min(100vw / 1920, 100vh / 860); }
+.touch #wheel::after { content: ''; position: absolute; inset: 76% 0 0; z-index: -1; background: linear-gradient(transparent, #0a0a0c 22%); } /* the ammo is under the name there */
+
+/* On a phone the number keys are hidden, a controller's buttons are not */
+.touch.pad-on [data-when=fight] #pick-keys { display: block; }
+.toast strong + small { text-transform: none; letter-spacing: 0; font-weight: 500; }
