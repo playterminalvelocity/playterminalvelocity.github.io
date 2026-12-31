@@ -1695,7 +1695,38 @@
 
   // Lighter graphics: fewer pixels, softer edges and a coarser shadow
   let light = false;
+  // A phone has steps of its own: how many pixels, how smooth the edges, how fine the shadow, how often it is drawn, and the glow. It
+  // starts high, and when it can't keep up it goes down one. If that didn't help, something else sets the pace, such as a phone that
+  // saves its battery: then it goes back up and stays there
+  const STEPS = [
+    { r: 1.5, soft: 2, shadow: 2048, every: 2, glow: true }, { r: 1.25, soft: 2, shadow: 1024, every: 2, glow: true },
+    { r: 1, soft: 2, shadow: 1024, every: 3, glow: false }, { r: 0.8, soft: 0, shadow: 1024, every: 6, glow: false },
+  ];
+  const pace = { step: 0, t: 0, n: 0, skip: 1, was: 0, done: false, fps: 0, count: 0 }; // was: seconds for one frame before it went down
+  const pocket = () => (TV.Touch.on ? STEPS[pace.step] : null);
+  function goTo(step) {
+    const s = STEPS[pace.step = step];
+    if (moon.shadow.mapSize.x !== s.shadow) { moon.shadow.mapSize.setScalar(s.shadow); if (moon.shadow.map) { moon.shadow.map.dispose(); moon.shadow.map = null; } }
+    for (const t of [composer.renderTarget1, composer.renderTarget2]) { t.dispose(); t.samples = s.soft; }
+    bloom.enabled = s.glow; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+    Object.assign(pace, { t: 0, n: 0, skip: 1 });
+    resize();
+  }
+  function keepPace(dt, live) {
+    if (++pace.count % STEPS[pace.step].every === 0) renderer.shadowMap.needsUpdate = true;
+    if (!live || dt <= 0) return; // only what they see in a match
+    if (pace.skip > 0) { pace.skip -= dt; return; } // it takes a moment to settle
+    pace.t += dt; pace.n++;
+    if (pace.t < 2) return;
+    const one = pace.t / pace.n;
+    pace.t = pace.n = 0; pace.fps = Math.round(1 / one);
+    if (pace.done) return;
+    if (pace.was && one > pace.was * 0.93) { pace.done = true; goTo(pace.step - 1); return; } // no better: that wasn't it
+    pace.was = 0;
+    if (one > 1 / 50 && pace.step < STEPS.length - 1) { pace.was = one; goTo(pace.step + 1); }
+  }
   function setLight(on) {
+    if (TV.Touch.on) { light = !!on; Object.assign(pace, { was: 0, done: false }); goTo(on ? 2 : 0); return; }
     if (light === !!on) return;
     light = !!on;
     moon.shadow.mapSize.setScalar(light ? 2048 : 4096);
@@ -1733,7 +1764,7 @@
   }
 
   function resize() {
-    const w = innerWidth, h = innerHeight, r = light ? Math.min(devicePixelRatio || 1, 1) * 0.8 : Math.min(devicePixelRatio || 1, 1.5);
+    const w = innerWidth, h = innerHeight, r = pocket() ? Math.min(devicePixelRatio || 1, pocket().r) : light ? Math.min(devicePixelRatio || 1, 1) * 0.8 : Math.min(devicePixelRatio || 1, 1.5);
     renderer.setPixelRatio(r);
     renderer.setSize(w, h, false);
     composer.setPixelRatio(r);
@@ -1777,6 +1808,7 @@
     if (lost) return;
     clock += dt;
     if (TV.Vault.on) { dock(dt); return; }
+    if (TV.Touch.on) keepPace(dt, live);
     const wdt = dt * scale;
     cut = Math.max(0, cut - dt * 5.5); punch = Math.max(0, punch - dt * 5);
     if (warm > 0 && --warm === 0) { for (const type of Object.keys(TV.Looks.FOES)) if (!spare.has(type)) addSpare(type, type); TV.Corpses.clear(); TV.Wings.clear(); scene.remove(samples); samples = null; }
@@ -1962,5 +1994,5 @@
   TV.on('grapple', () => { hookPunch = 1; });
   TV.on('land', (e) => { landDip = Math.min(0.28, e.force * 0.012); const p = TV.Game.match && TV.Game.match.player.pos; if (p && onSnow(p)) burst(p.x, p.y + 0.1, p.z, POWDER, 40, 2 + e.force * 0.25, 0.7, 0.04, 6); });
 
-  TV.Render = { get lost() { return lost; }, get worn() { return look; }, init, reset, scrub, frame, setLight, card, spare, project, stage, spot, portrait, setStyle, openDock, setLook: (l) => setLook(TV.Looks.clean(l)), debug: () => ({ renderer, scene, hemi, moon, bloom, gunRig, bladeRig, cam, handCam }) };
+  TV.Render = { get lost() { return lost; }, get pace() { return pace; }, get worn() { return look; }, init, reset, scrub, frame, setLight, card, spare, project, stage, spot, portrait, setStyle, openDock, setLook: (l) => setLook(TV.Looks.clean(l)), debug: () => ({ renderer, scene, hemi, moon, bloom, gunRig, bladeRig, cam, handCam }) };
 })();

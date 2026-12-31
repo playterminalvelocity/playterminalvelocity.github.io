@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- Settings ----------
-  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', comp: false, map: 'random', light: false, wheel: null, emotes: 2 }; // emotes: how many there were when the wheel was last set
+  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', comp: false, map: 'random', light: false, wheel: null, emotes: 2, autofire: true }; // emotes: how many there were when the wheel was last set
   const best = { wave: 0, score: 0, boss: false, fresh: '' }; // fresh: a kit that has been won and not looked at yet
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem('tv.settings') || '{}'));
@@ -37,7 +37,7 @@
   function clearInput() {
     Object.assign(input, { f: 0, s: 0, jump: false, slide: false, grapple: false, fire: false, slot: -1 });
     for (const k of EDGES) input[k] = false;
-    held.clear(); TV.Wheel.close();
+    held.clear(); TV.Wheel.close(); TV.Touch.clear();
   }
   clearInput();
   const axes = () => {
@@ -47,7 +47,7 @@
     input.jump = !!on('Space');
     input.slide = !!on('ControlLeft', 'ControlRight', 'KeyC');
   };
-  const PRACTICE = ['gunner', 'sniper', 'duelist', 'rival'];
+  const PRACTICE = ['gunner', 'sniper', 'duelist', 'rival'], nextFoe = () => match.setPractice(PRACTICE[(PRACTICE.indexOf(match.practiceType) + 1) % PRACTICE.length]);
 
   addEventListener('keydown', (e) => {
     if (state !== 'playing') return;
@@ -66,13 +66,11 @@
     if (e.code === 'KeyQ') { TV.Wheel.close(); TV.Pick.toggle(match); input.fire = false; }
     const n = ['Digit1', 'Digit2'].indexOf(e.code);
     if (n >= 0) { if (TV.Pick.open) TV.Pick.take(n); else input.slot = n; }
-    if (e.code === 'KeyB' && match.mode === 'practice') {
-      match.setPractice(PRACTICE[(PRACTICE.indexOf(match.practiceType) + 1) % PRACTICE.length]);
-    }
+    if (e.code === 'KeyB' && match.mode === 'practice') nextFoe();
   });
   addEventListener('keyup', (e) => { held.delete(e.code); axes(); if (e.code === 'KeyG') input.emoteP = TV.Wheel.take() || input.emoteP; });
   addEventListener('mousedown', (e) => {
-    if (state !== 'playing') return;
+    if (state !== 'playing' || TV.Touch.on) return; // a finger is not a mouse, see touch.js
     if (TV.Wheel.open) { if (e.button === 0) input.emoteP = TV.Wheel.take(); else TV.Wheel.close(); return; } // a click does as well as letting go, the right one puts it away
     if (e.button === 0) { if (TV.Pick.open) TV.Pick.take(); else input.fire = input.fireP = true; }
     if (e.button === 2) input.grapple = input.grappleP = true;
@@ -143,7 +141,7 @@
   function goFullscreen() {
     if (!settings.fullscreen || document.fullscreenElement || !document.documentElement.requestFullscreen) return null;
     return document.documentElement.requestFullscreen({ navigationUI: 'hide' })
-      .then(() => navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock())
+      .then(() => { TV.Touch.turn(); return navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(); })
       .catch(() => {});
   }
 
@@ -160,7 +158,8 @@
     TV.Audio.start(); TV.Music.start();
     $('lock-note').hidden = $('reload').hidden = true;
     clearInput();
-    if (!noLock) {
+    if (TV.Touch.on) goFullscreen(); // there is no mouse to capture
+    else if (!noLock) {
       const fs = goFullscreen(); // both requests must start inside the same click
       try { await lockMouse(); await fs; } catch (e) {
         // Chrome refuses to re-capture for about a second after Esc.
@@ -188,7 +187,7 @@
 
   function showPause() {
     $('pause-mode').textContent = match.online ? `The match keeps running while you are here. Main menu leaves it${match.comp && match.playing ? ', and leaving counts as a loss' : ''}.${match.pub ? '' : match.host ? ' Return to lobby takes everyone with you.' : ' The host can take everyone back to the lobby.'}`
-      : match.mode === 'waves' ? `Wave ${match.wave}, score ${match.score.toLocaleString()}, ${TV.Store.run.toLocaleString()} coins earned` : 'Parry practice';
+      : match.mode === 'waves' ? `Wave ${match.wave}, score ${match.score.toLocaleString()}, ${TV.Store.run.toLocaleString()} coins earned` : TV.Touch.on ? (TV.Render.pace.fps ? `Practice, at ${TV.Render.pace.fps} frames a second` : 'Practice') : 'Parry practice';
     $('restart').hidden = match.online; $('to-lobby').hidden = !match.canReturn;
     show('pause');
   }
@@ -514,6 +513,7 @@
     acc += dt * scale;
     while (acc >= C.STEP) {
       acc -= C.STEP;
+      if (TV.Touch.on) attempt('touch', () => TV.Touch.tick(input, match, C.STEP));
       if (!attempt('rules', () => TV.Replay.step(() => match.tick(input, C.STEP)))) acc = 0;
       attempt('replay', () => TV.Replay.tick(C.STEP));
       for (const k of EDGES) input[k] = false;
@@ -532,11 +532,12 @@
     const dt = TV.clamp((now - last) / 1000, 0, 0.1);
     if (state === 'playing' && now - last > 1000 && now - came > 3000) note(`everything stopped for ${((now - last) / 1000).toFixed(1)} s`);
     last = now;
-    const running = state === 'playing' || match.online;
+    const running = state === 'playing' && !TV.Touch.tall || match.online; // a phone held upright: wait until it is turned
     if (running) advance(dt);
     const live = state !== 'menu';
     attempt('picture', () => TV.Render.frame(TV.Replay.on ? TV.Replay.view : match, acc / C.STEP, state === 'paused' && !match.online ? 0 : dt, live, running ? scale : 1));
     attempt('pick', () => TV.Pick.frame(match, state === 'playing' && !held.has('Tab')));
+    attempt('touch', () => TV.Touch.frame(match, state === 'playing'));
     if (TV.Wheel.open && (state !== 'playing' || TV.Pick.open || match.player.dead || held.has('Tab'))) TV.Wheel.close();
     attempt('hud', () => TV.Hud.frame(match, dt, live && state !== 'over', state === 'playing' && held.has('Tab') ? runs : null));
     attempt('sound', () => { TV.Audio.air(state === 'playing' && !match.player.dead ? match.player.speed : 0, live && match.player.stunT > 0 && !match.player.dead, state === 'playing' && TV.World.mood.winter, state === 'playing' ? TV.Ground.wet : 0, state === 'playing' ? TV.Rush.roar : null); TV.Beat.hear(state === 'menu' ? null : match, state !== 'playing' && !match.online, state !== 'playing'); TV.Music.set(heat(live), state !== 'playing', state === 'menu' || !match.online && match.holding); }); // on your own, the song starts with the fight
@@ -575,6 +576,7 @@
       throw e;
     }
     if (C.models === 'vroid') { TV.on('character', () => TV.Render.setStyle('vroid')); TV.Vrm.load(); }
+    TV.Touch.init({ input, match: () => match, pause, kit: () => TV.Pick.toggle(match), foe: nextFoe });
     TV.Hud.init($('hud'));
     for (const el of document.querySelectorAll('[data-set]')) {
       const key = el.dataset.set, outs = document.querySelectorAll(`[data-out="${key}"]`);
@@ -626,12 +628,12 @@
     TV.Goals.init({ match: () => match, best: () => best });
     TV.Wardrobe.init({ look: () => settings.look, wear, unlocked, fresh: () => best.fresh, leave: leaveLocker });
     // The figure beside the menu is a way in too
-    const view = $('view'), over = (e) => { if ($('menu').hidden || innerWidth <= 820) return false; const { x, feet, metre } = TV.Render.spot(0); return Math.abs(e.clientX - x) < metre * 0.4 && e.clientY < feet && e.clientY > feet - metre * 2; };
+    const view = $('view'), over = (e) => { if (TV.Touch.on || $('menu').hidden || innerWidth <= 820) return false; const { x, feet, metre } = TV.Render.spot(0); return Math.abs(e.clientX - x) < metre * 0.4 && e.clientY < feet && e.clientY > feet - metre * 2; };
     view.addEventListener('pointermove', (e) => { if (!$('menu').hidden) view.style.cursor = over(e) ? 'pointer' : ''; });
     view.addEventListener('click', (e) => { if (over(e)) openWardrobe(); });
     showMenu();
     const invite = location.hash.match(/^#(?:join|duel)=([A-Za-z0-9]+)/); // opened from an invite link
-    if (invite) {
+    if (invite && !TV.Touch.on) { // no online play on a phone yet
       $('join-code').value = TV.Net.cleanCode(invite[1]);
       history.replaceState(null, '', location.pathname + location.search);
       showOnline('You have been invited to a match. Press Join to connect.', false);

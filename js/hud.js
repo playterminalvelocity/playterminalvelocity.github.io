@@ -5,7 +5,8 @@
   const INK = '#ececf0', DIM = 'rgba(236,236,240,.45)', RED = '#ff3347', EDGE = 'rgba(0,0,0,.7)';
   const FONT = '"Chakra Petch", Consolas, monospace';
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let canvas, g, w, h;
+  let canvas, g, w, h, inset = 0; // inset: what the notch of a phone takes off both sides
+  const margin = () => Math.max(TV.Touch.on ? 14 : 20, Math.min(44, w * 0.03));
   let hit, hurts, callout, title, parryT, missT, feed, rankT, bossFill, clock = 0, song = { t: 0 }, kills = [], marks = [];
   let sides, beat, burn; // for the Vigil: the red at both sides, the pulse of the ring, and the white when a shot gets you
   let turnY = 0; // where TURN BACK is
@@ -27,9 +28,10 @@
   }
   function resize() {
     const r = Math.min(devicePixelRatio || 1, 2);
-    w = innerWidth; h = innerHeight;
-    canvas.width = w * r; canvas.height = h * r;
-    g.setTransform(r, 0, 0, r, 0, 0);
+    const k = TV.Touch.on ? TV.clamp(innerHeight / 460, 0.72, 1) : 1; // on a phone everything is drawn a little smaller
+    w = innerWidth / k; h = innerHeight / k; inset = TV.Touch.inset / k;
+    canvas.width = innerWidth * r; canvas.height = innerHeight * r;
+    g.setTransform(r * k, 0, 0, r * k, 0, 0);
   }
 
   function text(s, x, y, size, color = INK, align = 'left', weight = 600) {
@@ -77,7 +79,7 @@
   }
 
   function speedTape(p) {
-    const x = Math.max(74, w / 2 - Math.min(300, w * 0.27)), y = h / 2, half = 92, px = 9;
+    const x = TV.Touch.on ? w / 2 - 165 : Math.max(74, w / 2 - Math.min(300, w * 0.27)), y = h / 2, half = 92, px = 9;
     const s = p.speed, boosted = p.mult > 1.02;
     g.save();
     g.beginPath(); g.rect(x - 70, y - half, 100, half * 2); g.clip();
@@ -381,7 +383,7 @@
       for (const q of parts) q.w = q.icon ? ICONS[q.icon][0] : g.measureText(q.plain || called(q.name)).width;
       const wide = parts.reduce((a, q) => a + q.w + gap, 20 - gap);
       const slide = calm.matches ? 0 : Math.max(0, 1 - k.age / 0.14) * 40;
-      let x = w - m - wide + slide;
+      let x = w - m - inset - wide + slide;
       g.globalAlpha = Math.min(1, (C.killFeed - k.age) * 2, k.age / 0.08);
       g.fillStyle = mine ? 'rgba(92,8,20,.85)' : 'rgba(8,8,11,.72)'; g.fillRect(x, y, wide, row);
       if (mine || k.by === 'you') { g.fillStyle = mine ? RED : INK; g.fillRect(x + wide - 3, y, 3, row); }
@@ -550,17 +552,18 @@
 
   // Bottom right: what you carry, with the keys for it, then ammo or combo
   function arms(p, right, by, free) { // free: can you change your loadout now?
+    const keys = !TV.Touch.on;
     const carried = [p.first, 1 - p.first], other = Object.values(C.loadouts).find((k) => k !== p.loadout);
     let sx = right;
     for (let i = 1; i >= 0; i--) {
-      const on = p.weapon === carried[i], label = `${i + 1} ${carried[i] ? p.blade.name : p.gun.name}`;
+      const on = p.weapon === carried[i], label = `${keys ? `${i + 1} ` : ''}${carried[i] ? p.blade.name : p.gun.name}`;
       g.font = `600 13px ${FONT}`;
       const tw = g.measureText(label).width;
       text(label, sx, by - 76, 13, on ? INK : DIM, 'right', on ? 700 : 500);
       if (on) { g.fillStyle = RED; g.fillRect(sx - tw, by - 66, tw, 2); }
       sx -= tw + 18;
     }
-    if (free) text(`Q ${other.name.toUpperCase()}`, sx - 8, by - 76, 13, DIM, 'right', 500);
+    if (free && keys) text(`Q ${other.name.toUpperCase()}`, sx - 8, by - 76, 13, DIM, 'right', 500);
     if (p.weapon === 0) {
       text(p.reloadT > 0 ? 'RELOAD' : String(p.ammo), right, by - 34, p.reloadT > 0 ? 24 : 46, p.ammo <= 3 ? RED : INK, 'right', 700);
       const fill = p.reloadT > 0 ? 1 - p.reloadT / p.gun.reload : 1, mag = p.gun.mag, pip = mag > 12 ? 7 : 12;
@@ -578,20 +581,19 @@
   }
 
   function gauges(p, match) {
-    const m = Math.max(20, Math.min(44, w * 0.03)), by = h - m;
+    const m = margin(), by = h - m;
     const practice = match.mode === 'practice', low = p.hp <= 30;
-    if (practice) text('NO DAMAGE', m, by - 18, 20, DIM, 'left', 700);
-    else {
+    if (practice) { if (!TV.Touch.on) text('NO DAMAGE', m, by - 18, 20, DIM, 'left', 700); } else { // on a phone the thumb is there, so it is at the top instead
       text(String(Math.ceil(p.hp)), m, by - 34, 46, low ? RED : INK, 'left', 700);
       bar(m, by - 6, 200, 5, p.hp / C.player.hp, low ? RED : INK);
     }
 
-    if (!match.holding) arms(p, w - m, by, match.choosable); // nothing in your hands yet
+    if (!match.holding) arms(p, TV.Touch.on ? w / 2 + 88 : w - m, by, match.choosable); // nothing in your hands yet
 
     if (practice) {
       text(`PARRIES ${match.parries}`, w / 2, m + 4, 18, INK, 'center', 700);
-      text(`${match.perfects} perfect`, w / 2, m + 28, 13, DIM, 'center', 500);
-      if (!danceT) {
+      text(`${match.perfects} perfect${TV.Touch.on ? ', nothing hurts you here' : ''}`, w / 2, m + 28, 13, DIM, 'center', 500);
+      if (!danceT && !TV.Touch.on) {
         text(`B  change target (${match.practiceType})`, w / 2, h - m - 4, 13, DIM, 'center', 500);
         text('Leave the arena to practise against the Vigil', w / 2, h - m - 26, 13, DIM, 'center', 500);
       }
@@ -715,10 +717,10 @@
       g.fillStyle = v; g.fillRect(0, 0, w, h);
     }
     const cam = p.dead && TV.Replay.on && !runs;
-    if (cam) killCam(match, Math.max(20, Math.min(44, w * 0.03)));
-    killFeed(Math.max(20, Math.min(44, w * 0.03)), cam ? Math.max(64, h * 0.1) + 16 : undefined);
+    if (cam) killCam(match, margin());
+    killFeed(margin(), cam ? Math.max(64, h * 0.1) + 16 : undefined);
     if (p.dead) {
-      const m = Math.max(20, Math.min(44, w * 0.03));
+      const m = margin();
       if (!match.online) {
         text('DOWN', w / 2, h / 2, 64, RED, 'center', 700);
         if (match.killer) text(`${match.killer.name.toUpperCase()} GOT YOU`, w / 2, h / 2 + 48, 17, INK, 'center', 600);
@@ -732,7 +734,7 @@
       if (runs || match.phase === 'over') scoreboard(match, runs); else if (!match.holding) banners();
       return;
     }
-    if (match.online && match.phase === 'over') { onlineHead(match, Math.max(20, Math.min(44, w * 0.03))); scoreboard(match, runs); return; }
+    if (match.online && match.phase === 'over') { onlineHead(match, margin()); scoreboard(match, runs); return; }
     if (match.online) tags(match);
     vigil(match, dt);
     shaken(match);
@@ -742,12 +744,12 @@
     danceT = p.emote ? Math.min(1, danceT + dt * 5) : Math.max(0, danceT - dt * 8);
     if (danceT > 0 && !runs && !TV.Wheel.open) dancing(p);
     gauges(p, match);
-    balance(p, match, Math.max(20, Math.min(44, w * 0.03)), dt);
+    balance(p, match, margin(), dt);
     if (song.t > 0 && !TV.Pick.open) { // the cards would hide half of it
       song.t -= dt;
-      const m = Math.max(20, Math.min(44, w * 0.03));
+      const m = margin();
       g.globalAlpha = Math.min(1, song.t * 2);
-      text(`NOW PLAYING  ${song.name}`, m, h - m - 76, 13, INK, 'left', 600);
+      text(`NOW PLAYING  ${song.name}`, m + inset, TV.Touch.on ? m + 64 : h - m - 76, 13, INK, 'left', 600);
       g.globalAlpha = 1;
     }
     if (runs) { scoreboard(match, runs); return; }

@@ -179,6 +179,12 @@ TV.C = {
     { file: 'music/Chrome Moth.mp3', title: 'Chrome Moth', by: 'Terminal Velocity', from: 9.31, to: 138.5 },
   ],
 
+  // Phones and tablets, see touch.js. look: how far the view turns for each pixel a thumb moves, in radians. split: how much of the screen
+  // is for the left thumb. dead, reach: how far the stick moves before it counts, and to its edge, in pixels.
+  // near, slow: within this many degrees of an enemy the view turns this much slower. It never turns by itself.
+  // range, pad, delay: the gun fires by itself at an enemy this near and this close to the middle, in metres, after this long on them, in seconds
+  touch: { look: 0.0065, split: 0.42, dead: 9, reach: 52, near: 5, slow: 0.6, range: 80, pad: 0.12, delay: 0.1 },
+
   // Freeze frames, in seconds
   stop: { parry: 0.04, perfect: 0.11, clash: 0.07, broken: 0.14, cut: 0.1, finisher: 0.18, slow: 0.45 },
 

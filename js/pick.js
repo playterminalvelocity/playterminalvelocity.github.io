@@ -16,7 +16,8 @@
   function card([id, kit], i) {
     const c = make('button', { type: 'button', tabIndex: -1, className: 'card' }, make('img', { src: `art/${id}.webp`, alt: '', draggable: false }), make('span', { textContent: i + 1 }), make('em', { textContent: 'In use' }),
       make('strong', { textContent: kit.name }), make('small', { textContent: weapons(kit) }), make('small', { textContent: kit.note }));
-    c.addEventListener('pointerenter', () => { if (!document.pointerLockElement) light(i); });
+    c.addEventListener('pointerenter', () => { if (!document.pointerLockElement && !TV.Touch.on) light(i); });
+    if (TV.Touch.on) c.addEventListener('click', () => take(i)); // a finger can point at it
     return c;
   }
 
@@ -42,7 +43,7 @@
     light(start ? -1 : 1 - now, true); // nothing is chosen for you at the start. After that there is only one thing to change to
     cards.forEach((c, i) => c.classList.toggle('mine', !start && i === now));
     $('pick-match').textContent = match.online ? `${match.rules.name}, ${TV.World.maps[TV.World.map].name}` : match.mode === 'waves' ? 'Solo waves' : 'Practice';
-    $('pick-keys').textContent = start ? 'Move the mouse and click, or press 1 or 2' : 'Click to change, Q to close';
+    $('pick-keys').textContent = TV.Touch.on ? 'Tap a card' : start ? 'Move the mouse and click, or press 1 or 2' : 'Click to change, Q to close';
     $('pick-late').textContent = `If time runs out, you play ${KITS[now][1].name}`;
     TV.emit('pickOpen', {});
   }
