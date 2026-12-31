@@ -53,9 +53,14 @@ html:not(.touch) .phone { display: none !important; }
   #sideways svg { width: 72px; fill: none; stroke: var(--red); stroke-width: 2; }
 }
 
+/* An iPhone has no fullscreen for pages, only for what is on its Home Screen: say so, until it is opened from there */
+html:not(.tabbed) .home-tip, .tabbed .full, .homed .full { display: none !important; }
+.tabbed .note.phone:not(.home-tip) { display: none; }
+#sideways small { font-size: .9375rem; color: var(--dim); }
+
 /* The menu: practice and the settings, nothing else yet */
 .touch :is(#menu .field, #dress, #to-store, #best, #to-contracts, #to-feats, #purse) { display: none; }
-.touch .screen:not(#x) { top: 0; padding-left: max(clamp(1.25rem, 3vw, 2.75rem), env(safe-area-inset-left)); }
+.touch .screen:not(#x) { top: 0; padding-top: max(1rem, env(safe-area-inset-top)); padding-left: max(clamp(1.25rem, 3vw, 2.75rem), env(safe-area-inset-left)); }
 .touch #menu { width: min(24rem, 100%); }
 @media (max-height: 480px) {
   .touch #menu { padding-block: 1rem; }
