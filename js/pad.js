@@ -3,16 +3,9 @@
 // Its looks are in css/pad.css, its numbers are `pad` in config.js.
 (() => {
   const C = TV.C, N = C.pad, html = document.documentElement, $ = (id) => document.getElementById(id);
-  // The buttons in the order browsers give them, by what is printed on them
-  const REST = ['Left stick', 'Right stick', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right'];
-  const NAMES = {
-    xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', ...REST],
-    play: ['Cross', 'Circle', 'Square', 'Triangle', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', ...REST],
-    nin: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', 'Minus', 'Plus', ...REST],
-  };
-  // What each one does in a match. To move something, change its number here: the names on the screen follow
-  const DO = { jump: 0, slide: 1, reload: 2, swap: 3, dash: 4, parry: 5, grapple: 6, fire: 7, board: 8, pause: 9, crouch: 11, emotes: 12, kit: 13, foe: 15 };
-  const OK = 0, BACK = 1, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15, COUNT = 16;
+  // A button is its number in the order browsers give them. What each one does in a match is up to the player, see keys.js. In the menus
+  // they always do the same, and so does the one that pauses
+  const OK = 0, BACK = 1, CLEAR = 2, PAUSE = TV.Keys.PAUSE.pad, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15, COUNT = 16, { NAMES } = TV.Glyphs;
 
   let game, on = false, seen = false, kind = 'xbox', index = -1, warned = false; // on: the controller is what they are using. index: which one, there can be several
   let down = Array(COUNT).fill(false), hits = [], where = ''; // down: held now. hits: pressed since the last frame. where: menu, pick or play
@@ -45,16 +38,18 @@
     label(); game.hands(on);
     TV.emit('hands', { on });
   }
-  // What to press for something: the button if they are on the controller, or else the key
-  const say = (what, key) => (on ? NAMES[kind][DO[what]] : key);
-  function label() {
-    for (const e of document.querySelectorAll('[data-pad-key]')) e.textContent = NAMES[kind][DO[e.dataset.padKey]];
+  // What to press for something, in words: the button if they are on the controller, or else the key
+  function say(what) {
+    if (!on) return TV.Keys.say(what);
+    const l = TV.Keys.of('pad', what === 'lobby' ? 'foe' : what);
+    return l.length ? NAMES[kind][l[0]] : 'its button';
   }
+  const label = () => TV.emit('pad', {}); // the names and drawings on the screen are for another controller now, or for none
   function meet(g) {
     const was = seen, k = brand(g.id);
     index = g.index; seen = true;
     html.classList.add('has-pad');
-    if (k !== kind) { kind = k; label(); }
+    kind = k; label();
     if (!was) tell('Controller connected', 'How to play lists the buttons');
   }
   function tell(title, text) {
@@ -66,6 +61,7 @@
   // ---------- In a match ----------
   const held = (i) => down[i] && !stale.has(i);
   const hit = (i) => hits.includes(i);
+  const holds = (what) => TV.Keys.of('pad', what).some(held), does = (what) => TV.Keys.of('pad', what).some(hit); // the same by what it does
   function look(dt, match) {
     const p = match.player;
     if (p.dead || !right.m) { edgeT = 0; return; }
@@ -80,38 +76,38 @@
     // The stick is back in the middle a moment before the other thumb lets go: what it pointed at still counts
     if (right.m > 0.35) { point = right; pointT = N.keep; } else if ((pointT -= dt) <= 0) point = null;
     TV.Wheel.point(point ? point.x : 0, point ? point.y : 0);
-    if (!held(DO.emotes) || hit(DO.fire)) input.emoteP = TV.Wheel.take() || input.emoteP;
+    if (!holds('emotes') || does('fire')) input.emoteP = TV.Wheel.take() || input.emoteP;
   }
   function play(dt, match) {
     const { input } = game, p = match.player;
     input.f = -left.y; input.s = left.x;
-    if (hit(DO.pause)) { game.pause(); return; }
-    if (hit(DO.jump)) TV.Aid.jump(p, input);
-    if (hit(DO.dash)) input.dashP = true;
-    if (hit(DO.parry)) input.parryP = true;
-    if (hit(DO.reload)) input.reloadP = true;
-    if (hit(DO.swap)) input.cycle = true;
-    if (hit(DO.grapple)) input.grappleP = true;
-    if (hit(DO.fire) && !TV.Wheel.open) input.fireP = true;
-    input.slide = held(DO.slide) || held(DO.crouch); input.grapple = held(DO.grapple); input.fire = held(DO.fire) && !TV.Wheel.open;
-    if (hit(DO.foe)) game.next();
-    if (hit(DO.kit)) { TV.Wheel.close(); game.kit(); return; }
-    if (hit(DO.emotes) && !p.dead) { point = null; TV.Wheel.hold(!!p.emote); }
+    if (hit(PAUSE)) { game.pause(); return; }
+    if (does('jump')) TV.Aid.jump(p, input);
+    if (does('dash')) input.dashP = true;
+    if (does('parry')) input.parryP = true;
+    if (does('reload')) input.reloadP = true;
+    if (does('swap')) input.cycle = true;
+    if (does('grapple')) input.grappleP = true;
+    if (does('fire') && !TV.Wheel.open) input.fireP = true;
+    input.slide = holds('slide'); input.grapple = holds('grapple'); input.fire = holds('fire') && !TV.Wheel.open;
+    if (does('foe')) game.next();
+    if (does('kit')) { TV.Wheel.close(); game.kit(); return; }
+    if (does('emotes') && !p.dead) { point = null; TV.Wheel.hold(!!p.emote); }
     if (TV.Wheel.open) wheel(dt, input); else look(dt, match);
   }
   // The two loadout cards
   function choose(match) {
     const { input } = game, s = match.holding && left.m > right.m ? left : right;
-    if (hit(DO.pause)) { game.pause(); return; }
+    if (hit(PAUSE)) { game.pause(); return; }
     Object.assign(input, { f: match.holding ? 0 : -left.y, s: match.holding ? 0 : left.x, slide: false, grapple: false, fire: false });
     if (hit(LEFT) || s.x < -0.5) TV.Pick.light(0); else if (hit(RIGHT) || s.x > 0.5) TV.Pick.light(1);
-    if (hit(OK)) TV.Pick.take(); else if (hit(BACK) || hit(DO.kit)) { if (!match.holding) game.kit(); }
+    if (hit(OK)) TV.Pick.take(); else if (hit(BACK) || does('kit')) { if (!match.holding) game.kit(); }
   }
 
   // ---------- In the menus ----------
   const root = () => [...document.querySelectorAll('dialog[open]')].pop() || document.querySelector('.screen:not([hidden])');
   const shows = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[inert]'); };
-  const things = (r) => [...r.querySelectorAll('button, input, [role=radio]')].filter((e) => !e.disabled && shows(e));
+  const things = (r) => [...r.querySelectorAll('button, input, [role=radio]')].filter((e) => !e.disabled && !e.matches('.wipe') && shows(e));
   const first = (all) => all.find((e) => e.matches('.card[aria-pressed=true]')) || all.find((e) => e.matches('.card')) || all.find((e) => e.matches('.primary')) || all[0];
   function go(e) { if (!e) return; e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 
@@ -149,7 +145,7 @@
     const crate = r.id === 'crate', opening = crate && !['contents', 'prize'].includes(TV.Crate.view);
     if (opening) { if (hit(OK) || hit(BACK)) key('Escape'); return; } // see it at once
     if (hit(BACK)) { back(r); return; }
-    if (hit(DO.pause) && r.id === 'pause') { back(r); return; }
+    if (hit(PAUSE) && r.id === 'pause') { back(r); return; }
     if (hit(4) || hit(5)) { const t = [...r.querySelectorAll('#ways button, .sides button')]; if (t.length) t[hit(5) ? 1 : 0].click(); }
 
     let at = document.activeElement;
@@ -158,7 +154,7 @@
     if (found) { checkT = 0.2; go(first(things(r))); if (hit(OK)) return; at = document.activeElement; } // always something to press
 
     const s = left.m > 0.55 ? left : null, flat = s && Math.abs(s.x) > Math.abs(s.y);
-    const to = down[UP] ? 'up' : down[DOWN] ? 'down' : down[LEFT] ? 'left' : down[RIGHT] ? 'right' : !s ? '' : flat ? (s.x > 0 ? 'right' : 'left') : s.y > 0 ? 'down' : 'up';
+    const to = held(UP) ? 'up' : held(DOWN) ? 'down' : held(LEFT) ? 'left' : held(RIGHT) ? 'right' : !s ? '' : flat ? (s.x > 0 ? 'right' : 'left') : s.y > 0 ? 'down' : 'up';
     if (found) { way = to; wayT = N.hold; } else if (to !== way) { way = to; wayT = 0; } else // the first push only shows where you are
       wayT -= dt;
     if (way && wayT <= 0 && at && r.contains(at)) {
@@ -168,6 +164,7 @@
       else go(step(things(r), at, way));
     }
     if (hit(OK) && at && r.contains(at)) press(at);
+    if (hit(CLEAR) && at && at.matches('.bind')) TV.Controls.wipe(at);
 
     if (!right.m) return;
     if (r.id === 'wardrobe') TV.Render.stage.turn += right.x * 3.2 * dt; else if (crate) TV.Vault.turnBy(right.x * 3.2 * dt);
@@ -184,7 +181,7 @@
     if (all.length && !good.length && !warned) { warned = true; tell('Controller not recognised', 'This browser doesn\'t know its buttons. Try Chrome or Edge'); }
     const now = good.find((g) => g.index !== index && busy(g)), g = now || good.find((q) => q.index === index) || good[0];
     if (!g) {
-      if (index >= 0) { index = -1; seen = false; down = down.map(() => false); stale.clear(); if (on) { use(false); game.pause(); tell('Controller disconnected', 'Connect it again to carry on'); } }
+      if (index >= 0) { index = -1; seen = false; down = down.map(() => false); stale.clear(); label(); if (on) { use(false); game.pause(); tell('Controller disconnected', 'Connect it again to carry on'); } }
       awake(false);
       return;
     }
@@ -199,6 +196,10 @@
     }
     if (!on && (hits.length || left.m > 0.6 || right.m > 0.6)) use(true);
     awake(on && game.state() === 'playing');
+    if (TV.Controls.waiting) { // this one is to be put somewhere, it does nothing yet
+      if (hits.length) { TV.Controls.hear('pad', hits[0]); down.forEach((v, i) => { if (v) stale.add(i); }); }
+      return;
+    }
     if (!on) return;
     const match = game.match(), at = game.state() !== 'playing' ? 'menu' : TV.Pick.open ? 'pick' : 'play';
     if (at !== where) { // whatever is still held was for what was there before
@@ -240,5 +241,5 @@
     });
   }
 
-  TV.Pad = { init, frame, tick, clear, say, get on() { return on; }, get kind() { return kind; }, get board() { return on && where !== 'menu' && down[DO.board] && !stale.has(DO.board); } };
+  TV.Pad = { init, frame, tick, clear, say, get on() { return on; }, get kind() { return kind; }, get seen() { return seen; }, get board() { return on && where !== 'menu' && holds('board'); } };
 })();

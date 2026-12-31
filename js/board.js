@@ -35,7 +35,7 @@
       },
       practice: {
         name: 'Practice', group: 'Solo', note: 'Offline', text: 'Train your parries for as long as you like. Enemies attack, but nothing hurts you.',
-        facts: [['Players', 'Just you'], ['Damage taken', 'None'], ['Change enemy', `Press ${TV.Pad.say('foe', 'B')}`]],
+        facts: [['Players', 'Just you'], ['Damage taken', 'None'], ['Change enemy', `Press ${TV.Pad.say('foe')}`]],
       },
       help: { name: 'How to play', group: 'Solo', note: 'Start here', text: 'Every key on one page, the two loadouts, and how parries and the instability bar work.', facts: [] },
     }[id];

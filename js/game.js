@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- Settings ----------
-  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', comp: false, map: 'random', light: false, wheel: null, emotes: 2, autofire: true, stick: 1, flip: false, ease: true }; // emotes: how many there were when the wheel was last set
+  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', comp: false, map: 'random', light: false, wheel: null, emotes: 2, autofire: true, stick: 1, flip: false, ease: true, binds: null }; // emotes: how many there were when the wheel was last set
   const best = { wave: 0, score: 0, boss: false, fresh: '' }; // fresh: a kit that has been won and not looked at yet
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem('tv.settings') || '{}'));
@@ -31,8 +31,8 @@
   }
 
   // ---------- Input ----------
-  const input = {};
-  const held = new Set();
+  const input = {}, K = TV.Keys;
+  const held = new Set(); // the keys and mouse buttons that are down, by the names keys.js has for them
   const EDGES = ['jumpP', 'dashP', 'grappleP', 'fireP', 'parryP', 'reloadP', 'cycle', 'emoteP'];
   function clearInput() {
     Object.assign(input, { f: 0, s: 0, jump: false, slide: false, grapple: false, fire: false, slot: -1 });
@@ -41,11 +41,10 @@
   }
   clearInput();
   const axes = () => {
-    const on = (...k) => k.some((c) => held.has(c)) ? 1 : 0;
-    input.f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown');
-    input.s = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
-    input.jump = !!on('Space');
-    input.slide = !!on('ControlLeft', 'ControlRight', 'KeyC');
+    const on = (what) => (K.of('key', what).some((c) => held.has(c)) ? 1 : 0);
+    input.f = on('fwd') - on('back');
+    input.s = on('right') - on('left');
+    for (const what of ['jump', 'slide', 'grapple', 'fire']) input[what] = !!on(what);
   };
   const PRACTICE = ['gunner', 'sniper', 'duelist', 'rival'], nextFoe = () => match.setPractice(PRACTICE[(PRACTICE.indexOf(match.practiceType) + 1) % PRACTICE.length]);
 
@@ -55,37 +54,50 @@
   // Sound also needs a first click, tap or key
   const mute = () => { const g = TV.Audio.graph(); return !!g && g.ctx.state !== 'running'; };
 
+  // A key, a mouse button or a notch of the mouse wheel. What it does is up to the player, see keys.js
+  function press(code) {
+    const on = (what) => K.is(what, code), click = code === 'Mouse0' || on('fire');
+    if (TV.Wheel.open && (click || /^Mouse/.test(code))) { if (click) input.emoteP = TV.Wheel.take(); else TV.Wheel.close(); return; } // a click does as well as letting go, another button puts it away
+    if (TV.Pick.open) {
+      const n = ['Digit1', 'Digit2'].indexOf(code); // as it says on the cards
+      if (n >= 0 || click) { TV.Pick.take(n >= 0 ? n : undefined); return; }
+    }
+    held.add(code); axes();
+    if (on('lobby') && match.phase === 'over' && match.canReturn) { match.toLobby(); return; }
+    if (on('jump')) input.jumpP = true;
+    if (on('dash')) input.dashP = true;
+    if (on('grapple')) input.grappleP = true;
+    if (on('fire')) input.fireP = true;
+    if (on('parry')) input.parryP = true;
+    if (on('reload')) input.reloadP = true;
+    if (on('swap')) input.cycle = true;
+    if (on('first')) input.slot = 0;
+    if (on('second')) input.slot = 1;
+    if (on('emotes') && !TV.Pick.open && !match.player.dead) TV.Wheel.hold(!!match.player.emote);
+    if (on('kit')) { TV.Wheel.close(); TV.Pick.toggle(match); for (const c of K.of('key', 'fire')) held.delete(c); input.fire = false; }
+    if (on('foe') && match.mode === 'practice') nextFoe();
+  }
+  function release(code) {
+    if (held.delete(code)) axes();
+    if (K.is('emotes', code)) input.emoteP = TV.Wheel.take() || input.emoteP;
+  }
+
   addEventListener('keydown', (e) => {
     if (state !== 'playing') return;
     if (e.code === 'Escape') { pause(); return; }
+    const code = K.norm(e.code);
     // Stop Ctrl+S, Ctrl+D and friends while sliding. Ctrl+W can only be caught in fullscreen.
-    if (e.ctrlKey || ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-    if (e.repeat) return;
-    held.add(e.code);
-    axes();
-    if (e.code === 'KeyL' && match.phase === 'over' && match.canReturn) { match.toLobby(); return; }
-    if (e.code === 'Space') input.jumpP = true;
-    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.dashP = true;
-    if (e.code === 'KeyF') input.parryP = true;
-    if (e.code === 'KeyR') input.reloadP = true;
-    if (e.code === 'KeyG' && !TV.Pick.open && !match.player.dead) TV.Wheel.hold(!!match.player.emote);
-    if (e.code === 'KeyQ') { TV.Wheel.close(); TV.Pick.toggle(match); input.fire = false; }
-    const n = ['Digit1', 'Digit2'].indexOf(e.code);
-    if (n >= 0) { if (TV.Pick.open) TV.Pick.take(n); else input.slot = n; }
-    if (e.code === 'KeyB' && match.mode === 'practice') nextFoe();
+    if (e.ctrlKey || e.altKey || K.owner('key', code) || ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) e.preventDefault();
+    if (!e.repeat) press(code);
   });
-  addEventListener('keyup', (e) => { held.delete(e.code); axes(); if (e.code === 'KeyG') input.emoteP = TV.Wheel.take() || input.emoteP; });
+  addEventListener('keyup', (e) => { const code = K.norm(e.code); if (state === 'playing' && code === 'Alt') e.preventDefault(); release(code); }); // Alt on its own opens a menu in some browsers
   addEventListener('mousedown', (e) => {
     if (state !== 'playing' || TV.Touch.on) return; // a finger is not a mouse, see touch.js
+    if (e.button) e.preventDefault(); // no round scroll cursor, and no going back a page
     if (freeMouse()) { lockMouse().catch(() => {}); return; } // they have gone back to the mouse
-    if (TV.Wheel.open) { if (e.button === 0) input.emoteP = TV.Wheel.take(); else TV.Wheel.close(); return; } // a click does as well as letting go, the right one puts it away
-    if (e.button === 0) { if (TV.Pick.open) TV.Pick.take(); else input.fire = input.fireP = true; }
-    if (e.button === 2) input.grapple = input.grappleP = true;
+    press(`Mouse${e.button}`);
   });
-  addEventListener('mouseup', (e) => {
-    if (e.button === 0) input.fire = false;
-    if (e.button === 2) input.grapple = false;
-  });
+  addEventListener('mouseup', (e) => { if (e.button > 2 && state !== 'menu') e.preventDefault(); if (!TV.Touch.on) release(`Mouse${e.button}`); });
   let wheelAt = 0, nudge = 0, nudgeAt = 0;
   addEventListener('wheel', (e) => {
     if (state !== 'playing' || Math.abs(e.deltaY) < 1) return;
@@ -93,7 +105,7 @@
     const now = performance.now();
     if (now - wheelAt < 140) return; // one notch per switch, even on touchpads
     wheelAt = now;
-    if (TV.Pick.open) TV.Pick.step(e.deltaY); else if (TV.Wheel.open) TV.Wheel.step(e.deltaY); else input.cycle = true;
+    if (TV.Pick.open) TV.Pick.step(e.deltaY); else if (TV.Wheel.open) TV.Wheel.step(e.deltaY); else { const code = e.deltaY < 0 ? 'WheelUp' : 'WheelDown'; press(code); release(code); }
   }, { passive: false });
   addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('mousemove', (e) => {
@@ -537,7 +549,7 @@
     if (match.comp && match.phase === 'over' && match.t <= 0 && state !== 'over' && state !== 'menu') showVerdict();
   }
 
-  const board = () => held.has('Tab') || TV.Pad.board; // the scoreboard
+  const board = () => K.of('key', 'board').some((c) => held.has(c)) || TV.Pad.board; // the scoreboard
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = TV.clamp((now - last) / 1000, 0, 0.1);
@@ -589,12 +601,14 @@
       throw e;
     }
     if (C.models === 'vroid') { TV.on('character', () => TV.Render.setStyle('vroid')); TV.Vrm.load(); }
+    K.init({ binds: () => settings.binds, keep: (b) => { settings.binds = b; save('tv.settings', settings); } });
     TV.Touch.init({ input, match: () => match, pause, kit: () => TV.Pick.toggle(match), foe: nextFoe });
     TV.Pad.init({
       input, match: () => match, state: () => state, pause, kit: () => TV.Pick.toggle(match), loose: freeMouse,
       next: () => { if (match.phase === 'over' && match.canReturn) match.toLobby(); else if (match.mode === 'practice') nextFoe(); },
       hands: (on) => { if (!on && state === 'playing' && freeMouse()) TV.emit('callout', { text: 'CLICK TO USE THE MOUSE', tone: 'plain' }); },
     });
+    TV.Controls.init();
     TV.Hud.init($('hud'));
     for (const el of document.querySelectorAll('[data-set]')) {
       const key = el.dataset.set, outs = document.querySelectorAll(`[data-out="${key}"]`);
@@ -623,7 +637,7 @@
         resume: () => enter(), restart: () => (match.comp ? findMatch() : start(match.mode)), quit: () => ($('wardrobe').hidden ? showMenu() : leaveLocker()),
         host: hostPrivate, join: () => joinPrivate(act.closest('div, p').querySelector('[data-code]')), cancel: () => showOnline(), leave: () => showBoard(), copy: () => copyInvite(act), ready: () => readyUp(),
         swap: () => match.online && match.switchTeam(), wardrobe: openWardrobe, store: openStore, crate: openCrate, report: () => copyReport(act), reload, lobby: () => match.canReturn && match.toLobby(),
-        play: () => TV.Board.open('', !e.detail), help: () => $('help').showModal(), settings: () => $('settings').showModal(), contracts: TV.Goals.openContracts, achievements: TV.Goals.openFeats, close: () => act.closest('dialog').close(),
+        play: () => TV.Board.open('', !e.detail), help: () => $('help').showModal(), settings: () => $('settings').showModal(), controls: () => TV.Controls.open(), contracts: TV.Goals.openContracts, achievements: TV.Goals.openFeats, close: () => act.closest('dialog').close(),
       })[act.dataset.act]();
     });
     for (const el of document.querySelectorAll('.popup')) el.addEventListener('click', (e) => { if (e.target === el) el.close(); }); // beside it

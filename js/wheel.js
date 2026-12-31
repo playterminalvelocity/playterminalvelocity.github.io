@@ -51,7 +51,7 @@
     $('wheel').hidden = !to;
     if (!to) return;
     fill(over, -1); $('wheel-name').textContent = '';
-    $('wheel-keys').textContent = TV.Pad.on ? (dancing ? `Let go of ${TV.Pad.say('emotes')} in the middle to stop` : `Point with the right stick, then let go of ${TV.Pad.say('emotes')}`) : dancing ? 'Let go of G in the middle to stop' : 'Move the mouse, then let go of G';
+    TV.Glyphs.write($('wheel-keys'), ...(dancing ? ['Let go of ', { do: 'emotes' }, ' in the middle to stop'] : [TV.Pad.on ? 'Point with the right stick, then let go of ' : 'Move the mouse, then let go of ', { do: 'emotes' }]));
     TV.emit('pickOpen', {});
   }
   // The mouse is captured, so there is no pointer. Back in the middle, nothing is chosen

@@ -36,9 +36,9 @@
 
   // What to press, which changes when they take up a controller
   function hint() {
-    const start = when === 'start';
-    $('pick-keys').textContent = TV.Pad.on ? (start ? `Left or right, then press ${TV.Pad.say('jump')}` : `${TV.Pad.say('jump')} to change, ${TV.Pad.say('slide')} to close`)
-      : TV.Touch.on ? 'Tap a card' : start ? 'Move the mouse and click, or press 1 or 2' : 'Click to change, Q to close';
+    const start = when === 'start', say = (...parts) => TV.Glyphs.write($('pick-keys'), ...parts);
+    if (TV.Pad.on) { if (start) say('Left or right, then press ', { pad: 0 }); else say({ pad: 0 }, ' to change, ', { pad: 1 }, ' to close'); }
+    else if (TV.Touch.on) say('Tap a card'); else if (start) say('Move the mouse and click, or press 1 or 2'); else say('Click to change, ', { do: 'kit' }, ' to close');
   }
   function turn(to) {
     when = to; left = 0;
@@ -87,7 +87,7 @@
     box = $('pick'); cards = KITS.map(card);
     box.prepend(cards[0]); box.append(cards[1]);
     for (const c of cards) c.setAttribute('aria-pressed', 'false');
-    TV.on('hands', () => { if (when) hint(); });
+    for (const type of ['hands', 'pad']) TV.on(type, () => { if (when) hint(); });
   }
 
   TV.Pick = { init, frame, toggle, take, light, move, step, get open() { return !!when; }, get lit() { return lit; } };

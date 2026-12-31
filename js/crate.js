@@ -81,7 +81,7 @@
     const on = worn(id), { weapon } = LIST[id], has = L.carrier(weapon);
     b.disabled = on; b.textContent = on ? 'In use' : 'Use it';
     b.setAttribute('aria-label', `${b.textContent}: ${LIST[id].name}`);
-    return on && L.loadoutOf(game.look()) !== has ? `Only a ${has.name} carries the ${weapon}. Press ${TV.Pad.say('kit', 'Q')} in a match to change your loadout.` : '';
+    return on && L.loadoutOf(game.look()) !== has ? `Only a ${has.name} carries the ${weapon}. Press ${TV.Pad.say('kit')} in a match to change your loadout.` : '';
   }
   // The button that opens a crate, with what it costs. word: what it says
   function paintOpen(b, word) {

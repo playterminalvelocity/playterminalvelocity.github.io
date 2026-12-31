@@ -41,6 +41,17 @@
     g.strokeStyle = EDGE; g.strokeText(s, x, y);
     g.fillStyle = color; g.fillText(s, x, y);
   }
+  // Words with buttons in between, see glyphs.js: { do: 'kit' } is whatever changes your loadout now. Says how wide it is
+  const parted = (parts, size, weight) => { g.font = `${weight} ${size}px ${FONT}`; return parts.map((p) => (p.do ? { gl: TV.Glyphs.now(p.do) } : { s: p, wd: g.measureText(p).width })).map((p) => (p.gl ? { ...p, wd: TV.Glyphs.wide(p.gl, size * 1.5) } : p)); };
+  function cue(parts, x, y, size, color = INK, align = 'left', weight = 600) {
+    const gap = size * 0.4, all = parted(parts, size, weight), total = all.reduce((n, p) => n + p.wd + gap, -gap);
+    let at = align === 'right' ? x - total : align === 'center' ? x - total / 2 : x;
+    for (const p of all) {
+      if (p.gl) TV.Glyphs.paint(g, p.gl, at, y - size * 0.05, size * 1.5, color === DIM ? 0.72 : 1); else text(p.s, at, y, size, color, 'left', weight);
+      at += p.wd + gap;
+    }
+    return total;
+  }
   function line(x1, y1, x2, y2, color = INK, width = 2) {
     g.lineCap = 'butt';
     for (const [c, k] of [[EDGE, width + 2], [color, width]]) {
@@ -478,7 +489,7 @@
       }
       return;
     }
-    if (match.phase === 'over' && match.canReturn) text(`Press ${TV.Pad.say('foe', 'L')} to return everyone to the lobby`, cx, h - m - 14, 16, INK, 'center', 600);
+    if (match.phase === 'over' && match.canReturn) cue(['Press', { do: 'lobby' }, 'to return everyone to the lobby'], cx, h - m - 14, 16, INK, 'center', 600);
     if (!playing) return;
     if (match.phase === 'end' && match.t < 0 && !match.player.dead) text('Next round after the kill cam', cx, h * 0.27, 17, INK, 'center', 600);
     const late = match.phase === 'live' && match.t < 15;
@@ -534,14 +545,14 @@
     text(by.alone === 'fall' ? 'YOU FELL' : by.alone ? 'THE VIGIL' : by.name.toUpperCase(), w / 2, y - 9, 24, FOE, 'center', 700);
     text(by.alone === 'fall' ? (TV.World.fatal ? 'UNDER THE TRAIN' : 'OUT OF THE MAP') : by.alone ? 'GOT YOU OUT OF BOUNDS' : `GOT YOU ${WAYS[way] || ''}${by.how.h ? ', TO THE HEAD' : ''}`.trim(), w / 2, y + 15, 13, INK, 'center', 600);
     if (wide) text('KILL CAM', m, y, 18, RED, 'left', 700);
-    if (!TV.Pick.open) { text(TV.Pad.on ? `${TV.Pad.say('jump').toUpperCase()} TO SKIP` : wide ? 'CLICK OR SPACE TO SKIP' : 'CLICK TO SKIP', w - m, wide ? y - 9 : h - strip - 16, 14, INK, 'right', 600); if (wide) text(`${TV.Pad.say('kit', 'Q').toUpperCase()} TO CHANGE LOADOUT`, w - m, y + 13, 13, DIM, 'right', 600); }
+    if (!TV.Pick.open) { cue([{ do: TV.Pad.on ? 'jump' : 'fire' }, ...(wide && !TV.Pad.on ? ['OR', { do: 'jump' }] : []), 'TO SKIP'], w - m, wide ? y - 12 : h - strip - 16, 14, INK, 'right', 600); if (wide) cue([{ do: 'kit' }, 'TO CHANGE LOADOUT'], w - m, y + 13, 13, DIM, 'right', 600); }
   }
 
   function downNote(match, m) {
     const by = match.killer, watch = match.watch;
     if (watch) {
       text(`WATCHING ${watch.name.toUpperCase()}`, w / 2, h - m - 40, 18, ALLY, 'center', 700);
-      text(match.allies.filter((p) => !p.bot.dead).length > 1 ? `${TV.Pad.say('fire', 'Click')} for the next team-mate` : 'You are back next round', w / 2, h - m - 14, 14, DIM, 'center', 500);
+      cue(match.allies.filter((p) => !p.bot.dead).length > 1 ? [{ do: 'fire' }, 'for the next team-mate'] : ['You are back next round'], w / 2, h - m - 14, 14, DIM, 'center', 500);
       return;
     }
     if (match.phase === 'live' || by) text('DOWN', w / 2, h / 2, 64, RED, 'center', 700);
@@ -556,14 +567,12 @@
     const carried = [p.first, 1 - p.first], other = Object.values(C.loadouts).find((k) => k !== p.loadout);
     let sx = right;
     for (let i = 1; i >= 0; i--) {
-      const on = p.weapon === carried[i], label = `${pad ? (on ? '' : `${TV.Pad.say('swap').toUpperCase()} `) : keys ? `${i + 1} ` : ''}${carried[i] ? p.blade.name : p.gun.name}`;
-      g.font = `600 13px ${FONT}`;
-      const tw = g.measureText(label).width;
-      text(label, sx, by - 76, 13, on ? INK : DIM, 'right', on ? 700 : 500);
+      const on = p.weapon === carried[i], name = carried[i] ? p.blade.name : p.gun.name, what = pad ? (on ? '' : 'swap') : keys ? ['first', 'second'][i] : '';
+      const tw = cue([...(what && TV.Keys.of(pad ? 'pad' : 'key', what).length ? [{ do: what }] : []), name], sx, by - 78, 13, on ? INK : DIM, 'right', on ? 700 : 500);
       if (on) { g.fillStyle = RED; g.fillRect(sx - tw, by - 66, tw, 2); }
       sx -= tw + 18;
     }
-    if (free && keys) text(`${TV.Pad.say('kit', 'Q').toUpperCase()} ${other.name.toUpperCase()}`, sx - 8, by - 76, 13, DIM, 'right', 500);
+    if (free && keys) cue([{ do: 'kit' }, other.name.toUpperCase()], sx - 8, by - 78, 13, DIM, 'right', 500);
     if (p.weapon === 0) {
       text(p.reloadT > 0 ? 'RELOAD' : String(p.ammo), right, by - 34, p.reloadT > 0 ? 24 : 46, p.ammo <= 3 ? RED : INK, 'right', 700);
       const fill = p.reloadT > 0 ? 1 - p.reloadT / p.gun.reload : 1, mag = p.gun.mag, pip = mag > 12 ? 7 : 12;
@@ -594,8 +603,8 @@
       text(`PARRIES ${match.parries}`, w / 2, m + 4, 18, INK, 'center', 700);
       text(`${match.perfects} perfect${TV.Touch.on ? ', nothing hurts you here' : ''}`, w / 2, m + 28, 13, DIM, 'center', 500);
       if (!danceT && !TV.Touch.on) {
-        text(`${TV.Pad.say('foe', 'B')}  change target (${match.practiceType})`, w / 2, h - m - 4, 13, DIM, 'center', 500);
-        text('Leave the arena to practise against the Vigil', w / 2, h - m - 26, 13, DIM, 'center', 500);
+        cue([{ do: 'foe' }, `change target (${match.practiceType})`], w / 2, h - m - 4, 13, DIM, 'center', 500);
+        text('Leave the arena to practise against the Vigil', w / 2, h - m - 30, 13, DIM, 'center', 500);
       }
       if (match.boss) bossBar(match.boss, m);
     } else if (match.online) onlineHead(match, m);
