@@ -20,7 +20,7 @@
 
   // Everything the board says about a mode. facts: a few rows. box: the small print, or your best run
   function about(id) {
-    const m = O.modes[id], best = game.best(), queue = game.comp() ? [['Queue', `${C.ranked.wait} s, then bots`]] : [];
+    const m = O.modes[id], best = game.best(), queue = [...(TV.Touch.on ? [['Opponents', 'Other phones']] : []), ...(game.comp() || TV.Touch.on ? [['Queue', `${C.ranked.wait} s, then bots`]] : [])];
     if (m) {
       return {
         name: m.name, tag: m.size ? `${m.max} players` : `Up to ${m.max}`, line: goal(m), text: m.note, start: 'Find a match', box: ['Online', STRANGERS],
@@ -35,7 +35,7 @@
       },
       practice: {
         name: 'Practice', group: 'Solo', note: 'Offline', text: 'Train your parries for as long as you like. Enemies attack, but nothing hurts you.',
-        facts: [['Players', 'Just you'], ['Damage taken', 'None'], ['Change enemy', `Press ${TV.Pad.say('foe')}`]],
+        facts: [['Players', 'Just you'], ['Damage taken', 'None'], ['Change enemy', TV.Touch.on && !TV.Pad.on ? 'Tap Next' : `Press ${TV.Pad.say('foe')}`]],
       },
       help: { name: 'How to play', group: 'Solo', note: 'Start here', text: 'Every key on one page, the two loadouts, and how parries and the instability bar work.', facts: [] },
     }[id];
@@ -125,7 +125,13 @@
   }
 
   // ---------- The lobby ----------
-  // r: { mode, map (a name, or random), people, me, team (ours), bots (how good, or '' for none), tune (can we still change things), going, code }
+  // What they play on, beside their name
+  function device(ph) {
+    const e = make('i', { className: 'on-what', title: ph ? 'On a phone' : 'On a computer' });
+    e.innerHTML = `<svg viewBox="0 0 24 24" role="img" aria-label="${ph ? 'On a phone' : 'On a computer'}"><path d="${ph ? 'M7 2h10v20H7zM10.500 18.500h3' : 'M2 4h20v13H2zM8 21h8M12 17v4'}"/></svg>`;
+    return e;
+  }
+  // r: { mode, map (a name, or random), people, me, team (ours), bots (how good, or '' for none), thumbs (do guns fire by themselves on phones), tune (can we still change things), going, code }
   function room(r) {
     const m = O.modes[r.mode], map = r.map === 'random' ? 'Random map' : TV.World.maps[r.map].name;
     const src = `art/${r.mode}-wide.webp`;
@@ -133,10 +139,11 @@
     $('room-mode').textContent = m.name; $('room-mode').style.setProperty('--fit', fit(m.name, 58, 640)); $('room-map').textContent = map;
     $('mode-now').textContent = `Mode: ${m.name}`; $('map-now').textContent = r.map === 'random' ? 'Map: Random' : `Map: ${map}`;
     $('bots-now').textContent = `Bots: ${r.bots ? C.crowd.levels[r.bots].name : 'None'}`;
+    $('thumbs-now').textContent = `Phone auto fire: ${r.thumbs ? 'On' : 'Off'}`; $('thumbs-row').hidden = !r.people.some((p) => p.ph);
     for (const b of $('online').querySelectorAll('[data-tune]')) b.disabled = !r.tune;
     const at = document.activeElement, was = at && at.closest('#players') ? [...$('players').querySelectorAll('button')].indexOf(at) : -1;
     const row = (p) => {
-      const li = make('li', { className: `person${p.id === r.me ? ' me' : ''}` }, make('strong', { textContent: p.name }), make('span', { textContent: p.ai ? `${C.crowd.levels[p.ai].name} bot` : (p.id === r.me ? ['You, in the lobby', 'You, ready'] : ['In the lobby', 'Ready'])[+p.in] }));
+      const li = make('li', { className: `person${p.id === r.me ? ' me' : ''}` }, make('strong', {}, p.name, ...(p.ai ? [] : [device(p.ph)])), make('span', { textContent: p.ai ? `${C.crowd.levels[p.ai].name} bot` : (p.id === r.me ? ['You, in the lobby', 'You, ready'] : ['In the lobby', 'Ready'])[+p.in] }));
       li.classList.toggle('ready', !!p.in || !!p.ai);
       li.append(TV.Render.portrait(p.look));
       return li;

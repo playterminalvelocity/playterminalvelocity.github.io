@@ -208,7 +208,8 @@
 
   function showPause() {
     $('pause-mode').textContent = match.online ? `The match keeps running while you are here. Main menu leaves it${match.comp && match.playing ? ', and leaving counts as a loss' : ''}.${match.pub ? '' : match.host ? ' Return to lobby takes everyone with you.' : ' The host can take everyone back to the lobby.'}`
-      : match.mode === 'waves' ? `Wave ${match.wave}, score ${match.score.toLocaleString()}, ${TV.Store.run.toLocaleString()} coins earned` : TV.Touch.on ? (TV.Render.pace.fps ? `Practice, at ${TV.Render.pace.fps} frames a second` : 'Practice') : 'Parry practice';
+      : match.mode === 'waves' ? `Wave ${match.wave}, score ${match.score.toLocaleString()}, ${TV.Store.run.toLocaleString()} coins earned` : 'Parry practice';
+    if (TV.Touch.on && TV.Render.pace.fps) $('pause-mode').textContent += `${/\.$/.test($('pause-mode').textContent) ? ' ' : '. '}${TV.Render.pace.fps} frames a second.`;
     $('restart').hidden = match.online; $('to-lobby').hidden = !match.canReturn;
     show('pause');
   }
@@ -263,7 +264,7 @@
   const nameBoxes = document.querySelectorAll('[data-name]');
   const paintName = () => { for (const i of nameBoxes) { i.value = settings.name; i.placeholder = myName(); } };
   const who = () => ({ name: myName(), look: settings.look });
-  const hello = (kind, comp = false) => ({ v: TV.Online.VERSION, mode: kind, name: myName(), look: settings.look, ...(comp ? { comp: 1, rp: TV.Ranks.points } : {}) });
+  const hello = (kind, comp = false) => ({ v: TV.Online.VERSION, mode: kind, name: myName(), look: settings.look, ...(TV.Touch.on ? { ph: 1 } : {}), ...(comp ? { comp: 1, rp: TV.Ranks.points } : {}) });
 
   // The private match screen has three faces: start (get in with a code), busy and lobby
   function onlineView(name, text = '', bad = false) {
@@ -288,7 +289,7 @@
     paintName();
     onlineView('start', text, bad);
     show('online');
-    $('join-code').focus({ preventScroll: true });
+    if (!TV.Touch.on) $('join-code').focus({ preventScroll: true }); // that would bring up the keyboard
   }
   // The board that Play opens. text: why they are back there
   function showBoard(text = '') {
@@ -330,8 +331,8 @@
         if (!match.online || !match.pub) { room.close(); return; }
         if (welcome) swap(new TV.Online({ ...o, ...who() }, room, welcome)); else match.attach(room); // they may have changed loadout in the warm-up
       },
-      settled: () => comp && match.phase !== 'wait',
-      fail: (text) => { if (comp && match.comp && match.looking) match.attach(new TV.Net.Room(true)); else showBoard(text); }, // no way to reach anyone, but the bots are always there
+      settled: () => match.stands && match.phase !== 'wait',
+      fail: (text) => { if (match.stands && match.looking) match.attach(new TV.Net.Room(true)); else showBoard(text); }, // no way to reach anyone, but the bots are always there
     });
   }
 
@@ -367,9 +368,9 @@
     if (!inLobby()) return;
     const people = [...match.people.values()], going = !['wait', 'soon'].includes(match.phase);
     tell(performance.now() < newsT ? news : !match.code ? 'Setting up the match' : going ? 'The match has started, and you can still join in'
-      : people.length < 2 ? 'Waiting for friends to join. Keep this page open' : 'Starts when everyone is ready');
+      : people.length < 2 ? `Waiting for friends to join. ${TV.Touch.on ? 'Stay in the game: other apps stop it' : 'Keep this page open'}` : 'Starts when everyone is ready');
     $('copy').dataset.text = match.code && hosted ? joinUrl(match.code) : match.code;
-    TV.Board.room({ mode: match.kind, map: match.pick, people, me: match.meId, team: match.me.team, bots: match.fill, tune: match.tunable, going, code: match.code });
+    TV.Board.room({ mode: match.kind, map: match.pick, people, me: match.meId, team: match.me.team, bots: match.fill, thumbs: match.thumbs, tune: match.tunable, going, code: match.code });
   }
   TV.on('roster', () => setTimeout(paintLobby, 0));
   // The match is off and everyone is back in the lobby. news: why, for long enough to read it
@@ -392,7 +393,7 @@
   function tune(what, by) {
     if (!inLobby() || !match.tunable) return;
     const step = (list, now) => list[(list.indexOf(now) + by + list.length) % list.length];
-    if (what === 'bots') match.setFill(step(['', ...Object.keys(C.crowd.levels)], match.fill)); else if (what === 'mode') match.tune(step(match.fits, match.kind), match.pick); else match.tune(match.kind, step(['random', ...match.rules.maps], match.pick));
+    if (what === 'thumbs') match.setThumbs(!match.thumbs); else if (what === 'bots') match.setFill(step(['', ...Object.keys(C.crowd.levels)], match.fill)); else if (what === 'mode') match.tune(step(match.fits, match.kind), match.pick); else match.tune(match.kind, step(['random', ...match.rules.maps], match.pick));
     prefer(match.kind, match.pick);
   }
 
@@ -422,7 +423,7 @@
     if (match.comp && match.phase === 'over') { showVerdict(); return; }
     if (match.comp && match.playing) { showBoard('The match lost its host, so it ended. Your rank stays the same.'); return; }
     if (e.pub) { // stay in, and look for another
-      seek(e.mode, match.comp, match.queueT);
+      seek(e.mode, match.comp, match.comp ? match.queueT : Math.max(15, match.queueT));
       TV.emit('callout', { text: 'THE HOST LEFT', tone: 'warn' });
     } else showOnline(e.why);
   }, 0));
@@ -549,7 +550,7 @@
     if (match.comp && match.phase === 'over' && match.t <= 0 && state !== 'over' && state !== 'menu') showVerdict();
   }
 
-  const board = () => K.of('key', 'board').some((c) => held.has(c)) || TV.Pad.board; // the scoreboard
+  const board = () => K.of('key', 'board').some((c) => held.has(c)) || TV.Pad.board || TV.Touch.board; // the scoreboard
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = TV.clamp((now - last) / 1000, 0, 0.1);
@@ -602,7 +603,7 @@
     }
     if (C.models === 'vroid') { TV.on('character', () => TV.Render.setStyle('vroid')); TV.Vrm.load(); }
     K.init({ binds: () => settings.binds, keep: (b) => { settings.binds = b; save('tv.settings', settings); } });
-    TV.Touch.init({ input, match: () => match, pause, kit: () => TV.Pick.toggle(match), foe: nextFoe });
+    TV.Touch.init({ input, match: () => match, pause, kit: () => TV.Pick.toggle(match), foe: nextFoe, lobby: () => match.canReturn && match.toLobby() });
     TV.Pad.init({
       input, match: () => match, state: () => state, pause, kit: () => TV.Pick.toggle(match), loose: freeMouse,
       next: () => { if (match.phase === 'over' && match.canReturn) match.toLobby(); else if (match.mode === 'practice') nextFoe(); },
@@ -651,7 +652,7 @@
     TV.Render.setLook(settings.look);
     const wear = (l) => { settings.look = l; save('tv.settings', settings); };
     TV.Pick.init({ choose: (gun) => { wear({ ...settings.look, gun }); match.choose(gun); } });
-    TV.Wheel.init({ wheel: () => settings.wheel || TV.Wheel.clean(), keep: (w) => { settings.wheel = w; settings.emotes = Object.keys(TV.Emotes.LIST).length; save('tv.settings', settings); } });
+    TV.Wheel.init({ dance: (id) => { input.emoteP = id; }, wheel: () => settings.wheel || TV.Wheel.clean(), keep: (w) => { settings.wheel = w; settings.emotes = Object.keys(TV.Emotes.LIST).length; save('tv.settings', settings); } });
     TV.Ranks.init(() => match); TV.Replay.init(() => match);
     addEventListener('pagehide', () => { if (match.comp) match.quit(); }); // closing the page is leaving too
     TV.Board.init({ best: () => best, prefer, comp: () => settings.comp, setComp: (on) => { settings.comp = on; save('tv.settings', settings); }, waves: () => start('waves'), find: () => findMatch() });
@@ -665,7 +666,7 @@
     view.addEventListener('click', (e) => { if (over(e)) openWardrobe(); });
     showMenu();
     const invite = location.hash.match(/^#(?:join|duel)=([A-Za-z0-9]+)/); // opened from an invite link
-    if (invite && !TV.Touch.on) { // no online play on a phone yet
+    if (invite) {
       $('join-code').value = TV.Net.cleanCode(invite[1]);
       history.replaceState(null, '', location.pathname + location.search);
       showOnline('You have been invited to a match. Press Join to connect.', false);

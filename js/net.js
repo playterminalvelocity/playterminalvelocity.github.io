@@ -1,7 +1,7 @@
 // Rooms for online play. One player's browser hosts; everyone else connects to it, and it passes
 // messages on. So players only ever connect to the host, never to each other.
 //   Private: the room's address is a random code that you give to your friends.
-//   Public:  each mode has a short list of well-known addresses. Look down the list and join the
+//   Public:  each mode has a short list of well-known addresses, one for computers and one for phones, so those never meet. Look down the list and join the
 //            first room with space, or open a new one at the first free address.
 // PeerJS makes the introductions through its free public service. Nothing loads until you go online.
 (() => {
@@ -257,7 +257,7 @@
   // on.settled, if given: true once the match we opened no longer wants to move
   async function search(mode, hello, on) {
     cancel();
-    const mine = attempt, at = (n) => `${PUBLIC}${hello.comp ? 'ranked-' : ''}${mode}-${n}`, settled = () => !!on.settled && on.settled();
+    const mine = attempt, at = (n) => `${PUBLIC}${hello.ph ? 'pocket-' : ''}${hello.comp ? 'ranked-' : ''}${mode}-${n}`, settled = () => !!on.settled && on.settled();
     try {
       await library();
       let guest = null;

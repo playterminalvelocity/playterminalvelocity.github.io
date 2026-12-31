@@ -334,7 +334,8 @@
 
     tick(dt) {
       const { o } = this;
-      if (!o.fill) this.trim(0); else for (let n = o.people.size + this.bots.filter((b) => !b.id).length; n < o.rules.max; n++) this.add();
+      if (!o.fill) this.trim(0); else for (let n = o.people.size + this.bots.filter((b) => !b.id).length; n < o.seats; n++) this.add();
+      if (o.people.size > o.seats) this.spare(); // a person came in, and one of them makes room
       for (const [to, m] of this.post.splice(0)) {
         if (!to.open || !to.heard.data) continue;
         if (to.bot) quietly(() => to.heard.data(m)); else to.heard.data(m);

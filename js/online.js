@@ -128,8 +128,8 @@
       super('online', o.look, map);
       this.online = true; this.kind = mode; this.rules = D.modes[mode]; this.pub = !!o.pub; this.pick = D.modes[mode].maps.includes(pick) ? pick : 'random'; this.code = o.code || '';
       this.looking = o.pub && room === NOBODY; // still searching
-      this.comp = !!o.comp; this.rp = TV.Ranks.clean(o.rp); this.stake = null; this.mock = false; // stake: what this match is worth to us. mock: it began with bots in it
-      this.queueT = welcome ? num(welcome.q, 0, C.ranked.wait) : o.wait ?? C.ranked.wait; // competitive only: how long until bots fill the empty places
+      this.comp = !!o.comp; this.rp = TV.Ranks.clean(o.rp); this.stands = this.comp || this.pub && TV.Touch.on; this.stake = null; this.mock = false; // stands: bots stand in for whoever doesn't turn up. stake: what this match is worth to us. mock: it began with bots in it
+      this.queueT = welcome ? num(welcome.q, 0, C.ranked.wait) : o.wait ?? C.ranked.wait; // if they do: how long until bots fill the empty places
       this.phase = 'wait'; // wait, soon, count, live, end, over
       this.t = 0; this.round = 0; this.points = [0, 0]; this.winner = -1;
       this.people = new Map(); // everyone in the room by number, us included
@@ -137,6 +137,7 @@
       this.sendT = 0; this.sent = 0; this.heard = new Map(); this.pingT = 0; this.ping = null;
       this.picked = new Set(); // who has chosen what to fight with, before the first round
       this.recap = false; this.watching = new Map(); // recap: our kill cam is on or about to be, see replay.js. watching: for the host, who has one and when it is over at the latest
+      this.thumbs = !welcome || welcome.au !== 0; // may guns fire by themselves on phones? In a private match the host decides
       this.bulletSpeed = D.bullet;
       this.turned = new Set(); // bullets we have parried
       this.crossed = new Map(); // when two players last clashed
@@ -159,16 +160,16 @@
 
     person(id, name, look, rp = 0) {
       const l = TV.Looks.clean(look);
-      return { id, name: cleanName(name), look: l, team: this.rules.size ? 0 : id, in: false, alive: false, kills: 0, deaths: 0, st: [0, 0, 0, 0], ping: null, ai: '', rp, bot: id === this.meId ? null : new Remote(id, l) };
+      return { id, name: cleanName(name), look: l, team: this.rules.size ? 0 : id, in: false, alive: false, kills: 0, deaths: 0, st: [0, 0, 0, 0], ping: null, ai: '', rp, ph: id === this.meId && TV.Touch.on, bot: id === this.meId ? null : new Remote(id, l) };
     }
     pair(a) { return [0, 1].map((i) => whole(Array.isArray(a) ? a[i] : 0, 0, 99)); }
 
     attach(room) {
       this.room = room; this.looking = false;
       if (room === NOBODY) { this.looking = this.pub; return; }
-      if (room.host && (!this.pub || this.comp)) this.crowd = new TV.Crowd(this);
+      if (room.host && (!this.pub || this.stands)) this.crowd = new TV.Crowd(this);
       room.admit = (m) => this.admit(m);
-      room.onJoin = () => this.tellList();
+      room.onJoin = (id) => this.arrived(id);
       room.onLeave = (id) => this.left(id);
       room.onMessage = (from, m) => this.handle(from, m);
       room.onClose = () => this.gone('The host left, so the match ended.');
@@ -205,11 +206,15 @@
       return live.length ? live[this.watchN % live.length] : null;
     }
 
+    // Places in a match with bots
+    get seats() { return !this.teams && TV.Touch.on ? Math.min(this.rules.max, D.pocket.seats) : this.rules.max; }
+
     // ---------- Coming and going ----------
     admit(m) {
       if (m.v !== VERSION) return { no: 'version' };
       if (m.mode && m.mode !== this.kind) return { no: 'closed' };
       const ai = m.ai === TV.Crowd.AI, rp = ai ? this.level : TV.Ranks.clean(m.rp);
+      if (this.pub && !ai && !!m.ph !== TV.Touch.on) return { no: 'closed' }; // phones play phones, computers play computers
       if (this.comp && !ai) { // nobody drops in on a match that counts, and only people of about the same rank meet
         if (!m.comp || !['wait', 'soon'].includes(this.phase)) return { no: 'closed' };
         if (Math.abs(rp - this.level) > (this.queueT > C.ranked.loosen ? C.ranked.close : C.ranked.wide)) return { no: 'rank' };
@@ -219,14 +224,18 @@
       while (this.people.has(id)) id++;
       const p = this.person(id, m.name, m.look, rp), n = (t) => [...this.people.values()].filter((q) => q.team === t).length;
       if (this.teams) p.team = n(1) < n(0) ? 1 : 0;
-      if (ai) p.ai = this.fill;
+      if (ai) p.ai = this.fill; else p.ph = !!m.ph;
       this.people.set(id, p); this.heard.set(id, 0);
       if (!ai) TV.emit('callout', { text: `${p.name.toUpperCase()} JOINED`, tone: 'plain' });
-      return { you: id, welcome: { v: VERSION, mode: this.kind, map: W.map, pick: this.pick, phase: this.phase, t: Math.max(0, this.t), round: this.round, s: this.points, w: this.winner, b: this.fill, q: Math.max(0, this.queueT), l: this.list() } };
+      return { you: id, welcome: { v: VERSION, mode: this.kind, map: W.map, pick: this.pick, phase: this.phase, t: Math.max(0, this.t), round: this.round, s: this.points, w: this.winner, b: this.fill, au: +this.thumbs, q: Math.max(0, this.queueT), l: this.list() } };
     }
 
-    list() { return [...this.people.values()].map((p) => [p.id, p.name, p.look, p.team, p.in ? 1 : 0, p.alive ? 1 : 0, p.kills, p.deaths, p.ai, p.rp]); }
-    tellList() { if (this.host) this.room.event({ k: 'list', b: this.fill, l: this.list() }); TV.emit('roster'); }
+    list() { return [...this.people.values()].map((p) => [p.id, p.name, p.look, p.team, p.in ? 1 : 0, p.alive ? 1 : 0, p.kills, p.deaths, p.ai, p.rp, +p.ph]); }
+    arrived(id) {
+      this.tellList();
+      if (this.pub && !this.comp && this.rules.size === 1 && this.playing && !this.people.get(id).ai) this.setPhase('wait'); // they took a bot's place: nobody walks into a duel half lost
+    }
+    tellList() { if (this.host) this.room.event({ k: 'list', b: this.fill, au: +this.thumbs, l: this.list() }); TV.emit('roster'); }
 
     takeList(l) {
       if (!Array.isArray(l)) return;
@@ -243,6 +252,7 @@
           p.ai = levelOf(q[8]);
           if (known && other && !p.ai) TV.emit('callout', { text: `${p.name.toUpperCase()} JOINED`, tone: 'plain' });
         }
+        if (q.length > 10) p.ph = !!q[10];
         p.ai = levelOf(q[8]); p.rp = TV.Ranks.clean(q[9]); p.team = this.teams ? whole(q[3], 0, 1) : id; p.in = !!q[4]; p.alive = !!q[5]; p.kills = whole(q[6], 0, 999); p.deaths = whole(q[7], 0, 999);
       }
       for (const [id, p] of this.people) if (!keep.has(id)) { this.people.delete(id); if (!p.ai) TV.emit('callout', { text: `${p.name.toUpperCase()} LEFT`, tone: 'plain' }); }
@@ -254,7 +264,7 @@
       if (!p) return;
       this.people.delete(id); this.heard.delete(id); this.watching.delete(id);
       if (!p.ai) TV.emit('callout', { text: `${p.name.toUpperCase()} LEFT`, tone: 'plain' });
-      if (this.comp && !p.ai && this.playing) this.callBots(); // their team is not left one short
+      if (this.stands && !p.ai && this.playing) this.callBots(); // their team is not left one short
       this.tellList();
     }
 
@@ -351,6 +361,7 @@
       if (!this.fill && this.crowd) this.crowd.trim(0);
       this.tellList();
     }
+    setThumbs(on) { if (this.tunable) { this.thumbs = on; this.tellList(); } }
     // We changed clothes
     dress(look) {
       const l = TV.Looks.clean(look);
@@ -373,8 +384,8 @@
       }
       this.lost = 'quit'; this.room.close();
     }
-    // Competitive: bots of about this rank for the empty places, from now on
-    callBots() { this.fill = this.fill || TV.Ranks.of(this.level).tier.bots; }
+    // Bots for the empty places from now on, in Competitive of about this rank
+    callBots() { this.fill = this.fill || (this.comp ? TV.Ranks.of(this.level).tier.bots : D.pocket.bots); }
 
     // ---------- Places ----------
     spot() {
@@ -458,7 +469,7 @@
     }
 
     newRound(n, map, points) {
-      this.room.event({ k: 'list', b: this.fill, l: this.list().map((q) => (n === 1 ? [...q.slice(0, 6), 0, 0, ...q.slice(8)] : q)) });
+      this.room.event({ k: 'list', b: this.fill, au: +this.thumbs, l: this.list().map((q) => (n === 1 ? [...q.slice(0, 6), 0, 0, ...q.slice(8)] : q)) });
       this.room.event({ k: 'round', n, map, s: points });
       this.startRound(n, map, points);
     }
@@ -471,7 +482,7 @@
       }
       switch (this.phase) {
         case 'wait':
-          if (this.comp && this.crowd && this.queueT <= 0 && !this.fill) { this.callBots(); this.tellList(); }
+          if (this.stands && this.crowd && this.queueT <= 0 && !this.fill) { this.callBots(); this.tellList(); }
           if (this.enough) this.setPhase('soon', this.pub ? D.soon : 3); break;
         case 'soon':
           if (!this.enough) this.setPhase('wait');
@@ -543,7 +554,7 @@
       if (this.lost) return;
       this.t -= dt; this.pingT -= dt; this.sendT -= dt;
       if (this.phase === 'wait') this.queueT -= dt;
-      if (this.comp && this.looking && this.queueT <= 0) { TV.Net.cancel(); this.attach(new TV.Net.Room(true)); } // the search is still at it: play here, with bots
+      if (this.stands && this.looking && this.queueT <= 0) { TV.Net.cancel(); this.attach(new TV.Net.Room(true)); } // the search is still at it: play here, with bots
       if (!this.host) {
         this.quiet = (this.quiet || 0) + dt;
         if (this.quiet > D.timeout) { this.gone('Lost the connection to the host.'); return; }
@@ -681,7 +692,7 @@
       if (!who || from === this.meId) return;
       switch (m.k) {
         // From the host only
-        case 'list': if (!from) { const was = this.me.in, team = this.me.team; this.fill = levelOf(m.b); this.takeList(m.l); if (this.me.in && !was) this.join(); else if (this.me.in && team !== this.me.team && !this.fighting) this.place(); } return;
+        case 'list': if (!from) { const was = this.me.in, team = this.me.team; this.fill = levelOf(m.b); this.thumbs = m.au !== 0; this.takeList(m.l); if (this.me.in && !was) this.join(); else if (this.me.in && team !== this.me.team && !this.fighting) this.place(); } return;
         case 'phase': if (!from && ['wait', 'soon'].includes(m.p)) this.setPhase(m.p, num(m.t, 0, 60)); return;
         case 'round': if (!from && W.maps[m.map] && W.maps[m.map].teams) this.startRound(whole(m.n, 1, 999), m.map, this.pair(m.s)); return;
         case 'lobby': if (!from && !this.pub) this.backToLobby(m.w === 'rules' ? 'rules' : 'host'); return;

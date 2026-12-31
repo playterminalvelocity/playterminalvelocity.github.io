@@ -51,7 +51,7 @@
     $('wheel').hidden = !to;
     if (!to) return;
     fill(over, -1); $('wheel-name').textContent = '';
-    TV.Glyphs.write($('wheel-keys'), ...(dancing ? ['Let go of ', { do: 'emotes' }, ' in the middle to stop'] : [TV.Pad.on ? 'Point with the right stick, then let go of ' : 'Move the mouse, then let go of ', { do: 'emotes' }]));
+    TV.Glyphs.write($('wheel-keys'), ...(TV.Touch.on && !TV.Pad.on ? ['Tap an emote'] : dancing ? ['Let go of ', { do: 'emotes' }, ' in the middle to stop'] : [TV.Pad.on ? 'Point with the right stick, then let go of ' : 'Move the mouse, then let go of ', { do: 'emotes' }]));
     TV.emit('pickOpen', {});
   }
   // The mouse is captured, so there is no pointer. Back in the middle, nothing is chosen
@@ -119,6 +119,10 @@
   // game: what game.js lends us. wheel: what is on it, keep: puts something else on it
   function init(g) {
     game = g; over = wheel(); $('wheel').prepend(over.root);
+    if (TV.Touch.on) { // a finger can point at them. Beside the wheel puts it away
+      over.places.forEach(({ p }, i) => p.addEventListener('pointerdown', (e) => { e.stopPropagation(); light(i); game.dance(take()); }));
+      $('wheel').addEventListener('pointerdown', () => turn(false));
+    }
     build();
   }
 

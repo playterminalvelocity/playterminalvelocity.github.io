@@ -209,6 +209,9 @@ TV.C = {
   // Everyone in a match needs the same value.
   online: {
     mapScale: 1.75,
+    // Phones only meet phones in public matches. After ranked.wait seconds bots fill the empty places in Quick Play as well, this good.
+    // seats: most players in a Battlegrounds match with bots when a phone runs it, as every bot is work for it
+    pocket: { bots: 'medium', seats: 5 },
     hp: 100, bullet: 95, countdown: 2.5, endTime: 2.4, overTime: 12, soon: 5, tradeTime: 0.5, finisher: 70, safe: 1.5, killHeal: 35,
     sendRate: 1 / 40, delay: 0.06, relayDelay: 0.03, timeout: 9,
     // size: players on each side, 0 for free-for-all. time: longest round (or whole free-for-all), in seconds.

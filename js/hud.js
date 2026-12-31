@@ -6,6 +6,9 @@
   const FONT = '"Chakra Petch", Consolas, monospace';
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let canvas, g, w, h, inset = 0; // inset: what the notch of a phone takes off both sides
+  const thumbs = () => TV.Touch.on && !TV.Pad.on; // no keys to speak of
+  let zoom = 1; // see size()
+  const corner = (m) => (TV.Touch.on ? 58 / zoom : m); // top left, under the buttons that are there on a phone
   const margin = () => Math.max(TV.Touch.on ? 14 : 20, Math.min(44, w * 0.03));
   let hit, hurts, callout, title, parryT, missT, feed, rankT, bossFill, clock = 0, song = { t: 0 }, kills = [], marks = [];
   let sides, beat, burn; // for the Vigil: the red at both sides, the pulse of the ring, and the white when a shot gets you
@@ -29,7 +32,7 @@
   function resize() {
     const r = Math.min(devicePixelRatio || 1, 2);
     const k = TV.Touch.on ? TV.clamp(innerHeight / 460, 0.72, 1) : 1; // on a phone everything is drawn a little smaller
-    w = innerWidth / k; h = innerHeight / k; inset = TV.Touch.inset / k;
+    zoom = k; w = innerWidth / k; h = innerHeight / k; inset = TV.Touch.inset / k;
     canvas.width = innerWidth * r; canvas.height = innerHeight * r;
     g.setTransform(r * k, 0, 0, r * k, 0, 0);
   }
@@ -471,7 +474,7 @@
 
   function onlineHead(match, m) {
     const R = match.rules, cx = w / 2, me = match.me, playing = ['count', 'live', 'end'].includes(match.phase);
-    if (match.ping !== null) text(`${match.ping} MS`, m, m + 4, 13, match.ping > 120 ? RED : DIM, 'left', 600);
+    if (match.ping !== null) text(`${match.ping} MS`, m + inset, corner(m) + 4, 13, match.ping > 120 ? RED : DIM, 'left', 600);
     if (match.phase === 'count' && match.t > C.lead) { // you have chosen, the others are still at it
       const n = match.here.filter((p) => !match.picked.has(p.id)).length;
       if (!match.holding && n) text(`WAITING FOR ${n} MORE TO CHOOSE`, cx, h * 0.41, 20, INK, 'center', 700);
@@ -479,17 +482,17 @@
     if (match.phase === 'wait' || match.phase === 'soon') {
       const n = match.people.size, missing = [...match.people.values()].filter((p) => !p.in);
       const need = match.teams && match.pub ? R.max : Math.max(2, n);
-      const left = Math.ceil(match.queueT), comp = match.comp && match.phase === 'wait';
+      const left = Math.ceil(match.queueT), comp = match.stands && match.phase === 'wait' && !match.fill;
       const say = comp ? (left > 0 ? `SEARCHING ${clockText(left)}` : 'BOTS ARE JOINING') : match.phase === 'soon' ? `STARTING IN ${Math.max(1, Math.ceil(match.t))}` : match.looking ? 'LOOKING FOR A MATCH' : 'WAITING FOR PLAYERS';
       text(match.comp ? `COMPETITIVE ${R.name.toUpperCase()}` : R.name.toUpperCase(), cx, m + 4, 18, INK, 'center', 700);
       text(match.code ? `CODE ${match.code}` : `${n} OF ${match.pub ? need : R.max} PLAYERS`, cx, m + 28, 13, DIM, 'center', 600);
       if (title.t <= 0) {
         text(say, cx, h * 0.25, 28, INK, 'center', 700);
-        text(comp ? 'Players of about your rank. Bots fill the empty places when the time is up.' : match.phase === 'wait' && missing.length ? `Not ready: ${missing.map((p) => p.name).join(', ')}` : 'Warm up. Nothing counts yet.', cx, h * 0.25 + 32, 15, DIM, 'center', 500);
+        text(comp ? `${match.comp ? 'Players of about your rank' : 'Other players on phones'}. Bots fill the empty places when the time is up.` : match.phase === 'wait' && missing.length ? `Not ready: ${missing.map((p) => p.name).join(', ')}` : 'Warm up. Nothing counts yet.', cx, h * 0.25 + 32, 15, DIM, 'center', 500);
       }
       return;
     }
-    if (match.phase === 'over' && match.canReturn) cue(['Press', { do: 'lobby' }, 'to return everyone to the lobby'], cx, h - m - 14, 16, INK, 'center', 600);
+    if (match.phase === 'over' && match.canReturn && !thumbs()) cue(['Press', { do: 'lobby' }, 'to return everyone to the lobby'], cx, h - m - 14, 16, INK, 'center', 600);
     if (!playing) return;
     if (match.phase === 'end' && match.t < 0 && !match.player.dead) text('Next round after the kill cam', cx, h * 0.27, 17, INK, 'center', 600);
     const late = match.phase === 'live' && match.t < 15;
@@ -544,15 +547,15 @@
     const way = by.how.fin ? 'finisher' : by.how.m ? by.kit.blade : by.how.rf ? 'parry' : by.kit.gun;
     text(by.alone === 'fall' ? 'YOU FELL' : by.alone ? 'THE VIGIL' : by.name.toUpperCase(), w / 2, y - 9, 24, FOE, 'center', 700);
     text(by.alone === 'fall' ? (TV.World.fatal ? 'UNDER THE TRAIN' : 'OUT OF THE MAP') : by.alone ? 'GOT YOU OUT OF BOUNDS' : `GOT YOU ${WAYS[way] || ''}${by.how.h ? ', TO THE HEAD' : ''}`.trim(), w / 2, y + 15, 13, INK, 'center', 600);
-    if (wide) text('KILL CAM', m, y, 18, RED, 'left', 700);
-    if (!TV.Pick.open) { cue([{ do: TV.Pad.on ? 'jump' : 'fire' }, ...(wide && !TV.Pad.on ? ['OR', { do: 'jump' }] : []), 'TO SKIP'], w - m, wide ? y - 12 : h - strip - 16, 14, INK, 'right', 600); if (wide) cue([{ do: 'kit' }, 'TO CHANGE LOADOUT'], w - m, y + 13, 13, DIM, 'right', 600); }
+    if (wide) text('KILL CAM', m + inset, y, 18, RED, 'left', 700);
+    if (thumbs()) text('TAP TO SKIP', w - m - inset, y, 15, INK, 'right', 700); else if (!TV.Pick.open) { cue([{ do: TV.Pad.on ? 'jump' : 'fire' }, ...(wide && !TV.Pad.on ? ['OR', { do: 'jump' }] : []), 'TO SKIP'], w - m, wide ? y - 12 : h - strip - 16, 14, INK, 'right', 600); if (wide) cue([{ do: 'kit' }, 'TO CHANGE LOADOUT'], w - m, y + 13, 13, DIM, 'right', 600); }
   }
 
   function downNote(match, m) {
     const by = match.killer, watch = match.watch;
     if (watch) {
       text(`WATCHING ${watch.name.toUpperCase()}`, w / 2, h - m - 40, 18, ALLY, 'center', 700);
-      cue(match.allies.filter((p) => !p.bot.dead).length > 1 ? [{ do: 'fire' }, 'for the next team-mate'] : ['You are back next round'], w / 2, h - m - 14, 14, DIM, 'center', 500);
+      cue(match.allies.filter((p) => !p.bot.dead).length > 1 ? (thumbs() ? ['Tap for the next team-mate'] : [{ do: 'fire' }, 'for the next team-mate']) : ['You are back next round'], w / 2, h - m - 14, 14, DIM, 'center', 500);
       return;
     }
     if (match.phase === 'live' || by) text('DOWN', w / 2, h / 2, 64, RED, 'center', 700);
@@ -593,8 +596,9 @@
     const m = margin(), by = h - m;
     const practice = match.mode === 'practice', low = p.hp <= 30;
     if (practice) { if (!TV.Touch.on) text('NO DAMAGE', m, by - 18, 20, DIM, 'left', 700); } else { // on a phone the thumb is there, so it is at the top instead
-      text(String(Math.ceil(p.hp)), m, by - 34, 46, low ? RED : INK, 'left', 700);
-      bar(m, by - 6, 200, 5, p.hp / C.player.hp, low ? RED : INK);
+      const x = TV.Touch.on ? w / 2 - 216 : m; // out from under the left thumb
+      text(String(Math.ceil(p.hp)), x, by - 34, 46, low ? RED : INK, 'left', 700);
+      bar(x, by - 6, TV.Touch.on ? 116 : 200, 5, p.hp / C.player.hp, low ? RED : INK);
     }
 
     if (!match.holding) arms(p, TV.Touch.on ? w / 2 + 88 : w - m, by, match.choosable); // nothing in your hands yet
@@ -613,8 +617,9 @@
       const n = match.hostiles;
       const sub = n ? `${n} hostile${n === 1 ? '' : 's'} left` : match.holding ? '' : `Next wave in ${Math.max(1, Math.ceil(match.breakT))}`;
       text(sub, w / 2, m + 28, 13, DIM, 'center', 500);
-      text(match.score.toLocaleString(), m, m + 4, 22, INK, 'left', 700);
-      stylePanel(match, m, m + 34);
+      const y = corner(m), x = m + inset;
+      text(match.score.toLocaleString(), x, y + 4, 22, INK, 'left', 700);
+      stylePanel(match, x, y + 34);
       if (match.boss) bossBar(match.boss, m);
     }
   }
@@ -758,7 +763,8 @@
       song.t -= dt;
       const m = margin();
       g.globalAlpha = Math.min(1, song.t * 2);
-      text(`NOW PLAYING  ${song.name}`, m + inset, TV.Touch.on ? m + 64 : h - m - 76, 13, INK, 'left', 600);
+      if (!TV.Touch.on) text(`NOW PLAYING  ${song.name}`, m, h - m - 76, 13, INK, 'left', 600);
+      else if (!kills.length) text(`NOW PLAYING  ${song.name}`, w - m - inset, m + 4, 12, INK, 'right', 600);
       g.globalAlpha = 1;
     }
     if (runs) { scoreboard(match, runs); return; }
@@ -768,11 +774,11 @@
   // What you are dancing, and how to stop. The rest of the time there is only you
   function dancing(p) {
     if (p.emote) dance = TV.Emotes.LIST[p.emote.id];
-    const y = h - Math.max(64, h * 0.12);
+    const y = h - (TV.Touch.on ? 178 : Math.max(64, h * 0.12)); // on a phone health and ammunition are close together
     g.save();
     g.globalAlpha = danceT;
     text(dance.name.toUpperCase(), w / 2, y, 30, INK, 'center', 700);
-    text(`MOUSE TO LOOK AROUND     G TO STOP`, w / 2, y + 27, 13, DIM, 'center', 600);
+    cue(thumbs() ? ['DRAG TO LOOK AROUND, MOVE TO STOP'] : [TV.Pad.on ? 'RIGHT STICK TO LOOK AROUND,' : 'MOUSE TO LOOK AROUND,', { do: 'emotes' }, 'TO STOP'], w / 2, y + 27, 13, DIM, 'center', 600);
     g.restore();
   }
 
@@ -786,7 +792,7 @@
     if (callout.t > 0) {
       g.globalAlpha = Math.min(1, callout.t * 4);
       const big = callout.tone === 'perfect';
-      text(callout.text, w / 2, h / 2 + 104 + low, big ? 28 : 18, callout.tone === 'warn' || big ? RED : INK, 'center', 700);
+      text(callout.text, w / 2, h / 2 + (TV.Touch.on ? 82 : 104) + low, big ? 28 : 18, callout.tone === 'warn' || big ? RED : INK, 'center', 700);
       g.globalAlpha = 1;
     }
   }
