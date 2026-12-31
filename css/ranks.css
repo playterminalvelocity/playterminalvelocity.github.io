@@ -31,7 +31,7 @@
 .standing li.here { color: #fff; background: rgb(255 255 255 / .07); border-color: rgb(255 255 255 / .3); }
 .standing > .small { margin-top: 0; font-size: var(--tiny); line-height: 1.4; color: var(--dim); }
 
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-height: 500px) and (pointer: coarse) {
   #ways { grid-area: auto; grid-template-columns: 1fr 1fr; }
   #play-note { grid-row: auto; }
   .group.mine { flex-basis: 100%; }

@@ -34,6 +34,9 @@ html:not(.touch) .phone { display: none !important; }
 
 .tops { position: absolute; top: 6px; left: calc(var(--edge) + 10px); display: flex; gap: 8px; }
 .tops .pad { min-width: 64px; height: 40px; padding: 0 12px; border-radius: 0; }
+.tops .pad:has(svg) { display: grid; place-items: center; min-width: 44px; padding: 0; }
+.tops .pad[hidden] { display: none; }
+.tops svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; filter: drop-shadow(0 0 2px #000); }
 
 #stick { position: absolute; top: 0; left: 0; opacity: 0; pointer-events: none; transition: opacity .12s; }
 #stick.down { opacity: 1; }
@@ -43,9 +46,12 @@ html:not(.touch) .phone { display: none !important; }
 .touch #pick .card { transform: none; }
 .touch #pick .card span, .touch [data-when=fight] #pick-keys { display: none; }
 /* While you choose a loadout only the row at the top is left, and the cards take the taps */
-#touch.picking { pointer-events: none; }
+#touch:is(.picking, .wheeling) { pointer-events: none; }
 #touch.picking .tops { pointer-events: auto; }
-#touch.picking .pads { display: none; }
+#touch:has([data-pad=scores].down) .pads { opacity: 0; } /* the scoreboard needs the room */
+#touch:is(.picking, .watching, .wheeling) .pads, #touch.wheeling .tops { display: none; }
+/* The emote wheel is tapped */
+.touch #wheel { pointer-events: auto; touch-action: none; }
 
 @media (orientation: portrait) {
   .touch body.playing #sideways { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 2rem; text-align: center; background: var(--black); touch-action: none; }
@@ -58,17 +64,104 @@ html:not(.tabbed) .home-tip, .tabbed .full, .homed .full { display: none !import
 .tabbed .note.phone:not(.home-tip) { display: none; }
 #sideways small { font-size: .9375rem; color: var(--dim); }
 
-/* The menu: practice and the settings, nothing else yet */
-.touch :is(#menu .field, #dress, #to-store, #best, #to-contracts, #to-feats, #purse) { display: none; }
-.touch .screen:not(#x) { top: 0; padding-top: max(1rem, env(safe-area-inset-top)); padding-left: max(clamp(1.25rem, 3vw, 2.75rem), env(safe-area-inset-left)); }
+/* The menus. The notch takes something off the sides, or off the top when the phone is upright */
+.touch .screen:not(#x, .board) { padding-top: max(1rem, env(safe-area-inset-top)); padding-left: max(clamp(1.25rem, 3vw, 2.75rem), env(safe-area-inset-left)); }
+.touch .board { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .touch #menu { width: min(24rem, 100%); }
-@media (max-height: 480px) {
-  .touch #menu { padding-block: 1rem; }
-  .touch #menu h1 { font-size: 2.25rem; }
-  .touch #menu h1::after { margin-top: .6rem; }
-  .touch #menu .lede { margin-top: .6rem; font-size: 1rem; }
-  .touch #menu .start { margin-top: .8rem; }
-  .touch #menu .dock { margin-top: .75rem; padding: 0; }
-  .touch #menu .note { margin-top: .6rem; padding: .5rem .75rem; font-size: .875rem; line-height: 1.4; }
+.touch #menu h1 { font-size: 3rem; }
+.touch #purse { margin-right: env(safe-area-inset-right); }
+.touch body:has(#online:not([hidden])) #purse { display: none; } /* it would lie on the buttons */
+.touch #online { top: 0; height: 100%; }
+@media (orientation: landscape) { .upright { display: none; } }
+@media (orientation: portrait) {
+  .touch #purse { box-sizing: content-box; padding-top: env(safe-area-inset-top); }
+  .touch .screen:not(#pause, #online) { top: calc(40px + env(safe-area-inset-top)); padding-top: 1rem; }
+  .touch .wardrobe { width: 100%; }
+  .emoting .upright { display: none; }
+  .touch .screen.board:not(#online) { height: auto; bottom: 0; }
+  /* The lobby: what you press comes before the list of players */
+  .touch .room .stack { grid-template-columns: repeat(3, 1fr); order: 1; }
+  .touch .room .players { order: 2; } .touch .room .foot { order: 3; }
+  .touch .stack #ready { grid-column: 1 / -1; }
+  .touch .stack button:not(#ready) { height: 48px; font-size: 14px; }
+}
+@media (max-height: 500px) {
+  .touch #menu { display: flex; flex-direction: column; padding-block: .9rem max(.9rem, env(safe-area-inset-bottom)); }
+  .touch #menu h1 { font-size: 2.1rem; }
+  .touch #menu h1::after { margin-top: .5rem; }
+  .touch #menu :is(.lede, #best) { display: none; }
+  .touch #menu .field { margin-top: .7rem; }
+  .touch #menu .field input { min-height: 42px; height: 42px; }
+  .touch #menu .start { margin-top: .7rem; }
+  .touch #menu .more { grid-template-columns: 1fr 1fr 1.35fr; gap: .4rem; }
+  .touch #menu .more button { position: relative; padding: 0 .3rem; font-size: .8125rem; letter-spacing: 0; }
+  .touch #menu .fresh::after { position: absolute; top: 0; right: 0; margin: 0; font-size: .6875rem; }
+  .touch #menu .dock { margin-top: .6rem; padding: 0; }
+  .touch #menu .note { margin-top: .5rem; padding: .35rem .75rem; font-size: .8125rem; line-height: 1.35; }
   .touch #pause .actions { margin-top: 1rem; gap: .5rem; }
+  .touch #menu[hidden] ~ #toasts { top: 60px; left: calc(env(safe-area-inset-left) + 12px); max-width: 150px; font-size: .8125rem; }
+  .touch #menu[hidden] ~ #toasts .toast { padding: .4rem .6rem; }
+  .touch #set-wheel .wheel { width: min(100%, 230px); margin: auto; }
+
+  /* Play: everything to choose from at once, and the row of buttons always there. More about a mode is further down */
+  .touch .board .frame { padding: 8px 16px 0; }
+  .touch #play .top { display: flex; justify-content: center; align-items: center; gap: 20px; flex-wrap: wrap; padding: 0 44px 8px; }
+  .touch #play .top h2 { font-size: 22px; }
+  .touch #play .top p { flex-basis: 100%; margin: 0; }
+  .touch #ways { grid-template-columns: 150px 150px; margin: 0; }
+  .touch #ways button { height: 36px; font-size: 15px; }
+  .touch .shut { top: 4px; }
+  .touch .groups { flex-wrap: nowrap; gap: 10px; }
+  .touch .group { flex: 1 1 0; }
+  .touch .group:has(.card + .card) { flex: 2 1 10px; }
+  .touch .group.mine { flex: 2 1 10px; }
+  .touch .group header { height: 26px; margin-bottom: 8px; }
+  .touch .group h3 { font-size: 14px; }
+  .touch .group:not(.mine) header p { display: none; }
+  .touch .row { gap: 10px; }
+  .touch .card { height: calc(100vh - 182px - env(safe-area-inset-bottom)); min-height: 150px; }
+  @supports (height: 1dvh) { .touch .card { height: calc(100dvh - 182px - env(safe-area-inset-bottom)); } }
+  .touch .card strong { bottom: 32px; font-size: calc(var(--fit) * .56px); }
+  .touch .card small { bottom: 13px; font-size: 11px; }
+  .touch .card span { top: 9px; font-size: 11px; }
+  .touch .standing { gap: 8px; padding: 10px 12px; height: calc(100vh - 182px - env(safe-area-inset-bottom)); min-height: 150px; font-size: 13px; overflow: hidden; }
+  .touch .standing .plate { font-size: 13px; }
+  .touch .standing ol { display: none; }
+  .touch #play .foot { grid-template-columns: auto 1fr 1fr 1.7fr; gap: 10px; margin-top: 12px; padding: 9px 16px; }
+  .touch #play .foot > * { grid-column: auto; height: 46px; }
+  .touch #play .foot .chosen { display: none; }
+  .touch #play .foot :is(.mini, .private) { font-size: 14px; }
+  .touch #play .foot .go { font-size: 17px; }
+
+  /* The lobby in two columns, as on a computer */
+  .touch .room[data-view=lobby] .frame { grid-template-columns: minmax(0, 1fr) 310px; column-gap: 20px; }
+  .touch .room .top { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 16px; padding-bottom: 8px; }
+  .touch .room .top h2 { font-size: 20px; }
+  .touch .room .top p { margin: 0; }
+  .touch .room .banner { height: auto; min-height: 90px; }
+  .touch .room :is(.tuners, .stack) { margin-top: 0; gap: 6px; }
+  .touch .room .tuner output { height: 38px; font-size: 16px; }
+  .touch .room .tuner button { height: 38px; }
+  .touch .room .invite button { height: 44px; }
+  .touch .room .code { font-size: 24px; }
+  .touch .room .stack { grid-column: 2; grid-template-columns: repeat(3, 1fr); margin-top: 8px; }
+  .touch .stack #ready { grid-column: 1 / -1; height: 52px; }
+  .touch .stack button:not(#ready) { height: 42px; font-size: 12px; letter-spacing: 0; }
+  .touch .room .players { grid-column: 1; margin-top: 10px; gap: 8px; }
+  .touch .players:not(#x) li { height: 54px; }
+  .touch .players .person { padding-top: 7px; }
+  .touch .players .person strong { font-size: 18px; }
+  .touch .room .foot { margin-top: 14px; }
+  .touch .join { grid-template-columns: 1fr 1fr; }
+  .touch .join input, .touch .join button { height: 48px; }
+
+  /* The Dead Drop: the weapon on the left, what to press on the right */
+  .touch #crate .frame { grid-template-columns: minmax(0, 1fr) 330px; padding: 0; }
+  .touch #crate .frame > .top { grid-column: 1 / -1; }
+  .touch #drop-free { grid-area: 2 / 1 / span 2 / auto; height: auto; min-height: 250px; }
+  .touch #drop-about { grid-area: 2 / 2; }
+  .touch #drop-name { font-size: 28px; }
+  .touch #drop-deal { grid-area: 3 / 2; padding-top: 12px; align-self: stretch; }
+  .touch #drop-open { height: 52px; }
+  .touch #drop-finds { grid-area: 4 / 1 / auto / -1; margin-top: 12px; }
 }

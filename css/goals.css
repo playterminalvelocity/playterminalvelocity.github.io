@@ -61,7 +61,7 @@
 #feat-pay .claim { min-width: calc(230 * var(--u)); min-height: calc(60 * var(--u)); font-size: calc(24 * var(--u)); }
 #feat-pay .coins { font-size: calc(34 * var(--u)); line-height: 1.1; }
 #feat-pay small { font-size: var(--small); color: var(--dim); }
-@media (max-width: 900px) { /* every row says it all, so there is no panel beside the list */
+@media (max-width: 900px), (max-height: 500px) and (pointer: coarse) { /* every row says it all, so there is no panel beside the list */
   #achievements .frame { grid-template-columns: minmax(0, 1fr); padding-bottom: 20px; }
   #feat { display: none; }
   #feats { overflow: visible; padding: 4px 0; border: 0; }

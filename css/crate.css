@@ -83,7 +83,7 @@ button:disabled .coins { color: inherit; }
 @keyframes arrive { from { opacity: 0; letter-spacing: .3em; } }
 
 /* A narrow window: one column that scrolls. The weapon stays on top of it, on the picture behind */
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-height: 500px) and (pointer: coarse) {
   #crate { scrollbar-color: #3f3f48 #0a0a0c; }
   #crate::before { background: linear-gradient(rgb(3 3 4 / .8), transparent 22%); }
   #crate .frame { grid-template: none / minmax(0, 1fr); width: auto; height: auto; padding: 16px 0 0; }

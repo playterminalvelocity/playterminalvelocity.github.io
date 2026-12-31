@@ -130,6 +130,8 @@ body:has(dialog.board[open]) :is(#menu, #purse, #toasts) { opacity: 0; transitio
 .players.many .person { padding-top: calc(8 * var(--u)); }
 .players .foes .person { border-left-color: var(--red); }
 .person strong { display: block; font-size: calc(25 * var(--u)); font-weight: 600; line-height: 1; }
+.on-what { display: inline-block; width: .72em; height: .72em; margin-left: .4em; color: #a3a3ac; }
+.on-what svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.4; }
 .players .person span { display: block; margin-top: calc(6 * var(--u)); font-size: var(--small); line-height: 1; color: var(--dim); }
 .players .ready span { color: #7fe0a0; }
 .person canvas { position: absolute; inset: 0 0 0 auto; width: auto; height: 100%; -webkit-mask: linear-gradient(to right, transparent, #000 45%); mask: linear-gradient(to right, transparent, #000 45%); }
@@ -150,7 +152,7 @@ body:has(dialog.board[open]) :is(#menu, #purse, #toasts) { opacity: 0; transitio
 .room:not([data-view=lobby]) .foot { grid-template-columns: calc(766 * var(--u)); justify-content: center; margin-top: calc(54 * var(--u)); text-align: center; }
 
 /* A narrow window: one column that scrolls, with the button to start always in reach */
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-height: 500px) and (pointer: coarse) {
   .board { --u: 1px; }
   .board .frame, .room .frame { width: auto; height: auto; margin: 0; padding: 20px 16px 0; grid-template-columns: minmax(0, 1fr); transform: none; }
   #play .frame { grid-template-columns: minmax(0, 1fr); }
@@ -184,7 +186,7 @@ body:has(dialog.board[open]) :is(#menu, #purse, #toasts) { opacity: 0; transitio
   .tuners, .stack { margin-top: 18px; gap: 12px; }
   .players { margin-top: 22px; }
   .join { width: 100%; }
-  .room .foot { grid-template-columns: minmax(0, 1fr); padding-bottom: 20px; }
+  .room:not(#x) .foot { grid-template-columns: minmax(0, 1fr); padding-bottom: 20px; }
 }
 @media (max-width: 700px) { .screen.board { height: calc(100% - 40px); } } /* the coins have a strip of their own above it, see style.css */
 @media (max-width: 460px) { .players.many ul, .players.sides { grid-template-columns: 1fr; } .card img { object-position: 50% 0; } .card strong { font-size: calc(var(--fit) * .74px); } }
