@@ -14,16 +14,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=202612310134">
-  <link rel="stylesheet" href="css/board.css?v=202612310134">
-  <link rel="stylesheet" href="css/ranks.css?v=202612310134">
-  <link rel="stylesheet" href="css/goals.css?v=202612310134">
-  <link rel="stylesheet" href="css/crate.css?v=202612310134">
-  <link rel="stylesheet" href="css/pick.css?v=202612310134">
-  <link rel="stylesheet" href="css/wheel.css?v=202612310134">
-  <link rel="stylesheet" href="css/touch.css?v=202612310134">
-  <link rel="stylesheet" href="css/pad.css?v=202612310134">
-  <link rel="stylesheet" href="css/controls.css?v=202612310134">
+  <link rel="stylesheet" href="css/style.css?v=202612310220">
+  <link rel="stylesheet" href="css/board.css?v=202612310220">
+  <link rel="stylesheet" href="css/ranks.css?v=202612310220">
+  <link rel="stylesheet" href="css/goals.css?v=202612310220">
+  <link rel="stylesheet" href="css/crate.css?v=202612310220">
+  <link rel="stylesheet" href="css/pick.css?v=202612310220">
+  <link rel="stylesheet" href="css/wheel.css?v=202612310220">
+  <link rel="stylesheet" href="css/touch.css?v=202612310220">
+  <link rel="stylesheet" href="css/pad.css?v=202612310220">
+  <link rel="stylesheet" href="css/controls.css?v=202612310220">
 </head>
 <body>
   <canvas id="view" tabindex="-1"></canvas>
@@ -52,8 +52,7 @@
     <p class="lede">The faster you move, the harder you hit.</p>
     <label class="field">Your name <input data-name type="text" maxlength="14" autocomplete="off" spellcheck="false"></label>
     <div class="actions start">
-      <button class="primary wide pc" data-act="play">Play</button>
-      <button class="primary wide phone" data-act="practice">Practice</button>
+      <button class="primary wide" data-act="play">Play</button>
     </div>
     <div class="actions more">
       <button id="dress" data-act="wardrobe">Locker</button>
@@ -61,7 +60,6 @@
       <button data-act="help">How to play</button>
     </div>
     <p id="best" class="quiet"></p>
-    <p class="note phone">Phone test: practice only. The full game needs a mouse and keyboard.</p>
     <p class="note phone home-tip">For fullscreen, tap Share, then Add to Home Screen, and open the game from there.</p>
     <nav class="dock" aria-label="More">
       <button data-act="settings" data-tip="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M10.2 2.5h3.6l.5 2.7 1.9.8 2.3-1.6 2.5 2.6-1.5 2.2.8 1.9 2.7.5v.8l-2.7 1.4-.8 1.8 1.5 2.3-2.5 2.5-2.3-1.5-1.9.8-.5 2.7h-3.6l-.5-2.7-1.9-.8-2.3 1.5L3 17.9l1.5-2.3-.8-1.8L1 13.3v-2.7l2.7-.5.8-1.9L3 6l2.5-2.5 2.3 1.6 1.9-.8z"/></svg></button>
@@ -73,11 +71,12 @@
   <section id="wardrobe" class="screen wardrobe" hidden>
     <h2>Locker</h2>
     <div class="sides"><button id="side-fit" type="button" aria-pressed="true">Outfit</button><button id="side-set" type="button" aria-pressed="false">Emotes</button></div>
+    <p class="note phone upright">Turn your phone sideways to see your character.</p>
     <div id="fit" class="look"></div>
     <div id="set">
       <div id="set-wheel"><strong id="set-name" aria-live="polite"></strong></div>
       <div id="set-list"></div>
-      <p class="quiet">Click a place on the wheel, then the emote you want there. In a match, hold <kbd class="byhand" data-key="emotes" data-one></kbd><kbd class="bypad" data-pad-key="emotes" data-one></kbd> to open it.</p>
+      <p class="quiet">Pick a place on the wheel, then the emote you want there. <span class="pc">In a match, hold <kbd class="byhand" data-key="emotes" data-one></kbd><kbd class="bypad" data-pad-key="emotes" data-one></kbd> to open it.</span><span class="phone">In a match, tap the smile at the top to open it.</span></p>
     </div>
     <div id="slots" class="slots"><button id="turn">Turn around</button></div>
     <div class="actions">
@@ -86,7 +85,7 @@
       <button id="undo">Undo</button>
       <p id="fit-note" class="note" role="status" hidden></p>
     </div>
-    <p id="fit-help" class="quiet"><span class="byhand">Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it.</span><span class="bypad">The right stick turns the figure.</span></p>
+    <p id="fit-help" class="quiet"><span class="byhand">Drag the figure to turn it. <span class="pc">With the arrow keys, up and down pick a row, left and right change it.</span></span><span class="bypad">The right stick turns the figure.</span></p>
   </section>
 
   <section id="store" class="screen" hidden>
@@ -146,6 +145,7 @@
         <div class="tuner"><button data-tune="mode" data-by="-1" aria-label="Previous mode"><svg viewBox="0 0 15 30" aria-hidden="true"><path d="M13 2L3 15l10 13"/></svg></button><output id="mode-now"></output><button data-tune="mode" data-by="1" aria-label="Next mode"><svg viewBox="0 0 15 30" aria-hidden="true"><path d="M13 2L3 15l10 13"/></svg></button></div>
         <div class="tuner"><button data-tune="map" data-by="-1" aria-label="Previous map"><svg viewBox="0 0 15 30" aria-hidden="true"><path d="M13 2L3 15l10 13"/></svg></button><output id="map-now"></output><button data-tune="map" data-by="1" aria-label="Next map"><svg viewBox="0 0 15 30" aria-hidden="true"><path d="M13 2L3 15l10 13"/></svg></button></div>
         <div class="tuner"><button data-tune="bots" data-by="-1" aria-label="Previous bot difficulty"><svg viewBox="0 0 15 30" aria-hidden="true"><path d="M13 2L3 15l10 13"/></svg></button><output id="bots-now"></output><button data-tune="bots" data-by="1" aria-label="Next bot difficulty"><svg viewBox="0 0 15 30" aria-hidden="true"><path d="M13 2L3 15l10 13"/></svg></button></div>
+        <div class="tuner" id="thumbs-row"><button data-tune="thumbs" data-by="-1" aria-label="Change phone auto fire"><svg viewBox="0 0 15 30" aria-hidden="true"><path d="M13 2L3 15l10 13"/></svg></button><output id="thumbs-now"></output><button data-tune="thumbs" data-by="1" aria-label="Change phone auto fire"><svg viewBox="0 0 15 30" aria-hidden="true"><path d="M13 2L3 15l10 13"/></svg></button></div>
         <div class="invite"><p>Code <output id="code" class="code"></output></p><button id="copy" data-act="copy">Copy code</button></div>
       </div>
       <div id="players" class="players" data-online="lobby"></div>
@@ -245,9 +245,12 @@
           <h3>Fight</h3>
           <dl class="keys">
             <dt>Right thumb</dt><dd>Look around. It works from the buttons too, so you can hold one and aim.</dd>
-            <dt>Fire</dt><dd>Your gun fires by itself in short bursts when you point at an enemy. Hold the button to keep going. With a blade, tap to slash.</dd>
+            <dt>Fire</dt><dd>Your gun fires by itself in short bursts when you point at an enemy, unless the host of a private match has turned that off. Hold the button to keep going. With a blade, tap to slash.</dd>
             <dt>Parry</dt><dd>Time it to send bullets back where you look.</dd>
             <dt>Weapon name</dt><dd>Switch to that weapon</dd>
+            <dt>Loadout</dt><dd>At the top whenever you can change it</dd>
+            <dt>Bars</dt><dd>Hold for the scoreboard</dd>
+            <dt>Smile</dt><dd>The emote wheel. Stand still for it, and move to stop.</dd>
           </dl>
         </div>
       </div>
@@ -303,6 +306,7 @@
           </dl>
         </div>
       </div>
+      <p class="phone byhand"><b>Online:</b> you only meet other phones in Quick Play and Competitive. In a private match phones and computers play together. Stay in the game: if you open another app, you drop out.</p>
       <h3>Loadouts</h3>
       <p class="pc">You have 10 seconds to choose when a match begins. If everyone is done sooner, the countdown starts at once. Press <kbd class="byhand" data-key="kit" data-one></kbd><kbd class="bypad" data-pad-key="kit" data-one></kbd> to change it: online while you are down and between rounds, in solo waves between waves and in the first 5 seconds of one, and in practice at any time.</p>
       <ul>
@@ -413,75 +417,75 @@
     window.THREE = THREE;
     window.THREEX = { GLTFLoader, cloneSkinned, RoundedBoxGeometry, EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass };
   </script>
-  <script defer src="js/config.js?v=202612310134"></script>
-  <script defer src="js/glyphs.js?v=202612310134"></script>
-  <script defer src="js/keys.js?v=202612310134"></script>
-  <script defer src="js/aid.js?v=202612310134"></script>
-  <script defer src="js/touch.js?v=202612310134"></script>
-  <script defer src="js/pad.js?v=202612310134"></script>
-  <script defer src="js/world.js?v=202612310134"></script>
-  <script defer src="js/maps.js?v=202612310134"></script>
-  <script defer src="js/deadfall.js?v=202612310134"></script>
-  <script defer src="js/draft.js?v=202612310134"></script>
-  <script defer src="js/harbour.js?v=202612310134"></script>
-  <script defer src="js/wreck.js?v=202612310134"></script>
-  <script defer src="js/blackout.js?v=202612310134"></script>
-  <script defer src="js/storage.js?v=202612310134"></script>
-  <script defer src="js/opera.js?v=202612310134"></script>
-  <script defer src="js/ward.js?v=202612310134"></script>
-  <script defer src="js/ride.js?v=202612310134"></script>
-  <script defer src="js/express.js?v=202612310134"></script>
-<script defer src="js/shapes.js?v=202612310134"></script>
-  <script defer src="js/nav.js?v=202612310134"></script>
-  <script defer src="js/finishes.js?v=202612310134"></script>
-  <script defer src="js/looks.js?v=202612310134"></script>
-  <script defer src="js/store.js?v=202612310134"></script>
-  <script defer src="js/goals.js?v=202612310134"></script>
-  <script defer src="js/style.js?v=202612310134"></script>
-  <script defer src="js/emotes.js?v=202612310134"></script>
-  <script defer src="js/player.js?v=202612310134"></script>
-  <script defer src="js/bullets.js?v=202612310134"></script>
-  <script defer src="js/vigil.js?v=202612310134"></script>
-  <script defer src="js/bots.js?v=202612310134"></script>
-  <script defer src="js/rival.js?v=202612310134"></script>
-  <script defer src="js/match.js?v=202612310134"></script>
-  <script defer src="js/ranks.js?v=202612310134"></script>
-  <script defer src="js/net.js?v=202612310134"></script>
-  <script defer src="js/online.js?v=202612310134"></script>
-<script defer src="js/routes.js?v=202612310134"></script>
-<script defer src="js/crowd.js?v=202612310134"></script>
-  <script defer src="js/replay.js?v=202612310134"></script>
-  <script defer src="js/audio.js?v=202612310134"></script>
-  <script defer src="js/jiggy.js?v=202612310134"></script>
-  <script defer src="js/pharaoh.js?v=202612310134"></script>
-  <script defer src="js/scuba.js?v=202612310134"></script>
-  <script defer src="js/brazilian.js?v=202612310134"></script>
-  <script defer src="js/dab.js?v=202612310134"></script>
-  <script defer src="js/beat.js?v=202612310134"></script>
-  <script defer src="js/music.js?v=202612310134"></script>
-  <script defer src="js/figures.js?v=202612310134"></script>
-  <script defer src="js/clothes.js?v=202612310134"></script>
-  <script defer src="js/heads.js?v=202612310134"></script>
-  <script defer src="js/crew.js?v=202612310134"></script>
-  <script defer src="js/wings.js?v=202612310134"></script>
-  <script defer src="js/nocturne.js?v=202612310134"></script>
-  <script defer src="js/stance.js?v=202612310134"></script>
-  <script defer src="js/weapons.js?v=202612310134"></script>
-  <script defer src="js/vrm.js?v=202612310134"></script>
-  <script defer src="js/avatars.js?v=202612310134"></script>
-  <script defer src="js/corpses.js?v=202612310134"></script>
-  <script defer src="js/winter.js?v=202612310134"></script>
-  <script defer src="js/ground.js?v=202612310134"></script>
-<script defer src="js/rush.js?v=202612310134"></script>
-  <script defer src="js/vault.js?v=202612310134"></script>
-  <script defer src="js/render.js?v=202612310134"></script>
-  <script defer src="js/hud.js?v=202612310134"></script>
-  <script defer src="js/crate.js?v=202612310134"></script>
-  <script defer src="js/wardrobe.js?v=202612310134"></script>
-  <script defer src="js/board.js?v=202612310134"></script>
-  <script defer src="js/pick.js?v=202612310134"></script>
-  <script defer src="js/wheel.js?v=202612310134"></script>
-  <script defer src="js/controls.js?v=202612310134"></script>
-  <script defer src="js/game.js?v=202612310134"></script>
+  <script defer src="js/config.js?v=202612310220"></script>
+  <script defer src="js/glyphs.js?v=202612310220"></script>
+  <script defer src="js/keys.js?v=202612310220"></script>
+  <script defer src="js/aid.js?v=202612310220"></script>
+  <script defer src="js/touch.js?v=202612310220"></script>
+  <script defer src="js/pad.js?v=202612310220"></script>
+  <script defer src="js/world.js?v=202612310220"></script>
+  <script defer src="js/maps.js?v=202612310220"></script>
+  <script defer src="js/deadfall.js?v=202612310220"></script>
+  <script defer src="js/draft.js?v=202612310220"></script>
+  <script defer src="js/harbour.js?v=202612310220"></script>
+  <script defer src="js/wreck.js?v=202612310220"></script>
+  <script defer src="js/blackout.js?v=202612310220"></script>
+  <script defer src="js/storage.js?v=202612310220"></script>
+  <script defer src="js/opera.js?v=202612310220"></script>
+  <script defer src="js/ward.js?v=202612310220"></script>
+  <script defer src="js/ride.js?v=202612310220"></script>
+  <script defer src="js/express.js?v=202612310220"></script>
+<script defer src="js/shapes.js?v=202612310220"></script>
+  <script defer src="js/nav.js?v=202612310220"></script>
+  <script defer src="js/finishes.js?v=202612310220"></script>
+  <script defer src="js/looks.js?v=202612310220"></script>
+  <script defer src="js/store.js?v=202612310220"></script>
+  <script defer src="js/goals.js?v=202612310220"></script>
+  <script defer src="js/style.js?v=202612310220"></script>
+  <script defer src="js/emotes.js?v=202612310220"></script>
+  <script defer src="js/player.js?v=202612310220"></script>
+  <script defer src="js/bullets.js?v=202612310220"></script>
+  <script defer src="js/vigil.js?v=202612310220"></script>
+  <script defer src="js/bots.js?v=202612310220"></script>
+  <script defer src="js/rival.js?v=202612310220"></script>
+  <script defer src="js/match.js?v=202612310220"></script>
+  <script defer src="js/ranks.js?v=202612310220"></script>
+  <script defer src="js/net.js?v=202612310220"></script>
+  <script defer src="js/online.js?v=202612310220"></script>
+<script defer src="js/routes.js?v=202612310220"></script>
+<script defer src="js/crowd.js?v=202612310220"></script>
+  <script defer src="js/replay.js?v=202612310220"></script>
+  <script defer src="js/audio.js?v=202612310220"></script>
+  <script defer src="js/jiggy.js?v=202612310220"></script>
+  <script defer src="js/pharaoh.js?v=202612310220"></script>
+  <script defer src="js/scuba.js?v=202612310220"></script>
+  <script defer src="js/brazilian.js?v=202612310220"></script>
+  <script defer src="js/dab.js?v=202612310220"></script>
+  <script defer src="js/beat.js?v=202612310220"></script>
+  <script defer src="js/music.js?v=202612310220"></script>
+  <script defer src="js/figures.js?v=202612310220"></script>
+  <script defer src="js/clothes.js?v=202612310220"></script>
+  <script defer src="js/heads.js?v=202612310220"></script>
+  <script defer src="js/crew.js?v=202612310220"></script>
+  <script defer src="js/wings.js?v=202612310220"></script>
+  <script defer src="js/nocturne.js?v=202612310220"></script>
+  <script defer src="js/stance.js?v=202612310220"></script>
+  <script defer src="js/weapons.js?v=202612310220"></script>
+  <script defer src="js/vrm.js?v=202612310220"></script>
+  <script defer src="js/avatars.js?v=202612310220"></script>
+  <script defer src="js/corpses.js?v=202612310220"></script>
+  <script defer src="js/winter.js?v=202612310220"></script>
+  <script defer src="js/ground.js?v=202612310220"></script>
+<script defer src="js/rush.js?v=202612310220"></script>
+  <script defer src="js/vault.js?v=202612310220"></script>
+  <script defer src="js/render.js?v=202612310220"></script>
+  <script defer src="js/hud.js?v=202612310220"></script>
+  <script defer src="js/crate.js?v=202612310220"></script>
+  <script defer src="js/wardrobe.js?v=202612310220"></script>
+  <script defer src="js/board.js?v=202612310220"></script>
+  <script defer src="js/pick.js?v=202612310220"></script>
+  <script defer src="js/wheel.js?v=202612310220"></script>
+  <script defer src="js/controls.js?v=202612310220"></script>
+  <script defer src="js/game.js?v=202612310220"></script>
 </body>
 </html>

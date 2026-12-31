@@ -33,7 +33,7 @@ In practice mode, B changes which enemy you practise against, including the boss
 
 ## With a controller
 
-Works on a PC in every mode, and on a phone in practice. Pair it with the computer or phone by Bluetooth, or plug it in, open the game and press any button. The buttons are drawn as on the controller you hold. Xbox, PlayStation and Nintendo controllers are known. The table has Xbox names, and on the others it is the button in the same place.
+Works on a PC and on a phone, in every mode. Pair it with the computer or phone by Bluetooth, or plug it in, open the game and press any button. The buttons are drawn as on the controller you hold. Xbox, PlayStation and Nintendo controllers are known. The table has Xbox names, and on the others it is the button in the same place.
 
 | Button | Action |
 | --- | --- |
@@ -61,11 +61,15 @@ The controls are in `js/pad.js`, their numbers are `pad` in `js/config.js`. What
 
 ## On a phone
 
-A first test: practice only, held sideways. The left thumb moves, the right one looks around and has the buttons, and a thumb on a button can aim as well. Three things make up for having only two thumbs:
+The whole game, held sideways. The menus also work upright. The left thumb moves, the right one looks around and has the buttons, and a thumb on a button can aim as well. Three things make up for having only two thumbs:
 
 - **Wall runs:** jump once and you run along the next wall you come to. Jump again to kick off.
 - **Guns fire by themselves** when you point at an enemy, in short bursts that stay steady. Hold the button to go on for longer. It can be turned off in the settings.
 - **Aiming is slower beside an enemy.** The view never turns by itself.
+
+The buttons at the top left are pause, the scoreboard (hold it) and the emotes (tap one on the wheel), and the loadout when you can change it. While you are down, a tap skips the kill cam or goes to the next team-mate.
+
+**Who you meet:** in Quick Play and Competitive phones only meet phones, and computers only computers. Everybody can play together in a private match: a small picture beside each name says who is on what, and the host can turn off the guns that fire by themselves with **Phone auto fire**. A phone with a controller counts as a phone. After 30 seconds bots fill the empty places in Quick Play too, Medium ones, up to 5 players in Battlegrounds. That is `pocket` under `online` in `js/config.js`. The player who runs the match should stay in the game: a phone stops it when you open another app, and then the match ends for everyone.
 
 The graphics start high and step down until it runs smoothly. The pause screen says how many frames a second it gets. To try it without publishing, run `tools/phone.ps1` and open the address it shows on a phone on the same Wi-Fi.
 
@@ -162,9 +166,9 @@ Press **Play**. At the top, choose **Quick Play** or **Competitive**. To meet st
 | 1v1 | 2 | First to 5 rounds |
 | 2v2, 3v3 | 4, 6 | Take out the other team to win a round. First to 5. When you are down you watch a team-mate; click for the next one. |
 
-- **Quick Play:** you warm up in an arena while the game looks for people. Battlegrounds starts with two players and others can drop in. Team modes start when they are full.
+- **Quick Play:** computers and phones each have their own matches, see [On a phone](#on-a-phone). You warm up in an arena while the game looks for people. Battlegrounds starts with two players and others can drop in. Team modes start when they are full.
 - **Private:** you get a lobby with a six-character code. Send it to your friends: they press **Private match** too and type it in under **Got a code?** Whoever made the lobby sets the mode and the map with the arrows. If somebody was **Ready** already, they have to press it again. The match starts when everyone has. Teams can be uneven, such as 1 against 2. If you host the folder on a website, the button copies an invite link instead.
-- **Bots:** in a private match the host can fill the empty places with bots: **None**, **Easy**, **Medium** or **Hard**, with the third pair of arrows. They have the same health, weapons and rules as you, choose their own loadout, and only differ in how well they aim, react, parry and move. A friend who joins takes the place of one, and if somebody leaves a bot steps in. A match with bots in it pays no coins and doesn't count towards contracts or achievements. The host's computer plays them. How good each level is stands under `crowd` in `js/config.js`.
+- **Bots:** in a private match the host can fill the empty places with bots: **None**, **Easy**, **Medium** or **Hard**, with the third pair of arrows. They have the same health, weapons and rules as you, choose their own loadout, and only differ in how well they aim, react, parry and move. A friend who joins takes the place of one, and if somebody leaves a bot steps in. A match with bots in it pays no coins and doesn't count towards contracts or achievements. The host's computer or phone plays them. How good each level is stands under `crowd` in `js/config.js`.
 - **Kill cam:** when another player or a bot takes you out, you see the last 5 seconds again over their shoulder. Click or press Space to skip it. The next round waits for it, and in Battlegrounds you come back when it is over. If you fall to your death or the Vigil get you, you see yourself instead, and how it happened. Solo waves and practice have none. Each browser keeps the last seconds itself, so nothing extra is sent. The numbers are `killCam` in `js/config.js`, and a `time` of 0 turns it off.
 - **Return to lobby:** in a private match the host can press Esc and **Return to lobby**, or L once a match is over. Everyone goes back together, with the same code, and the host can pick another mode. You keep the coins you earned, but a match that was not finished pays nothing for winning or playing it to the end.
 - When a match ends the next one starts by itself, and everyone chooses a loadout again. In public, and in private with the map set to Random, it moves to another map.
@@ -380,7 +384,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/style.js` | Style meter |
 | `js/match.js` | Waves, practice and scoring |
 | `js/online.js`, `js/net.js` | Online modes, teams and scoring; connections, codes and public matchmaking |
-| `js/crowd.js`, `js/routes.js` | The bots in private matches: what they decide to do, and how they find their way around the online maps |
+| `js/crowd.js`, `js/routes.js` | The bots in private and Competitive matches, and in Quick Play on phones: what they decide to do, and how they find their way around the online maps |
 | `js/game.js` | Input, menus, main loop |
 | `js/board.js` | The board that Play opens, and the lobby of a private match. Their looks are in `css/board.css`, their pictures in `art`. |
 | `js/replay.js` | The kill cam: keeps the last seconds of an online match and shows them again. |
