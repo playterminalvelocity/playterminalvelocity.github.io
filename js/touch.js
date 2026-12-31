@@ -6,6 +6,10 @@
   // A finger and nothing better. A laptop with a touch screen still has its mouse
   const on = matchMedia('(hover: none) and (pointer: coarse)').matches;
   document.documentElement.classList.toggle('touch', on);
+  // An iPhone only fills the screen when the game is opened from the Home Screen
+  const bound = on && !document.documentElement.requestFullscreen, homed = !!navigator.standalone;
+  document.documentElement.classList.toggle('tabbed', bound && !homed); document.documentElement.classList.toggle('homed', bound && homed);
+  if (on && location.protocol.startsWith('http')) document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: 'app.webmanifest' }));
 
   let game, box, stick, knob, buttons = {}, shown = false;
   const fingers = new Map(); // by pointer id: { role, x, y } and where the stick was put down
