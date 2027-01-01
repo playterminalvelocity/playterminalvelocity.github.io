@@ -90,12 +90,12 @@
     });
     return b;
   }
-  // The list on the pause screen
+  // The list in the settings
   function paintMutes() {
     const m = game.match(), list = m.online && TV.settings.chat ? others(m) : [], ul = $('mutes');
     const at = ul.contains(document.activeElement) ? [...ul.querySelectorAll('button')].indexOf(document.activeElement) : -1;
     ul.replaceChildren(...list.map((p) => { const li = document.createElement('li'), s = document.createElement('span'); s.textContent = p.name; li.append(s, muteButton(m, p)); return li; }));
-    $('mutes-title').hidden = ul.hidden = !list.length;
+    $('mutes-none').hidden = !(ul.hidden = !list.length);
     if (at >= 0 && ul.children[at]) ul.children[at].querySelector('button').focus();
   }
 
@@ -143,7 +143,7 @@
     });
     line.addEventListener('blur', () => setTimeout(() => { if (open && document.activeElement !== line && !box.contains(document.activeElement)) stop(); }, 0));
     addEventListener('pointerdown', (e) => { if (open && TV.Touch.on && !box.contains(e.target)) stop(); }, true);
-    TV.on('roster', () => { if (!$('pause').hidden) paintMutes(); });
+    TV.on('roster', () => { if ($('settings').open) paintMutes(); });
   }
 
   TV.Chat = { init, frame, start, stop, hear, clean, muteButton, paintMutes, get open() { return open; }, get can() { return where === 'play'; } };

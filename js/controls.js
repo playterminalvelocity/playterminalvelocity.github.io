@@ -1,8 +1,8 @@
-// The Controls screen: every key, mouse button and controller button, two for each thing you can do. Choose one, then press what you want
-// there. What does what is kept in keys.js, and the drawings are from glyphs.js. Its looks are in css/controls.css.
+// The keys and buttons in the settings, see options.js: every key, mouse button and controller button, two for each thing you can do.
+// Choose one, then press what you want there. What does what is kept in keys.js, and the drawings are from glyphs.js. Its looks are in css/controls.css.
 (() => {
-  const K = TV.Keys, $ = (id) => document.getElementById(id), TABS = { key: 'tab-key', pad: 'tab-pad' };
-  let dev = 'key', wait = null; // dev: which half you see. wait: { what, i } while the next press is going to be the new one
+  const K = TV.Keys, $ = (id) => document.getElementById(id);
+  let dev = '', wait = null; // dev: which half you see, 'key', 'pad' or neither. wait: { what, i } while the next press is going to be the new one
 
   const make = (tag, o, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
   const title = (what) => (dev === 'pad' && K.LIST[what].padName) || K.LIST[what].name;
@@ -28,10 +28,8 @@
   const row = (name, ...cells) => make('div', { className: 'bind-row' }, make('b', { textContent: name }), ...cells);
   const fixed = (name, how, code) => row(name, make('span', { className: 'cell fixed' }, TV.Glyphs.el(how, code)));
   function paint() {
-    if (!$('controls').open) return;
+    if (!dev) return;
     const at = document.activeElement && document.activeElement.closest('.bind'), was = at && [at.dataset.what, at.dataset.i];
-    for (const d in TABS) $(TABS[d]).setAttribute('aria-pressed', d === dev);
-    $('binds-reset').disabled = !K.changed(dev);
     const groups = {};
     for (const what in K.LIST) {
       if (!K.has(dev, what)) continue;
@@ -43,7 +41,9 @@
     $('binds').replaceChildren(...Object.entries(groups).map(([name, rows]) => make('section', {}, make('h3', { textContent: name }), ...rows)));
     if (was) { const b = slot(...was); if (b) b.focus({ preventScroll: true }); }
   }
-  function turn(to) { stop(); dev = to; paint(); tell(idle()); }
+  // to: 'key', 'pad', or '' when another tab is in front
+  function show(to) { stop(); dev = to; $('binds').hidden = $('binds-note').hidden = !to; if (to) { paint(); tell(idle()); } }
+  function reset() { stop(); K.reset(dev); paint(); tell(dev === 'pad' ? 'The controller is back to how it was at first.' : 'Keyboard and mouse are back to how they were at first.'); }
 
   // ---------- Waiting for the new one ----------
   function listen(what, i) {
@@ -71,13 +71,6 @@
     tell(none ? `${title(what)} has no ${thing()} now.` : `Cleared. ${title(what)}: ${TV.Glyphs.nameOf(dev, K.of(dev, what)[0])}`, none);
   }
 
-  function open() {
-    dev = TV.Pad.on || TV.Touch.on ? 'pad' : 'key'; wait = null;
-    $('controls').showModal(); paint(); tell(idle());
-    if (TV.Pad.on) $('binds').querySelector('.bind:not(:disabled)').focus({ preventScroll: true }); // not on what puts everything back
-    $('controls').scrollTop = 0;
-  }
-
   // Everything in the help and elsewhere that names a button: data-key="jump" for keys, data-pad-key="jump" for a controller
   function label() {
     for (const [name, d] of [['key', 'key'], ['padKey', 'pad']]) {
@@ -92,9 +85,7 @@
   }
 
   function init() {
-    for (const d in TABS) $(TABS[d]).addEventListener('click', () => turn(d));
-    $('binds-reset').addEventListener('click', () => { stop(); K.reset(dev); paint(); tell(dev === 'pad' ? 'The controller is back to how it was at first.' : 'Keyboard and mouse are back to how they were at first.'); });
-    const box = $('controls');
+    const box = $('settings');
     box.addEventListener('close', () => { wait = null; });
     box.addEventListener('cancel', (e) => { if (wait) { e.preventDefault(); stop(); } });
     box.addEventListener('keydown', (e) => { const b = e.target.closest('.bind'); if (b && !wait && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); wipe(b); } });
@@ -111,9 +102,9 @@
     addEventListener('wheel', (e) => { if (wait && Math.abs(e.deltaY) >= 1) { eat(e); hear('key', e.deltaY < 0 ? 'WheelUp' : 'WheelDown'); } }, { capture: true, passive: false });
 
     TV.on('keys', () => { label(); paint(); });
-    TV.on('pad', () => { if (wait && dev === 'pad' && !TV.Pad.seen) stop(); label(); paint(); if (!wait && box.open) tell(idle()); });
+    TV.on('pad', () => { if (wait && dev === 'pad' && !TV.Pad.seen) stop(); label(); paint(); if (!wait && dev) tell(idle()); });
     label();
   }
 
-  TV.Controls = { init, open, hear, wipe, get waiting() { return !!wait; } };
+  TV.Controls = { init, show, reset, hear, wipe, get waiting() { return !!wait; } };
 })();

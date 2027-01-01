@@ -60,7 +60,7 @@
     }
     const fresh = !now; if (fresh) play(g, best, e.id, t, at);
     const x = best.pos.x - ear.pos.x, z = best.pos.z - ear.pos.z, yaw = ear.viewYaw === undefined ? ear.yaw : ear.viewYaw, flat = Math.hypot(x, z);
-    const level = k * LEVEL * TV.settings.vol * (behind ? 0.4 : 1);
+    const level = k * LEVEL * TV.settings.vol * TV.settings.songs * (behind ? 0.4 : 1);
     if (fresh && at < 0.1) now.gain.gain.value = level; else now.gain.gain.setTargetAtTime(level, t, 0.03); // the very first beat isn't faded in
     now.dull.frequency.setTargetAtTime(behind ? 420 : 17000 / (1 + far / 7), t, 0.08);
     now.pan.pan.setTargetAtTime(flat > 0.5 ? (x * Math.cos(yaw) - z * Math.sin(yaw)) / flat * 0.65 * Math.min(1, flat / 4) : 0, t, 0.05);

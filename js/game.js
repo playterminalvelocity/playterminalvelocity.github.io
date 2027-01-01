@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- Settings ----------
-  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', comp: false, map: 'random', light: false, wheel: null, emotes: 2, autofire: true, stick: 1, flip: false, ease: true, chat: true, binds: null }; // emotes: how many there were when the wheel was last set
+  const NORMAL = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', comp: false, map: 'random', light: false, wheel: null, emotes: 2, autofire: true, stick: 1, flip: false, ease: true, chat: true, arms: 1, hits: 1, songs: 1, world: 1, binds: null }, settings = { ...NORMAL }; // arms, hits, songs and world: how loud those sounds are. emotes: how many there were when the wheel was last set
   const best = { wave: 0, score: 0, boss: false, fresh: '' }; // fresh: a kit that has been won and not looked at yet
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem('tv.settings') || '{}'));
@@ -213,7 +213,6 @@
       : match.mode === 'waves' ? `Wave ${match.wave}, score ${match.score.toLocaleString()}, ${TV.Store.run.toLocaleString()} coins earned` : 'Parry practice';
     if (TV.Touch.on && TV.Render.pace.fps) $('pause-mode').textContent += `${/\.$/.test($('pause-mode').textContent) ? ' ' : '. '}${TV.Render.pace.fps} frames a second.`;
     $('restart').hidden = match.online; $('to-lobby').hidden = !match.canReturn;
-    TV.Chat.paintMutes();
     show('pause');
   }
 
@@ -509,7 +508,7 @@
   function say(text, reload) { $('lock-note').textContent = text; $('lock-note').hidden = false; $('reload').hidden = !reload; }
   TV.on('pictureLost', () => {
     note('the graphics card stopped');
-    settings.light = true; save('tv.settings', settings); paintSettings(); // saved now, in case they have to reload
+    settings.light = true; save('tv.settings', settings); TV.Options.paint(); // saved now, in case they have to reload
     pause();
     say('The graphics card stopped for a moment. Getting the picture back.');
     clearTimeout(backT);
@@ -518,7 +517,7 @@
   TV.on('pictureBack', () => {
     clearTimeout(backT);
     TV.Render.setLight(settings.light);
-    say('The picture is back, with lighter graphics so it doesn\'t happen again. You can change that below.');
+    say('The picture is back, with lighter graphics so it doesn\'t happen again. You can change that in the settings, under Display.');
   });
   function reload() { leaving = true; location.reload(); }
 
@@ -595,7 +594,6 @@
   }
   for (const type of ['touchend', 'pointerup', 'keydown']) addEventListener(type, () => { if (state !== 'menu' && mute()) TV.Audio.start(); });
 
-  const painters = [], paintSettings = () => painters.forEach((f) => f());
   function boot() {
     if (!window.THREE) { $('load-error').hidden = false; $('menu').hidden = true; return; }
     TV.Avatars.use(C.models);
@@ -615,24 +613,10 @@
     });
     TV.Controls.init();
     TV.Hud.init($('hud')); TV.Chat.init({ match: () => match });
-    for (const el of document.querySelectorAll('[data-set]')) {
-      const key = el.dataset.set, outs = document.querySelectorAll(`[data-out="${key}"]`);
-      const text = () => (key === 'vol' || key === 'music' ? `${Math.round(settings[key] * 100)}%` : key === 'fov' ? `${settings.fov}°` : key === 'sens' || key === 'stick' ? settings[key].toFixed(2) : '');
-      const paint = () => {
-        outs.forEach((o) => { o.textContent = text(); });
-        document.querySelectorAll(`[data-set="${key}"]`).forEach((i) => {
-          if (i.type === 'checkbox') i.checked = !!settings[key]; else i.value = settings[key];
-        });
-      };
-      el.addEventListener('input', () => {
-        settings[key] = el.type === 'checkbox' ? el.checked : Number(el.value);
-        paint(); save('tv.settings', settings);
-        if (key === 'fullscreen' && !el.checked) leaveFullscreen();
-        if (key === 'light') TV.Render.setLight(el.checked);
-        if (key === 'chat') TV.Chat.paintMutes();
-      });
-      paint(); painters.push(paint);
-    }
+    TV.Options.init({
+      settings, normal: NORMAL, save: () => save('tv.settings', settings),
+      changed: (key) => { if (key === 'fullscreen' && !settings.fullscreen) leaveFullscreen(); if (key === 'light') TV.Render.setLight(settings.light); },
+    });
     paintReport();
     document.addEventListener('click', (e) => {
       const act = e.target.closest('[data-act]');
@@ -643,7 +627,7 @@
         resume: () => enter(), restart: () => (match.comp ? findMatch() : start(match.mode)), quit: () => ($('wardrobe').hidden ? showMenu() : leaveLocker()),
         host: hostPrivate, join: () => joinPrivate(act.closest('div, p').querySelector('[data-code]')), cancel: () => showOnline(), leave: () => showBoard(), copy: () => copyInvite(act), ready: () => readyUp(),
         swap: () => match.online && match.switchTeam(), wardrobe: openWardrobe, store: openStore, crate: openCrate, report: () => copyReport(act), reload, lobby: () => match.canReturn && match.toLobby(),
-        play: () => TV.Board.open('', !e.detail), help: () => $('help').showModal(), settings: () => $('settings').showModal(), controls: () => TV.Controls.open(), contracts: TV.Goals.openContracts, achievements: TV.Goals.openFeats, close: () => act.closest('dialog').close(),
+        play: () => TV.Board.open('', !e.detail), help: () => $('help').showModal(), settings: () => TV.Options.open(), controls: () => TV.Options.open(TV.Pad.on || TV.Touch.on ? 'pad' : 'key'), contracts: TV.Goals.openContracts, achievements: TV.Goals.openFeats, close: () => act.closest('dialog').close(),
       })[act.dataset.act]();
     });
     for (const el of document.querySelectorAll('.popup')) el.addEventListener('click', (e) => { if (e.target === el) el.close(); }); // beside it
