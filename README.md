@@ -24,7 +24,9 @@ A fast browser FPS. The faster you move, the harder you hit.
 | Tab (hold) | Scoreboard: kills and your five best runs, or everyone in an online match |
 | Esc | Pause |
 
-**Change controls**, in the settings, on the pause screen and in How to play, puts any of this on other keys or mouse buttons, two for each. Click a place and press what you want there; to use the left button, click the same place again. If something else had that key, the two change places. The small cross or Delete clears a place, and **Restore defaults** puts everything back. Esc always pauses. What you hold down, such as the slide, can't go on the mouse wheel. The game shows your own keys everywhere.
+**Settings** has five tabs: Display, Audio, Keyboard & Mouse (Touch on a phone), Controller and Social. It opens from the gear in the menu and from the pause screen. Under Audio, weapons, hits, emote songs and the background each have a slider of their own. The small arrow above a slider is where it normally is, and **Reset this tab** puts one tab back.
+
+**Keyboard & Mouse**, in the settings, or **Change controls** in How to play, puts any of this on other keys or mouse buttons, two for each. Click a place and press what you want there; to use the left button, click the same place again. If something else had that key, the two change places. The small cross or Delete clears a place, and **Reset this tab** puts everything back. Esc always pauses. What you hold down, such as the slide, can't go on the mouse wheel. The game shows your own keys everywhere.
 
 In practice mode, B changes which enemy you practise against, including the boss. Leave the arena to practise against the Vigil.
 
@@ -50,7 +52,7 @@ Works on a PC and on a phone, in every mode. Pair it with the computer or phone 
 | D-pad right | Next enemy in practice. After a private match, the host takes everyone back to the lobby. |
 | View (hold), Menu | Scoreboard, pause |
 
-**Change controls** moves these to other buttons, two for each. A chooses a place, the next button you press goes there, and X clears one. The sticks and Menu stay as they are. In the menus the buttons always do the same:
+**Controller**, in the settings, moves these to other buttons, two for each. A chooses a place, the next button you press goes there, and X clears one. The sticks and Menu stay as they are. In the menus the buttons always do the same:
 
 The left stick or the D-pad moves, A presses, B goes back, LB and RB switch tabs, and the right stick scrolls or turns what you look at. Names and match codes need a keyboard.
 
@@ -408,7 +410,8 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/touch.js` | Playing on a phone: the stick, the buttons and the gun that fires by itself. Its looks are in `css/touch.css`. |
 | `js/pad.js` | Playing with a controller, in a match and in the menus. Its looks are in `css/pad.css`. |
 | `js/keys.js` | Which key, mouse button or controller button does what, and what the player changed |
-| `js/controls.js` | The screen to change that. Its looks are in `css/controls.css`. |
+| `js/controls.js` | The lists to change that, in the settings. |
+| `js/options.js` | The settings and their tabs. A new setting needs a line in `ROWS` there and its normal value in `NORMAL` in `js/game.js`. Its looks are in `css/controls.css`. |
 | `js/glyphs.js` | Drawings of keys, the mouse and the buttons of each kind of controller, for the page and the game screen |
 | `js/aid.js` | What phones and controllers share: wall runs without holding jump, and noticing an enemy beside the crosshair |
 | `js/figures.js` | How the sculpted characters are put together, and how everyone moves |
@@ -428,7 +431,7 @@ The rules files don't touch the page or the graphics, and run on a fixed 120 Hz 
 
 ## If the game stutters or stops
 
-- Tick **Lighter graphics** under **Settings** in the menu. It draws fewer pixels and a coarser shadow. The game turns it on by itself if the graphics card gives up during play, and the picture normally comes back within a second or two.
+- Switch on **Lighter graphics** in the settings, under Display. It draws fewer pixels and a coarser shadow. The game turns it on by itself if the graphics card gives up during play, and the picture normally comes back within a second or two.
 - **Copy problem report** shows up in the menus once something has gone wrong. It copies what failed, the browser and the graphics card. It stays on that computer unless the player pastes it somewhere.
 
 One part failing doesn't stop the others: `TV.fault` in `js/world.js` notes it and the game carries on. Shaders are all built in the menu (`warmUp` in `js/render.js`) and never thrown away, so nothing has to be built during a fight. If you add a new kind of material, add a kit that uses it to `RARE` there.
