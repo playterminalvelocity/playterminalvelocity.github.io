@@ -40,8 +40,7 @@
   .room .frame:has(> #chat.lobby) .foot { order: 3; }
 }
 
-/* Mute, on a player in the lobby and in the list on the pause screen */
+/* Mute, on a player in the lobby and in the list in the settings */
 .person .mute { position: absolute; right: calc(112 * var(--u)); top: 50%; transform: translateY(-50%); min-height: 0; height: 32px; padding: 0 10px; font-size: 13px; }
-#mutes-title { margin: 1.75rem 0 0; }
-#mutes { display: grid; gap: .5rem; margin: .5rem 0 0; padding: 0; list-style: none; }
-#mutes li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+#settings #mutes { gap: .3rem; padding: 0; list-style: none; }
+#mutes li { padding: .3rem .3rem .3rem .9rem; background: #111114; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
