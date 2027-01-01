@@ -1,0 +1,47 @@
+/* Typing to the others, see js/chat.js. In a match it lies over the game at the bottom left, in the lobby it is beside the players */
+#chat { display: grid; gap: 8px; font-size: 15px; line-height: 1.35; }
+#chat[hidden] { display: none; }
+#chat-log { display: grid; align-content: end; gap: 3px; margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+#chat-log b { font-weight: 700; }
+#chat-log .ally b { color: #6fb6ff; }
+#chat-log .foe b { color: #f2b33d; } /* red has a meaning of its own in a fight */
+#chat-log .hint { color: #b4b4bd; }
+#chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+#chat-form input { min-width: 0; min-height: 0; height: 42px; margin: 0; padding: 0 12px; font: 500 16px/1 "Chakra Petch", Consolas, monospace; color: var(--ink); background: #0d0d10; border: 1px solid rgb(255 255 255 / .3); border-radius: 0; }
+#chat-form input::placeholder { color: #8d8d96; }
+#chat-form button { min-height: 0; height: 42px; padding: 0 14px; font-size: 15px; }
+
+/* Over the game */
+#chat.play { position: fixed; z-index: 1; left: clamp(20px, 3vw, 44px); bottom: 190px; width: min(380px, 40vw); pointer-events: none; text-shadow: 0 0 3px #000, 0 1px 4px #000; }
+#chat.play.open #chat-log { max-height: 190px; }
+#chat.play:not(.open) .gone { display: none; }
+#chat.play li { width: fit-content; padding: 1px 7px; background: rgb(6 6 9 / .45); transition: opacity .4s; }
+#chat.play:not(.open) li.old { opacity: 0; }
+#chat.play:not(.open) #chat-form { visibility: hidden; }
+#chat.play.open { pointer-events: auto; }
+#chat.play.open #chat-log { overflow-y: auto; }
+#chat.play.busy { visibility: hidden; }
+.touch #chat.play { left: calc(max(env(safe-area-inset-left), env(safe-area-inset-right)) + 12px); top: 54px; bottom: auto; width: min(240px, 29vw); font-size: 13px; }
+.touch #chat.play #chat-log { align-content: start; }
+.touch #chat.play.open #chat-log { max-height: 84px; }
+.touch #chat.play:not(.open) #chat-form { display: none; }
+/* While you type the phone's keyboard has the lower half */
+.touch #chat.play.open { top: 8px; width: min(460px, 70vw); }
+.touch #chat.play.open #chat-form { order: -1; }
+
+/* In the lobby. Everything else there moves over a little */
+.room .frame:has(> #chat.lobby) { translate: calc(142 * var(--u)); }
+.room .frame:has(> #chat.lobby) .top { translate: calc(-142 * var(--u)); }
+#chat.lobby { position: absolute; top: calc(212 * var(--u)); right: calc(100% + 24 * var(--u)); width: calc(260 * var(--u)); height: calc(620 * var(--u)); grid-template-rows: minmax(0, 1fr) auto; font-size: max(13px, 16 * var(--u)); }
+#chat.lobby #chat-log { overflow-y: auto; align-content: start; padding: 10px; background: rgb(6 6 9 / .6); border: 1px solid rgb(255 255 255 / .14); }
+@media (max-width: 1100px), (max-height: 500px) and (pointer: coarse) {
+  .room .frame:has(> #chat.lobby), .room .frame:has(> #chat.lobby) .top { translate: none; } /* no room at the side: below the players */
+  #chat.lobby { position: static; grid-column: 1 / -1; order: 2; width: auto; height: 190px; margin: 14px 0 0; }
+  .room .frame:has(> #chat.lobby) .foot { order: 3; }
+}
+
+/* Mute, on a player in the lobby and in the list on the pause screen */
+.person .mute { position: absolute; right: calc(112 * var(--u)); top: 50%; transform: translateY(-50%); min-height: 0; height: 32px; padding: 0 10px; font-size: 13px; }
+#mutes-title { margin: 1.75rem 0 0; }
+#mutes { display: grid; gap: .5rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+#mutes li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
