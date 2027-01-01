@@ -178,10 +178,17 @@ Press **Play**. At the top, choose **Quick Play** or **Competitive**. To meet st
 Good to know:
 
 - Everyone needs the same version of the game.
-- One player's browser runs the match and passes messages on. That player can see the IP address of everyone who joins, and everyone who joins can see theirs. Players who only join can't see each other's. In public matches these are strangers.
+- One player's browser runs the match and passes messages on.
+- In **public matches** everything goes through a relay, so players can't see each other's IP addresses. If the relay can't be reached, no public match starts. In a **private match** browsers connect directly if they can, which is faster, and use the relay only if they can't. There the host can see the IP address of everyone who joins, and they can see the host's.
 - If that player leaves, the match ends. In public matches the game then looks for another.
-- The free public [PeerJS](https://peerjs.com) service introduces the browsers and keeps the list of open matches. If it is down, nobody can connect. Some office, school and mobile networks block direct connections.
+- The free public [PeerJS](https://peerjs.com) service introduces the browsers and keeps the list of open matches. If it is down, nobody can connect. Some office, school and mobile networks block direct connections, and the relay gets through most of them.
 - Your hits are judged on your screen, and parries on the defender's screen. A clash counts for both of you as soon as either screen shows it. There is no cheat protection or reporting.
+
+### The relay
+
+It is Cloudflare's Realtime TURN service. 1,000 GB a month are free, then it costs $0.05 for each GB. There is no spending limit, so look at the usage in the Cloudflare dashboard now and then.
+
+The game gets a pass from a small program on Cloudflare, `tools/relay-worker.js`, which keeps the key and only answers the game's own site. A pass works for 6 hours. Its address is `relay` under `online` in `js/config.js`, and with an empty one everyone connects directly, strangers as well. If the game moves to another address, add it to `ALLOWED` at the top of the program. To stop the relay, delete its key in the dashboard: public matches stop working, private ones connect directly.
 
 ### Competitive
 
