@@ -98,7 +98,8 @@ html:not(.tabbed) .home-tip, .tabbed .full, .homed .full { display: none !import
   .touch #menu .fresh::after { position: absolute; top: 0; right: 0; margin: 0; font-size: .6875rem; }
   .touch #menu .dock { margin-top: .6rem; padding: 0; }
   .touch #menu .note { margin-top: .5rem; padding: .35rem .75rem; font-size: .8125rem; line-height: 1.35; }
-  .touch #pause .actions { margin-top: 1rem; gap: .5rem; }
+  .touch #pause .actions { grid-template-columns: 1fr 1fr; margin-top: 1rem; gap: .5rem; } /* one below the other would not fit */
+  .touch #pause .actions button { min-height: 46px; padding-inline: .5rem; }
   .touch #menu[hidden] ~ #toasts { top: 60px; left: calc(env(safe-area-inset-left) + 12px); max-width: 150px; font-size: .8125rem; }
   .touch #menu[hidden] ~ #toasts .toast { padding: .4rem .6rem; }
   .touch #set-wheel .wheel { width: min(100%, 230px); margin: auto; }
