@@ -90,7 +90,7 @@
   }
 
   // What players may say to each other through the host. Everything else stops at the host.
-  const RELAY = new Set(['shot', 'reflect', 'hit', 'ow', 'clash', 'parried', 'died', 'st']);
+  const RELAY = new Set(['shot', 'reflect', 'hit', 'ow', 'clash', 'parried', 'died', 'st', 'say']);
 
   // The match sets: admit(hello) -> { no } or { you, welcome }, onJoin(id), onMessage(from, message), onLeave(id), onClose()
   class Room {

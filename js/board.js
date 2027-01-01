@@ -131,7 +131,7 @@
     e.innerHTML = `<svg viewBox="0 0 24 24" role="img" aria-label="${ph ? 'On a phone' : 'On a computer'}"><path d="${ph ? 'M7 2h10v20H7zM10.500 18.500h3' : 'M2 4h20v13H2zM8 21h8M12 17v4'}"/></svg>`;
     return e;
   }
-  // r: { mode, map (a name, or random), people, me, team (ours), bots (how good, or '' for none), thumbs (do guns fire by themselves on phones), tune (can we still change things), going, code }
+  // r: { mode, map (a name, or random), people, me, team (ours), bots (how good, or '' for none), thumbs (do guns fire by themselves on phones), tune (can we still change things), mute (makes the button for it), going, code }
   function room(r) {
     const m = O.modes[r.mode], map = r.map === 'random' ? 'Random map' : TV.World.maps[r.map].name;
     const src = `art/${r.mode}-wide.webp`;
@@ -146,6 +146,7 @@
       const li = make('li', { className: `person${p.id === r.me ? ' me' : ''}` }, make('strong', {}, p.name, ...(p.ai ? [] : [device(p.ph)])), make('span', { textContent: p.ai ? `${C.crowd.levels[p.ai].name} bot` : (p.id === r.me ? ['You, in the lobby', 'You, ready'] : ['In the lobby', 'Ready'])[+p.in] }));
       li.classList.toggle('ready', !!p.in || !!p.ai);
       li.append(TV.Render.portrait(p.look));
+      if (r.mute && !p.ai && p.id !== r.me) li.append(r.mute(p));
       return li;
     };
     const empty = () => { const b = make('button', { type: 'button', textContent: 'Invite +' }); b.dataset.act = 'copy'; b.disabled = !r.code; return make('li', { className: 'spare' }, b); };

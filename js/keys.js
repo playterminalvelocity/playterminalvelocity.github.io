@@ -22,6 +22,7 @@
     kit: { in: 'Match', name: 'Change loadout', key: ['KeyQ'], pad: [13] },
     emotes: { in: 'Match', name: 'Emote wheel', hold: true, key: ['KeyG'], pad: [12] },
     board: { in: 'Match', name: 'Scoreboard', hold: true, key: ['Tab'], pad: [8] },
+    chat: { in: 'Match', name: 'Chat, online', key: ['Enter', 'KeyT'] },
     foe: { in: 'Match', name: 'Next enemy, in practice', padName: 'Next enemy, or back to the lobby', key: ['KeyB'], pad: [15] },
     lobby: { in: 'Match', name: 'Everyone back to the lobby', key: ['KeyL'] },
   };

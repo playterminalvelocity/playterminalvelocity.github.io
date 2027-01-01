@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- Settings ----------
-  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', comp: false, map: 'random', light: false, wheel: null, emotes: 2, autofire: true, stick: 1, flip: false, ease: true, binds: null }; // emotes: how many there were when the wheel was last set
+  const settings = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', comp: false, map: 'random', light: false, wheel: null, emotes: 2, autofire: true, stick: 1, flip: false, ease: true, chat: true, binds: null }; // emotes: how many there were when the wheel was last set
   const best = { wave: 0, score: 0, boss: false, fresh: '' }; // fresh: a kit that has been won and not looked at yet
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem('tv.settings') || '{}'));
@@ -62,6 +62,7 @@
       const n = ['Digit1', 'Digit2'].indexOf(code); // as it says on the cards
       if (n >= 0 || click) { TV.Pick.take(n >= 0 ? n : undefined); return; }
     }
+    if (on('chat') && TV.Chat.can) { clearInput(); TV.Chat.start(); return; }
     held.add(code); axes();
     if (on('lobby') && match.phase === 'over' && match.canReturn) { match.toLobby(); return; }
     if (on('jump')) input.jumpP = true;
@@ -93,6 +94,7 @@
   addEventListener('keyup', (e) => { const code = K.norm(e.code); if (state === 'playing' && code === 'Alt') e.preventDefault(); release(code); }); // Alt on its own opens a menu in some browsers
   addEventListener('mousedown', (e) => {
     if (state !== 'playing' || TV.Touch.on) return; // a finger is not a mouse, see touch.js
+    if (TV.Chat.open) { if (!e.target.closest('#chat')) { e.preventDefault(); TV.Chat.stop(); } return; } // back to the fight
     if (e.button) e.preventDefault(); // no round scroll cursor, and no going back a page
     if (freeMouse()) { lockMouse().catch(() => {}); return; } // they have gone back to the mouse
     press(`Mouse${e.button}`);
@@ -100,7 +102,7 @@
   addEventListener('mouseup', (e) => { if (e.button > 2 && state !== 'menu') e.preventDefault(); if (!TV.Touch.on) release(`Mouse${e.button}`); });
   let wheelAt = 0, nudge = 0, nudgeAt = 0;
   addEventListener('wheel', (e) => {
-    if (state !== 'playing' || Math.abs(e.deltaY) < 1) return;
+    if (state !== 'playing' || Math.abs(e.deltaY) < 1 || TV.Chat.open) return;
     e.preventDefault();
     const now = performance.now();
     if (now - wheelAt < 140) return; // one notch per switch, even on touchpads
@@ -211,13 +213,14 @@
       : match.mode === 'waves' ? `Wave ${match.wave}, score ${match.score.toLocaleString()}, ${TV.Store.run.toLocaleString()} coins earned` : 'Parry practice';
     if (TV.Touch.on && TV.Render.pace.fps) $('pause-mode').textContent += `${/\.$/.test($('pause-mode').textContent) ? ' ' : '. '}${TV.Render.pace.fps} frames a second.`;
     $('restart').hidden = match.online; $('to-lobby').hidden = !match.canReturn;
+    TV.Chat.paintMutes();
     show('pause');
   }
 
   function pause() {
     if (state !== 'playing') return;
     state = 'paused';
-    clearInput();
+    TV.Chat.stop(); clearInput();
     if (document.pointerLockElement) document.exitPointerLock();
     showPause();
   }
@@ -370,7 +373,7 @@
     tell(performance.now() < newsT ? news : !match.code ? 'Setting up the match' : going ? 'The match has started, and you can still join in'
       : people.length < 2 ? `Waiting for friends to join. ${TV.Touch.on ? 'Stay in the game: other apps stop it' : 'Keep this page open'}` : 'Starts when everyone is ready');
     $('copy').dataset.text = match.code && hosted ? joinUrl(match.code) : match.code;
-    TV.Board.room({ mode: match.kind, map: match.pick, people, me: match.meId, team: match.me.team, bots: match.fill, thumbs: match.thumbs, tune: match.tunable, going, code: match.code });
+    TV.Board.room({ mode: match.kind, map: match.pick, people, me: match.meId, team: match.me.team, bots: match.fill, thumbs: match.thumbs, tune: match.tunable, mute: settings.chat ? (p) => TV.Chat.muteButton(match, p) : null, going, code: match.code });
   }
   TV.on('roster', () => setTimeout(paintLobby, 0));
   // The match is off and everyone is back in the lobby. news: why, for long enough to read it
@@ -564,6 +567,7 @@
     attempt('pick', () => TV.Pick.frame(match, state === 'playing' && !board()));
     attempt('touch', () => TV.Touch.frame(match, state === 'playing'));
     if (TV.Wheel.open && (state !== 'playing' || TV.Pick.open || match.player.dead || board())) TV.Wheel.close();
+    attempt('chat', () => TV.Chat.frame(match, state === 'playing' ? 'play' : inLobby() && !$('online').hidden && $('online').dataset.view === 'lobby' ? 'lobby' : '', board() || TV.Pick.open));
     attempt('hud', () => TV.Hud.frame(match, dt, live && state !== 'over', state === 'playing' && board() ? runs : null));
     attempt('sound', () => { TV.Audio.air(state === 'playing' && !match.player.dead ? match.player.speed : 0, live && match.player.stunT > 0 && !match.player.dead, state === 'playing' && TV.World.mood.winter, state === 'playing' ? TV.Ground.wet : 0, state === 'playing' ? TV.Rush.roar : null); TV.Beat.hear(state === 'menu' ? null : match, state !== 'playing' && !match.online, state !== 'playing'); TV.Music.set(heat(live), state !== 'playing', state === 'menu' || !match.online && match.holding); }); // on your own, the song starts with the fight
   }
@@ -610,7 +614,7 @@
       hands: (on) => { if (!on && state === 'playing' && freeMouse()) TV.emit('callout', { text: 'CLICK TO USE THE MOUSE', tone: 'plain' }); },
     });
     TV.Controls.init();
-    TV.Hud.init($('hud'));
+    TV.Hud.init($('hud')); TV.Chat.init({ match: () => match });
     for (const el of document.querySelectorAll('[data-set]')) {
       const key = el.dataset.set, outs = document.querySelectorAll(`[data-out="${key}"]`);
       const text = () => (key === 'vol' || key === 'music' ? `${Math.round(settings[key] * 100)}%` : key === 'fov' ? `${settings.fov}°` : key === 'sens' || key === 'stick' ? settings[key].toFixed(2) : '');
@@ -625,6 +629,7 @@
         paint(); save('tv.settings', settings);
         if (key === 'fullscreen' && !el.checked) leaveFullscreen();
         if (key === 'light') TV.Render.setLight(el.checked);
+        if (key === 'chat') TV.Chat.paintMutes();
       });
       paint(); painters.push(paint);
     }

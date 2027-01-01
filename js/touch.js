@@ -21,7 +21,7 @@
   ];
   const TOPS = [
     ['pause', 'Pause', 'M8 4v16M16 4v16'], ['scores', 'Scoreboard, while you hold it', 'M4 20v-7h4v7zM10 20V4h4v16zM16 20v-10h4v10z'], ['emote', 'Emotes', 'M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 1 0 0-19M8.500 8.500v2M15.500 8.500v2M7.500 14.500q4.500 4 9 0'],
-    ['kit', 'Loadout'], ['foe', 'Next enemy'], ['lobby', 'Return to lobby'],
+    ['chat', 'Chat', 'M3.5 4.500h17v11.500h-10l-4.500 4v-4h-2.500zM7.500 8.500h9M7.500 12h6'], ['kit', 'Loadout'], ['foe', 'Next enemy'], ['lobby', 'Return to lobby'],
   ];
 
   // ---------- Fingers ----------
@@ -100,7 +100,7 @@
     onT = aimed ? onT + dt : 0;
     // It stops while its shots would still go straight, and waits until they do again. Holding the button goes on for as long as you like
     if (p.spray >= g.recoil.steady) rest = true; else if (p.spray < g.recoil.steady * 0.35) rest = false;
-    const auto = TV.settings.autofire && match.thumbs !== false && onT > N.delay && !rest && p.weapon === 0 && p.ready && p.ammo > 0 && p.reloadT <= 0 && !p.emote && !match.holding;
+    const auto = TV.settings.autofire && !TV.Chat.open && match.thumbs !== false && onT > N.delay && !rest && p.weapon === 0 && p.ready && p.ammo > 0 && p.reloadT <= 0 && !p.emote && !match.holding;
     input.fire = own || auto && !g.tap;
     if (auto && g.tap && p.fireCd <= 0) input.fireP = true;
   }
@@ -116,7 +116,7 @@
   function frame(match, playing) {
     if (!on) return;
     awake(playing || match.online && !match.lost);
-    const p = match.player, show = playing && !TV.Pad.on, picking = TV.Pick.open, over = match.phase === 'over', idle = p.dead || over, wheel = TV.Wheel.open;
+    const p = match.player, show = playing && !TV.Pad.on && !TV.Chat.open, picking = TV.Pick.open, over = match.phase === 'over', idle = p.dead || over, wheel = TV.Wheel.open;
     if (show !== shown) { shown = show; box.hidden = !show; if (!show) clear(); }
     if (!show) return;
     for (const [name, v] of [['picking', picking], ['watching', idle], ['wheeling', wheel]]) {
@@ -128,7 +128,7 @@
     put(b.fire, gun ? 'Fire' : p.finishTarget(match) ? 'Finish' : 'Slash');
     put(b.swap, (gun ? p.blade : p.gun).name);
     b.reload.hidden = !gun; b.kit.hidden = match.holding || !match.choosable; b.foe.hidden = match.mode !== 'practice' || picking;
-    b.scores.hidden = match.mode === 'practice' || over || picking; b.emote.hidden = p.dead || picking; b.lobby.hidden = !over || !match.canReturn;
+    b.scores.hidden = match.mode === 'practice' || over || picking; b.emote.hidden = p.dead || picking; b.chat.hidden = !TV.Chat.can || picking; b.lobby.hidden = !over || !match.canReturn;
     set('parry', 'spent', p.parryCd > 0 || p.helpless || p.fatigueT > 0); set('fire', 'spent', p.helpless);
     set('dash', 'spent', p.dashCharges < 1); set('jump', 'lit', p.wallRun);
     set('grapple', 'lit', p.grapple || p.grappleCd <= 0 && p.grappleTarget(match));
@@ -159,6 +159,7 @@
     box.addEventListener('pointerdown', down); box.addEventListener('pointermove', move);
     for (const type of ['pointerup', 'pointercancel']) box.addEventListener(type, up);
     for (const type of ['touchstart', 'touchmove', 'touchend']) box.addEventListener(type, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }); // no made-up clicks, no scrolling
+    buttons.chat.addEventListener('touchend', () => TV.Chat.start()); // an iPhone only brings up its keyboard when a finger is lifted
     document.addEventListener('gesturestart', (e) => e.preventDefault()); // pinching, on an iPhone
     document.addEventListener('visibilitychange', () => { if (document.hidden) { asked = false; lamp = null; game.pause(); } });
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) game.pause(); }); // the way back on Android

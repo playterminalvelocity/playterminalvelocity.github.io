@@ -710,6 +710,7 @@
         case 'ping': if (this.host) this.room.send({ k: 'pong', t: num(m.t, 0, 1e7) }, from); return;
         // From anyone
         case 'picked': this.picked.add(from); return;
+        case 'say': TV.Chat.hear(this, who, m.t); return;
         case 's': {
           const b = who.bot, was = b.state === 'stagger', full = b.destabilized, fine = !b.dead;
           b.hear(m.d, this.time);
