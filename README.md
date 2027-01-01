@@ -20,6 +20,7 @@ A fast browser FPS. The faster you move, the harder you hit.
 | Q | Change your loadout, Blader or Gunner, when you are not in a fight |
 | R | Reload |
 | G (hold) | Emote wheel: point with the mouse, let go to do it. Stand still for it. Tap G, or do anything else, to end it. |
+| Enter or T | Chat, in online matches. Enter sends it, Esc or an empty line closes it |
 | Tab (hold) | Scoreboard: kills and your five best runs, or everyone in an online match |
 | Esc | Pause |
 
@@ -67,7 +68,7 @@ The whole game, held sideways. The menus also work upright. The left thumb moves
 - **Guns fire by themselves** when you point at an enemy, in short bursts that stay steady. Hold the button to go on for longer. It can be turned off in the settings.
 - **Aiming is slower beside an enemy.** The view never turns by itself.
 
-The buttons at the top left are pause, the scoreboard (hold it) and the emotes (tap one on the wheel), and the loadout when you can change it. While you are down, a tap skips the kill cam or goes to the next team-mate.
+The buttons at the top left are pause, the scoreboard (hold it), the emotes (tap one on the wheel), the chat in online matches, and the loadout when you can change it. While you are down, a tap skips the kill cam or goes to the next team-mate.
 
 **Who you meet:** in Quick Play and Competitive phones only meet phones, and computers only computers. Everybody can play together in a private match: a small picture beside each name says who is on what, and the host can turn off the guns that fire by themselves with **Phone auto fire**. A phone with a controller counts as a phone. After 30 seconds bots fill the empty places in Quick Play too, Medium ones, up to 5 players in Battlegrounds. That is `pocket` under `online` in `js/config.js`. The player who runs the match should stay in the game: a phone stops it when you open another app, and then the match ends for everyone.
 
@@ -403,6 +404,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/goals.js` | Contracts and achievements: the lists, what counts, and their screens. Their looks are in `css/goals.css`. |
 | `js/emotes.js`, `js/beat.js`, `js/jiggy.js`, `js/pharaoh.js`, `js/scuba.js`, `js/brazilian.js`, `js/dab.js` | Emotes: the moves, how their music is played, and the five songs |
 | `js/wheel.js` | The emote wheel, in a match and in the Locker. Its looks are in `css/wheel.css`, its pictures in `art`. |
+| `js/chat.js` | The chat, in online matches and the lobby. It hides curse words, links and long numbers, both in what you send and in what you hear. Its looks are in `css/chat.css`. |
 | `js/touch.js` | Playing on a phone: the stick, the buttons and the gun that fires by itself. Its looks are in `css/touch.css`. |
 | `js/pad.js` | Playing with a controller, in a match and in the menus. Its looks are in `css/pad.css`. |
 | `js/keys.js` | Which key, mouse button or controller button does what, and what the player changed |
