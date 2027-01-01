@@ -4,6 +4,7 @@
 //   Public:  each mode has a short list of well-known addresses, one for computers and one for phones, so those never meet. Look down the list and join the
 //            first room with space, or open a new one at the first free address.
 // PeerJS makes the introductions through its free public service. Nothing loads until you go online.
+// In public matches everything goes through a relay, so nobody learns a stranger's IP address. In private ones only if there is no direct way.
 (() => {
   const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
   const PRIVATE = 'terminal-velocity-room-', PUBLIC = `terminal-velocity-open11-${Math.round(TV.C.online.mapScale * 100)}-`; // only finds matches on the same maps
@@ -24,6 +25,30 @@
       });
     }
     return loading;
+  }
+
+  // A pass for the relay, good for some hours and used again until then. null: there is none
+  const AGAIN = 2 * 3600e3, LOCAL = location.protocol === 'file:'; // a copy of the game on a disk gets none
+  let ticket = null, asking = null;
+  function pass() {
+    const url = TV.C.online.relay;
+    if (!url || LOCAL) return Promise.resolve(null);
+    if (ticket && Date.now() - ticket.at < AGAIN) return Promise.resolve(ticket.servers);
+    if (!asking) {
+      const stop = new AbortController(), t = setTimeout(() => stop.abort(), 7000);
+      asking = fetch(url, { method: 'POST', signal: stop.signal }).then((r) => (r.ok ? r.json() : null)).then((m) => {
+        if (!m || !Array.isArray(m.iceServers) || !m.iceServers.length) return null;
+        ticket = { at: Date.now(), servers: m.iceServers };
+        return ticket.servers;
+      }).catch(() => null).finally(() => { clearTimeout(t); asking = null; });
+    }
+    return asking;
+  }
+  // How a browser may connect. Without a pass a private match goes directly, as PeerJS does by itself; a public one doesn't start
+  async function ways(pub) {
+    const iceServers = await pass();
+    if (pub && TV.C.online.relay && !iceServers) throw { type: LOCAL ? 'copy' : 'relay' };
+    return iceServers && { iceServers, iceTransportPolicy: pub ? 'relay' : 'all' };
   }
 
   const newCode = () => [...crypto.getRandomValues(new Uint32Array(SIZE))].map((n) => LETTERS[n % LETTERS.length]).join('');
@@ -171,6 +196,8 @@
     full: 'That match is full.',
     version: 'You and the host have different versions of the game. Use the same copy and try again.',
     closed: 'That match has ended.',
+    relay: 'The relay that hides your IP address isn\'t answering. Try again in a minute, or start a private match.',
+    copy: 'Public matches only work on the website. In this copy you can play private ones.',
   };
   const explain = (err) => REASONS[err && (err.type || err.message || err)] || 'The connection failed. Try again, or try from a different network.';
 
@@ -181,10 +208,10 @@
     pending.clear();
   }
 
-  // Resolves once the connection service has given us this address (or any, without one)
-  function open(id) {
+  // Resolves once the connection service has given us this address (or any, without one). config: see ways()
+  function open(id, config) {
     return new Promise((ok, fail) => {
-      const p = id ? new window.Peer(id) : new window.Peer();
+      const p = new window.Peer(id, config ? { config } : {});
       pending.add(p);
       const t = setTimeout(() => stop({ type: 'server-error' }), 15000);
       const stop = (err) => { clearTimeout(t); pending.delete(p); fail(err); p.destroy(); }; // destroying it reports 'close', so say why first
@@ -214,8 +241,13 @@
     });
   }
 
-  function hosting(p) {
+  function hosting(p, pub) {
     const room = new Room(true, p);
+    const t = setInterval(async () => { // a pass runs out while you host, and whoever comes next needs a good one
+      if (room.closed || p.destroyed) { clearInterval(t); return; }
+      const config = await ways(pub).catch(() => null);
+      if (config) p.options.config = config;
+    }, 10 * 60e3);
     pending.delete(p);
     p.on('connection', (conn) => conn.on('open', () => room.accept(conn)));
     p.on('disconnected', () => { if (!room.closed && !p.destroyed) setTimeout(() => { if (!room.closed && !p.destroyed && p.disconnected) p.reconnect(); }, 2000); });
@@ -228,12 +260,13 @@
     const mine = attempt;
     try {
       await library();
+      const config = await ways(false);
       for (let i = 0; i < 4 && mine === attempt; i++) {
         const code = newCode();
         try {
-          const p = await open(PRIVATE + code);
+          const p = await open(PRIVATE + code, config);
           if (mine !== attempt) { p.destroy(); return; }
-          on.room(hosting(p), null, code);
+          on.room(hosting(p, false), null, code);
           return;
         } catch (e) { if (!e || e.type !== 'unavailable-id') throw e; } // taken: roll another
       }
@@ -245,7 +278,9 @@
     const mine = attempt;
     try {
       await library();
-      const p = await open();
+      const config = await ways(false);
+      if (mine !== attempt) return;
+      const p = await open(undefined, config);
       const { room, welcome } = await knock(p, PRIVATE + cleanCode(code), hello, 15000);
       if (mine !== attempt) { room.close(); return; }
       pending.delete(p);
@@ -260,20 +295,22 @@
     const mine = attempt, at = (n) => `${PUBLIC}${hello.ph ? 'pocket-' : ''}${hello.comp ? 'ranked-' : ''}${mode}-${n}`, settled = () => !!on.settled && on.settled();
     try {
       await library();
+      const config = await ways(true);
+      if (mine !== attempt) return;
       let guest = null;
       for (let n = 1; n <= SLOTS; n++) {
         let p = null;
-        try { p = await open(at(n)); } catch (e) { if (mine !== attempt) return; if (!e || e.type !== 'unavailable-id') throw e; }
+        try { p = await open(at(n), config); } catch (e) { if (mine !== attempt) return; if (!e || e.type !== 'unavailable-id') throw e; }
         if (mine !== attempt) { if (p) p.destroy(); return; }
         if (p) {
           if (guest) { pending.delete(guest); guest.destroy(); }
-          const room = hosting(p);
+          const room = hosting(p, true);
           on.room(room, null);
           lookLower(n, room);
           return;
         }
         try { // someone is hosting here
-          if (!guest) guest = await open();
+          if (!guest) guest = await open(undefined, config);
           const { room, welcome } = await knock(guest, at(n), hello);
           if (mine !== attempt) { room.close(); return; }
           pending.delete(guest);
@@ -293,7 +330,7 @@
         for (let m = 1; m < n && !room.links.size && !settled(); m++) {
           let p = null;
           try {
-            p = await open();
+            p = await open(undefined, await ways(true));
             const found = await knock(p, at(m), hello);
             if (mine !== attempt || room.closed || room.links.size || room.knocking || settled()) { found.room.close(); if (mine !== attempt) return; continue; }
             pending.delete(p);

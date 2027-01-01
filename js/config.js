@@ -209,6 +209,7 @@ TV.C = {
   // Everyone in a match needs the same value.
   online: {
     mapScale: 1.75,
+    relay: 'https://terminal-velocity-relay.pages.dev/', // the address of tools/relay-worker.js, which hands out passes for the relay. Empty: everyone connects directly
     // Phones only meet phones in public matches. After ranked.wait seconds bots fill the empty places in Quick Play as well, this good.
     // seats: most players in a Battlegrounds match with bots when a phone runs it, as every bot is work for it
     pocket: { bots: 'medium', seats: 5 },

@@ -10,7 +10,7 @@
     { name: 'Solo', note: 'Offline', tone: 'red', modes: ['waves'] },
   ];
   const RANKED = GROUPS.filter((g) => g.modes.every((id) => C.ranked.modes.includes(id))); // what there is on the Competitive side
-  const STRANGERS = 'You connect straight to the other players. Whoever runs the match can see your IP address, and if that is you, everyone who joins can.';
+  const STRANGERS = 'Everything goes through a relay, so other players can\'t see your IP address. One player\'s device runs the match.';
   let game, picked = '', shown = '', last = ''; // picked: the mode the big button starts. shown: the one the About panel is on. last: the card that was clicked last
 
   const make = (tag, o, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
