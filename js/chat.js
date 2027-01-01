@@ -72,7 +72,6 @@
   function send() {
     const t = clean(line.value);
     if (!t || !match) return;
-    if (!others(match).length) { note('Nobody else is here yet'); return; }
     if (tooMany(match.meId)) { note('That was a lot at once. Wait a few seconds'); return; }
     line.value = '';
     match.room.event({ k: 'say', t });
@@ -126,7 +125,7 @@
     }
     if (to !== 'play') return;
     box.classList.toggle('busy', !!busy && !open);
-    if (!met && others(m).length) { met = true; if (TV.Touch.on) note('Tap the speech bubble to chat'); else if (!TV.Pad.on) note(`Press ${TV.Keys.say('chat')} to chat`); }
+    if (!met) { met = true; if (TV.Touch.on) note('Tap the speech bubble to chat'); else if (!TV.Pad.on) note(`Press ${TV.Keys.say('chat')} to chat`); }
     const t = now();
     lines.forEach((l, i) => { const old = i < lines.length - SHOWN ? 'gone' : t - l.t > STAY ? 'old' : ''; if (old !== l.old) { l.old = old; for (const c of ['old', 'gone']) l.li.classList.toggle(c, c === old); } });
   }
