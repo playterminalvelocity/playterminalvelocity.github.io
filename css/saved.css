@@ -1,8 +1,9 @@
 /* Saved characters in the Locker, see js/saved.js */
 .keeping #slots, .keeping :is(#fit, #shuffle, #fit-note, #fit-help, .upright) { display: none; }
 #wardrobe:not(.keeping) :is(#kept, #kept-note) { display: none; }
-#kept { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: .6rem; margin-top: 1.25rem; }
-#kept > #kept-top { grid-column: 1 / -1; margin: 0; }
+#kept { margin-top: 1.25rem; }
+#kept-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); grid-auto-rows: 1fr; gap: .6rem; margin: .6rem 0; } /* every box is as big as the others */
+#kept > #kept-top { margin: 0; }
 #kept-top strong { font-size: 1.25rem; }
 /* The first card is the switch */
 #kept-random { display: grid; place-content: center; justify-items: center; gap: .15rem; min-height: 132px; padding: .75rem; font-size: .9375rem; letter-spacing: 0; text-transform: none; color: #a9a9b3; clip-path: none; }
@@ -10,7 +11,7 @@
 #kept-random strong { font-size: 1.25rem; text-transform: uppercase; }
 #kept-random:hover, #kept-random[aria-pressed=true] { color: #fff; }
 #kept-random[aria-pressed=true] { border-color: var(--red); box-shadow: inset 0 -3px 0 var(--red); }
-#kept > p:last-child { grid-column: 1 / -1; margin: .25rem 0 0; }
+#kept > p:last-child { margin: .25rem 0 0; }
 #kept-note { flex-basis: 100%; margin: 0; padding: .5rem .75rem; font-size: .875rem; line-height: 1.4; }
 .keep { display: flex; flex-direction: column; background: var(--raise); border: 1px solid #2c2c33; }
 .keep.on { border-color: var(--red); box-shadow: inset 0 -3px 0 var(--red); }
@@ -25,14 +26,14 @@
 .keep > div button { min-height: 44px; padding: 0 .2rem; font-size: .8125rem; letter-spacing: 0; text-transform: none; color: #b9b9c2; background: none; }
 .keep > div button:hover:not(:disabled) { color: #fff; background: var(--raise-hover); }
 .keep > div button:disabled { color: #6f6f79; }
-.keep.on > div button { margin-bottom: 3px; }
-.keep > p { display: none; margin: 0; padding: .4rem .6rem; min-height: 44px; font-size: .8125rem; line-height: 1.25; }
+.keep > p { display: none; margin: 0; padding: .35rem .6rem 0; height: 44px; font-size: .8125rem; line-height: 1.25; }
 .asking input { display: none; }
 .keep.asking > p { display: block; }
 .keep > div .yes { color: #fff; }
-.keep.empty { border-style: dashed; border-color: #3a3a43; background: none; }
+.keep.empty { position: relative; border-style: dashed; border-color: #3a3a43; background: none; }
 .empty :is(input, p, div) { display: none; }
-.empty .face { flex: 1; display: grid; place-content: center; justify-items: center; gap: .3rem; min-height: 132px; font-size: .875rem; letter-spacing: 0; text-transform: none; color: #a9a9b3; background: none; }
+.keep.empty::before { content: ''; padding-top: 100%; margin-bottom: 88px; } /* the room a picture, a name and two buttons take */
+.empty .face { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: .3rem; font-size: .875rem; letter-spacing: 0; text-transform: none; color: #a9a9b3; background: none; }
 .empty .face b { font-size: 2rem; font-weight: 400; line-height: 1; }
 .empty .face:hover { color: #fff; background: var(--raise); }
 @media (max-height: 500px) { #kept-note { flex: 1 1 0; min-width: 0; padding: .3rem .5rem; font-size: .8125rem; } } /* beside the buttons, or it covers the cards */
