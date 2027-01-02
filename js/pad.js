@@ -148,7 +148,8 @@
     if (hit(PAUSE) && r.id === 'pause') { back(r); return; }
     if (hit(4) || hit(5)) {
       const t = [...r.querySelectorAll('#ways button, .sides button')], tabs = [...r.querySelectorAll('[role=tab]')].filter(shows);
-      if (t.length) t[hit(5) ? 1 : 0].click();
+      const now = t.findIndex((e) => e.getAttribute('aria-pressed') === 'true');
+      if (t.length) t[now < 0 ? +hit(5) : TV.clamp(now + (hit(5) ? 1 : -1), 0, t.length - 1)].click();
       if (tabs.length) { const b = tabs[TV.clamp(tabs.findIndex((e) => e.getAttribute('aria-selected') === 'true') + (hit(5) ? 1 : -1), 0, tabs.length - 1)]; b.click(); go(b); }
     }
 

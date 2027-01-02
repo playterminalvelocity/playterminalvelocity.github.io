@@ -4,6 +4,7 @@
   // A row for each slot from the top down, and how high on the body it points, in metres
   const ROWS = { hat: 1.95, hair: 1.82, face: 1.67, extra: 1.62, mask: 1.56, neck: 1.43, coat: 1.28, top: 1.12, arms: 0.95, gear: 0.8, legs: 0.58, feet: 0.08 }, ORDER = Object.keys(ROWS);
   const LEAST = 48, GAP = [0.4, 0.58]; // the room a row needs in pixels, and how far its arrows stand from the middle at the top and at the bottom
+  const SIDES = ['fit', 'set', 'kept'];
   const NAMES = 184, DYES = 190; // room for the names, and for the colours beside one
   const CHEVRON = '<svg viewBox="0 0 24 44" aria-hidden="true"><path d="M18 3 6 22l12 19"/></svg>', LOCK = '<svg class="lock" viewBox="0 0 12 14" aria-hidden="true"><path d="M1 6h10v7H1zM3.2 6V4a2.8 2.8 0 0 1 5.6 0v2"/></svg>';
   // game: what game.js lends us, see there. shown: the look on the figure, which can have pieces you are only trying on
@@ -25,11 +26,11 @@
     TV.emit('wear', {});
     paint();
   }
-  // Clothes, or what is on the emote wheel, see wheel.js
-  function side(emotes) {
-    $('wardrobe').classList.toggle('emoting', emotes); $('wardrobe').scrollTop = 0;
-    $('side-fit').setAttribute('aria-pressed', !emotes); $('side-set').setAttribute('aria-pressed', emotes);
-    if (emotes) TV.Wheel.paint(); else layout();
+  // Clothes (fit), what is on the emote wheel (set), see wheel.js, or the characters they saved (kept), see saved.js
+  function side(to) {
+    $('wardrobe').classList.toggle('emoting', to === 'set'); $('wardrobe').classList.toggle('keeping', to === 'kept'); $('wardrobe').scrollTop = 0;
+    for (const k of SIDES) $(`side-${k}`).setAttribute('aria-pressed', k === to);
+    if (to === 'set') TV.Wheel.paint(); else if (to === 'kept') TV.Saved.open(); else layout();
   }
   const undo = () => { if (past.length) put(past.pop(), true); };
   function step(s, by) {
@@ -121,6 +122,7 @@
       swatches(s);
     }
     for (const g of groups) g();
+    if ($('wardrobe').classList.contains('keeping')) TV.Saved.paint();
     const shut = [...new Set(SLOTS.map((s) => shown[s]).filter(locked))].map((k) => L.LOCKED[k]);
     const paint = Object.values(shown.finish).filter((id) => !game.unlocked().includes(id)).map((id) => TV.Finishes.LIST[id].name);
     $('fit-note').textContent = [...shut.map(({ name, how }) => `You're only trying on the ${name} pieces. ${how}.`), ...(paint.length ? [`You're only trying out ${paint.join(' and ')}. Finishes come out of the Dead Drop.`] : [])].join(' ');
@@ -166,7 +168,7 @@
     if (e.key === 'Escape') { e.preventDefault(); game.leave(); }
     else if ($('wardrobe').classList.contains('emoting')) return;
     else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); undo(); }
-    else if (by && !e.target.closest('input')) { // up and down for the row, left and right for what is in it
+    else if (by && !e.target.closest('input') && !$('wardrobe').classList.contains('keeping')) { // up and down for the row, left and right for what is in it
       e.preventDefault();
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') step(active, by);
       else { pick(ORDER[(ORDER.indexOf(active) + by + ORDER.length) % ORDER.length]); rows[active].name.focus({ preventScroll: !$('wardrobe').classList.contains('list') }); }
@@ -188,7 +190,8 @@
       }
     });
     $('slots').prepend(...ORDER.map(row));
-    $('side-fit').addEventListener('click', () => side(false)); $('side-set').addEventListener('click', () => side(true));
+    for (const k of SIDES) $(`side-${k}`).addEventListener('click', () => side(k));
+    TV.Saved.init({ look: game.look, shown: () => shown, unlocked: game.unlocked, put });
     $('shuffle').addEventListener('click', shuffle);
     $('undo').addEventListener('click', undo);
     turning($('view'));
@@ -196,7 +199,7 @@
   }
   function open() {
     shown = game.look(); past = [];
-    side(false); paint();
+    side('fit'); paint();
     rows[active].box.querySelector('.next').focus({ preventScroll: true });
   }
   // Take off whatever was only being tried on

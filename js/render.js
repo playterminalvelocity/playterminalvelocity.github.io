@@ -968,16 +968,17 @@
     return true;
   }
 
-  // Somebody's head and shoulders on a small canvas of its own, for the lobby. Every look is only drawn once
-  const faces = new Map(), FACE = [272, 136];
-  function shoot(l) {
-    const [w, h] = FACE, v = TV.Avatars.make(l.skin, l), place = new T.Scene(), eye = new T.PerspectiveCamera(13, w / h, 0.1, 10), sun = new T.DirectionalLight(0xe6ecf6, 3), was = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
+  // Somebody on a small canvas of its own: head and shoulders for the lobby, or down to the knees for the Locker. Every look is only
+  // drawn once. Each: the size, how far they are turned, where the eye is and what it looks at
+  const faces = new Map(), SHOTS = { face: [[272, 136], 0.55, [-0.17, 1.72, 2.05], [-0.17, 1.655, 0]], half: [[288, 288], 0.35, [0, 1.5, 6.1], [0, 1.31, 0]] };
+  function shoot(l, shot) {
+    const [[w, h], turned, from, to] = SHOTS[shot], v = TV.Avatars.make(l.skin, l), place = new T.Scene(), eye = new T.PerspectiveCamera(13, w / h, 0.1, 10), sun = new T.DirectionalLight(0xe6ecf6, 3), was = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
     const target = new T.WebGLRenderTarget(w, h, { samples: 4, colorSpace: T.SRGBColorSpace }), px = new Uint8ClampedArray(w * h * 4), out = document.createElement('canvas');
     for (const q of v.weapons || []) q.visible = false;
-    TV.Figures.stand(v); v.root.rotation.y = Math.PI + 0.55;
+    TV.Figures.stand(v); v.root.rotation.y = Math.PI + turned;
     for (let i = 0; i < 40; i++) TV.Figures.drift(v, 0.6, 0, 0, i / 60, 1 / 60); // hair and cloth come to rest
     if (v.pose) v.pose();
-    sun.position.set(-1, 1.4, 1.6); eye.position.set(-0.17, 1.72, 2.05); eye.lookAt(-0.17, 1.655, 0);
+    sun.position.set(-1, 1.4, 1.6); eye.position.set(...from); eye.lookAt(...to);
     place.add(v.root, new T.HemisphereLight(0x9aa4b6, 0x1a1214, 2.2), sun);
     renderer.setRenderTarget(target); renderer.setClearColor(0x17171b, 1); renderer.clear();
     renderer.render(place, eye);
@@ -988,10 +989,10 @@
     for (let y = 0; y < h; y++) out.getContext('2d').putImageData(new ImageData(px.slice(y * w * 4, (y + 1) * w * 4), w, 1), 0, h - 1 - y); // the card counts from the bottom
     return out;
   }
-  function portrait(l) {
-    const look = TV.Looks.clean(l), key = JSON.stringify(look), c = document.createElement('canvas');
-    if (!faces.has(key) && !lost) { faces.set(key, shoot(look)); if (faces.size > 40) faces.delete(faces.keys().next().value); }
-    [c.width, c.height] = FACE;
+  function portrait(l, shot = 'face') {
+    const look = TV.Looks.clean(l), key = shot + JSON.stringify(look), c = document.createElement('canvas');
+    if (!faces.has(key) && !lost) { faces.set(key, shoot(look, shot)); if (faces.size > 40) faces.delete(faces.keys().next().value); }
+    [c.width, c.height] = SHOTS[shot][0];
     if (faces.has(key)) c.getContext('2d').drawImage(faces.get(key), 0, 0);
     return c;
   }
