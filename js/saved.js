@@ -2,7 +2,7 @@
 // Not the weapon, which is chosen in a match, see pick.js, and not the emote wheel. They are kept in this browser only.
 (() => {
   const L = TV.Looks, KEY = 'tv.saved', LONG = 16, $ = (id) => document.getElementById(id);
-  let game, list = [], cards = [], asking = null, askedAt = 0, kept = true, turn = 0; // asking: [which card, 'swap' or 'drop'], while it waits for a yes, since askedAt. kept: the browser lets us save. turn: counts the times the pictures were asked for
+  let game, list = [], rest = [], cards = [], asking = null, askedAt = 0, kept = true, turn = 0; // asking: [which card, 'swap' or 'drop'], while it waits for a yes, since askedAt. kept: the browser lets us save. rest: saved when there were more places than now, and waiting for an empty one. turn: counts the times the pictures were asked for
 
   const make = (tag, o, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
   const pure = (l) => L.clean({ ...l, gun: '' }); // without what they fight with
@@ -14,11 +14,13 @@
     let all = null;
     try { all = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { if (!kept) return; /* storage blocked: what we have lasts until the page closes */ }
     if (!kept) return;
-    list = Array.from({ length: TV.C.saves }, (_, i) => { const q = Array.isArray(all) && all[i]; return q && typeof q === 'object' && q.look ? { name: title(q.name, i), look: pure(q.look) } : null; });
+    const good = (Array.isArray(all) ? all : []).map((q, i) => (q && typeof q === 'object' && q.look ? { name: title(q.name, i), look: pure(q.look) } : null)), n = TV.C.saves;
+    rest = good.slice(n).filter(Boolean);
+    list = Array.from({ length: n }, (_, i) => good[i] || rest.shift() || null);
   }
   function write(i, q) {
     read(); list[i] = q;
-    try { localStorage.setItem(KEY, JSON.stringify(list)); kept = true; } catch (e) { kept = false; }
+    try { localStorage.setItem(KEY, JSON.stringify([...list, ...rest])); kept = true; } catch (e) { kept = false; }
   }
   const say = (text) => { $('kept-note').textContent = text; $('kept-note').hidden = !text; };
 

@@ -162,7 +162,7 @@ TV.C = {
   // over: how long the result stays up before your rank is shown
   ranked: { modes: ['1v1', '2v2', '3v3'], wait: 30, close: 300, wide: 600, loosen: 15, win: 25, lose: 20, least: 5, scale: 600, over: 5 },
 
-  saves: 10, // how many characters the Locker keeps, see saved.js. More is fine, but with fewer the last ones are lost
+  saves: 5, // how many characters the Locker keeps, see saved.js. With Randomize that makes six boxes, two by three
 
   // The store. until: the last day the kits are sold. pay: coins for an enemy, a wave cleared, Kestrel, and online for
   // eliminating a player, winning a match, and playing one to the end without winning
