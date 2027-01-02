@@ -211,7 +211,7 @@ The numbers are under `ranked` in `js/config.js`, the ranks in `js/ranks.js`, th
 | --- | --- |
 | Express | Three freight trains side by side at full speed, at night. Fall off and you are dead. Open air. Not in 1v1. |
 | Last Ride | An abandoned amusement park: a carousel, a big wheel, a mirror maze, and a coaster track you can run along. Open air. Not in 1v1. |
-| Low Tide | Two wrecked cargo ships on black sand at night, with cranes over them. Open air. Not in 1v1. |
+| Low Tide | Two wrecked cargo ships on black sand at night, with cranes over them. Open air, and something lives in the water. Not in 1v1. |
 | Blackout | A wide neon street in the rain, with a square, a stalled tram, bridges, shops and alleys. The power fails now and then. Open air. |
 | The Opera | A burnt-out theatre: seats, balconies, a stage and a maze behind it. Indoors. |
 | Ward Zero | An abandoned hospital on two floors, joined where the upper one fell in. Indoors. |
@@ -244,11 +244,25 @@ The eight newest maps are written in metres and always the same size too:
 - **How big:** Low Tide, Blackout, The Opera, Ward Zero and Cold Storage each have about 14,000 to 16,500 square metres to fight on, all floors counted. All but Low Tide are drawn small and then pulled apart along lines, which are the numbers in `stretch` at the top of each map's file: [where, how many metres to put in].
 - **Express:** about 15,500 square metres on three trains, 186 metres long. The red and the blue train are the same, turned round. The trains stand still and the land goes by: forest, fields, towns, a station, a river, a tunnel with another train coming the other way before it. It goes by the computer's clock, so everyone in a match sees about the same. The gaps between the trains are 5 metres. You can jump them with a run-up, and there are planks at four places. Falling on the tracks kills, except in the lobby and during your spawn protection, when you are put back. Bots mind the edge. A grapple catches the crane and what hangs from it. The land and its order are `PLAN` in `js/rush.js`, the speed is `rush` in `js/express.js`, and `RAIL` in `js/audio.js` is how loud the train is.
 - **Last Ride:** about 17,800 square metres. The left and right half are the same. The coaster track goes all the way round and is broken over the path at both ends of the park, so you have to jump there; stairs beside the path lead up to it. A grapple catches the wheel, its cabins, the tents and the two drop towers. Past the fence the Vigil watches.
-- **Low Tide:** the sea all round is out of bounds. Hulls are long enough to run along, and a grapple catches the cranes.
+- **Low Tide:** the sea all round is out of bounds. Hulls are long enough to run along, and a grapple catches the cranes. Keep an eye on the water, see **The kraken** below.
 - **Blackout:** every 42 seconds the power goes for 8 seconds. Only the signs and the blades still glow. It goes by the clock of the round, so it is dark for everyone at once. You hear the rain, and it gets quieter and duller under a roof; `RAIN` in `js/audio.js` is how loud it is. The numbers are `cut` in `js/blackout.js`.
 - **The Opera:** the chandelier and the bars above the stage hold a grapple. Stairs behind the side doors lead up to the balconies and the gallery over the stage.
 - **Cold Storage:** the tops of the racks are a third way through, between the floor and the catwalks.
 - **Dead Air:** you can fight through the cabin, on its roof, or on the ledges down in the canyon. Falling to the bottom kills.
+
+### The kraken
+
+Something lives in the sea around Low Tide, and under its sand. In Battlegrounds, 2v2 and 3v3 it attacks about every 20 seconds, and everyone in the match sees the same attack:
+
+- **It grabs you:** its tentacles come up one after the other, look round, and reach for whoever is nearest. They come out of the sea for people up to 18 m from the water, and everywhere else out of the tide pools or up through the sand, which swells just before. The decks, the holds and the crane are within reach too. You are warned half a second before one comes for you. Send it back into the water with one slash, 4 pistol or 6 rifle hits, or a parry just as it touches you. A teammate can do that for you. Or outrun it, or get behind something. If it catches you, slash the arm three times to get free, or a teammate can shoot it. Otherwise it throws you across the map. You can still grapple in the air.
+- **It throws a container:** the ring shows where that comes down. Get out, or face it and parry as it lands: then it is cut in two and does nothing to you. Whatever lands stays there as cover until the match is over.
+- **It takes the ships:** once per match it tears the front off both ships and drags them into the sea. In Battlegrounds after 2 minutes, in the team modes from round 3.
+
+It never kills anyone from full health: being thrown costs about a third of it, a container about two thirds. Its warnings are pale, because red already has a meaning. For the next match the map is whole again.
+
+It isn't in Competitive, Solo waves or practice. In a private match the host can turn it off with **Hazards** in the lobby, which is only there while the map is Low Tide or Random. Bots fight it or run from it, the easy ones not very well. Phones draw its arms with less detail.
+
+The host's game decides when and where it attacks. Whether somebody was caught or hit is up to their own game, as with bullets. Its numbers are `kraken` in `js/config.js`.
 
 ## Emotes
 
@@ -390,6 +404,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/player.js` | Movement, wall running, guns, blade combo, finisher, parry, instability |
 | `js/bullets.js` | Projectiles and parrying |
 | `js/vigil.js` | The marksmen who shoot anyone out of bounds |
+| `js/kraken.js`, `js/tentacles.js` | The kraken on Low Tide. The first holds its rules, the shape of its arms and what it has done to the map, the second how it all looks |
 | `js/bots.js`, `js/rival.js` | The three enemy types, and the boss |
 | `js/style.js` | Style meter |
 | `js/match.js` | Waves, practice and scoring |
