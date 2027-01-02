@@ -7,7 +7,7 @@
   const IN = { rest: '' };
   for (const k of ['shot', 'slash', 'guard', 'switch', 'swap', 'reload', 'reloaded', 'telegraph', 'lunge', 'vigilAim', 'vigilShot']) IN[k] = 'arms';
   for (const k of ['hit', 'parry', 'block', 'hurt', 'died', 'finish', 'staggered', 'deflect', 'clash', 'wasted', 'fatigued', 'refused', 'rested', 'destabilized', 'parriedBack', 'broken', 'steadied', 'recovered', 'rivalGuard']) IN[k] = 'hits';
-  for (const k of ['thunder', 'power']) IN[k] = 'world';
+  for (const k of ['thunder', 'power', 'kraken']) IN[k] = 'world';
   const bus = {};
   let to = ''; // where what is being played now goes
   function into(name, f) { const was = to; to = name; try { f(); } finally { to = was; } }
@@ -163,6 +163,29 @@
     if (e.mine) { noise('highpass', 6000, 700, 0.14, 0.8); tone('sawtooth', 1500, 55, 0.16, 0.3); }
     later(e.mine ? 320 : 180, () => { noise('lowpass', 520, 50, 1.5, e.mine ? 0.6 : 0.35, 0.6); tone('sine', 78, 28, 0.9, e.mine ? 0.45 : 0.25); });
   });
+  // The kraken: low and wet, and iron when it gets hold of something. k: how near it is
+  const gulp = (k, f) => tone('sine', f, f * 2.1, 0.09, 0.2 * k), groan = (k, from, to, dur) => { tone('sawtooth', from, to, dur, 0.13 * k); tone('sawtooth', from * 1.02, to * 0.97, dur, 0.11 * k); noise('bandpass', from * 7, to * 5, dur * 0.8, 0.18 * k, 4); };
+  const BEAST = {
+    stir: (k) => { noise('lowpass', 120, 210, 1, 0.6 * k, 0.8); noise('bandpass', 900, 1500, 0.9, 0.09 * k, 0.6); tone('sine', 40, 58, 0.95, 0.26 * k); }, // the sand, before one breaks through
+    rise: (k, of) => { if (of.build === 'giant') return; if (of.b.dry) { noise('bandpass', 720, 170, 0.8, 0.6 * k, 0.6); noise('lowpass', 260, 70, 1.1, 0.55 * k, 0.8); tone('sine', 74, 34, 0.6, 0.4 * k); return; } noise('lowpass', 300, 90, 1.1, 0.6 * k, 0.8); for (let n = 0; n < 5; n++) later(70 + n * 130, () => gulp(k, TV.rand(62, 120))); },
+    seen: (k, of, mine) => { groan(k * (mine ? 0.9 : 0.5), 64, 92, 0.5); if (mine) for (const n of [0, 1, 2]) later(n * 190, () => tone('sine', 84 + n * 14, 56, 0.2, 0.3 + n * 0.08)); }, // the three knocks are only for you
+    reach: (k, of, mine) => { noise('bandpass', 190, 760, 1, (mine ? 1.2 : 0.5) * k, 1.1); noise('lowpass', 420, 120, 0.8, 0.35 * k); },
+    sink: (k, of) => { if (of.b.dry) { noise('bandpass', 640, 200, 1, 0.3 * k, 0.6); noise('lowpass', 300, 70, 0.9, 0.35 * k); return; } noise('lowpass', 520, 80, 0.9, 0.4 * k); for (let n = 0; n < 3; n++) later(140 + n * 150, () => gulp(k, TV.rand(54, 90))); },
+    caught: (k) => { noise('bandpass', 760, 210, 0.36, 0.6 * k, 1.4); tone('sine', 98, 56, 0.5, 0.4 * k); },
+    wound: (k) => { noise('bandpass', 950, 260, 0.13, 0.5 * k, 1.3); tone('sine', 150, 70, 0.1, 0.25 * k); },
+    severed: (k) => { noise('bandpass', 1300, 180, 0.3, 0.7 * k, 1.1); groan(k * 1.3, 96, 38, 1.3); },
+    free: (k) => noise('lowpass', 700, 120, 0.4, 0.4 * k),
+    toss: (k) => noise('bandpass', 320, 1500, 0.4, 0.55 * k),
+    lift: (k) => { groan(k, 58, 84, 1); later(120, () => ring(150, 0.16 * k, 0.9)); noise('lowpass', 800, 120, 0.5, 0.4 * k); },
+    hurl: (k) => noise('bandpass', 180, 820, 0.8, 0.6 * k),
+    land: (k) => { tone('sine', 96, 26, 0.7, 0.7 * k); noise('lowpass', 1400, 70, 0.6, 0.7 * k); ring(118, 0.34 * k, 1.1); },
+    cut: (k) => { ring(640, 0.5 * k, 0.9); noise('highpass', 2400, 9000, 0.08, 0.7 * k); noise('lowpass', 1500, 110, 0.3, 0.5 * k); },
+    ships: () => { tone('sine', 62, 34, 2.6, 0.4); noise('lowpass', 220, 60, 2.6, 0.4); },
+    clamp: (k) => { noise('lowpass', 900, 80, 0.5, 0.6 * k); groan(k, 74, 52, 1.4); },
+    tear: (k) => { groan(k * 1.5, 66, 30, 2.1); ring(84, 0.4 * k, 1.8); noise('bandpass', 620, 150, 1.9, 0.5 * k, 2); noise('lowpass', 900, 60, 1.1, 0.6 * k); },
+    sunk: (k) => { noise('lowpass', 1000, 60, 2.2, 0.7 * k); tone('sine', 70, 24, 1.3, 0.45 * k); for (let n = 0; n < 6; n++) later(500 + n * 210, () => gulp(k, TV.rand(46, 90))); },
+  };
+  on('kraken', (e) => { if (BEAST[e.what] && e.near > 0.1) BEAST[e.what](e.near, e.of, e.mine); });
   on('lunge', () => noise('bandpass', 500, 2000, 0.2, 0.4));
   on('leap', () => noise('bandpass', 300, 900, 0.2, 0.15));
   on('botLand', () => { tone('sine', 110, 35, 0.25, 0.4); noise('lowpass', 500, 90, 0.2, 0.3); });

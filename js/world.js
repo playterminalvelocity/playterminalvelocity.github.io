@@ -316,6 +316,7 @@
       low: m.low || TV.C.player.killY, deep: m.deep || TV.C.vigil.deep, fatal: !!m.fatal, // where a fall ends, from where on nobody comes back up, and whether it kills
       edge: [0, 1, 2].map((i) => (m.edge && m.edge[i]) || Infinity),
     });
+    if (m.kraken) TV.Kraken.stage.take(name); // which pieces it can take away
   }
   // lamps: [x, y, z] for a red beacon with its bulb in the same place, or { light, bulb }
   function add(name, m) {

@@ -1,6 +1,6 @@
 // Rules of a match: waves, bosses, scoring, damage. No input, menus or graphics in here.
 (() => {
-  const C = TV.C, W = TV.World, VIGIL = { name: 'The Vigil' };
+  const C = TV.C, W = TV.World, VIGIL = { name: 'The Vigil' }, OTHERS = { vigil: VIGIL, kraken: { name: 'The Kraken' } }; // who can take you out without being a player
   const IDLE = { f: 0, s: 0, jump: false, jumpP: false, slide: false, dashP: false, grapple: false, grappleP: false, fire: false, fireP: false, parryP: false, emoteP: false }; // hands off
 
   class Match {
@@ -15,6 +15,7 @@
       this.nav = mode === 'online' ? null : new TV.Nav();
       this.style = new TV.Style();
       this.vigil = new TV.Vigil(); // who shoots you if you leave the map
+      this.kraken = new TV.Kraken(this); // what reaches for you out of the sea. Online, on Low Tide
       this.killer = null; // { name } of whoever finished you, if anyone did
       this.queue = [];
       this.spawnT = 0; this.breakT = 2; this.wave = 0; this.waveAt = -99; // waveAt: when this one began
@@ -61,7 +62,8 @@
       this.askT = Math.max(0, this.askT - dt);
       if (wait) p.switchT = Math.min(C.weapons.swap, this.askT) + dt; // empty hands, until you have chosen or the time is up
       if (!p.dead) p.tick(wait ? { ...input, ...IDLE } : input, dt, this);
-      if (p.dead || !this.watched) this.vigil.reset(); else this.vigil.tick(p, dt, this);
+      this.kraken.tick(dt);
+      if (p.dead || !this.watched) this.vigil.reset(); else if (p.held || p.flung > 0) { this.vigil.rest(dt); this.vigil.fired = false; } else this.vigil.tick(p, dt, this); // they don't shoot at what it throws
       this.topSpeed = Math.max(this.topSpeed, p.speed);
       if (this.nav) this.nav.update(p, dt);
       for (const b of this.everyone) b.tick(dt, this);
@@ -230,5 +232,5 @@
   }
 
   TV.Match = Match;
-  Match.VIGIL = VIGIL; Match.IDLE = IDLE;
+  Match.OTHERS = OTHERS; Match.IDLE = IDLE;
 })();

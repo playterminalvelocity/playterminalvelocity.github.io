@@ -131,7 +131,7 @@
     e.innerHTML = `<svg viewBox="0 0 24 24" role="img" aria-label="${ph ? 'On a phone' : 'On a computer'}"><path d="${ph ? 'M7 2h10v20H7zM10.500 18.500h3' : 'M2 4h20v13H2zM8 21h8M12 17v4'}"/></svg>`;
     return e;
   }
-  // r: { mode, map (a name, or random), people, me, team (ours), bots (how good, or '' for none), thumbs (do guns fire by themselves on phones), tune (can we still change things), mute (makes the button for it), going, code }
+  // r: { mode, map (a name, or random), people, me, team (ours), bots (how good, or '' for none), thumbs (do guns fire by themselves on phones), beast (are the hazards of a map on: does the kraken attack), tune (can we still change things), mute (makes the button for it), going, code }
   function room(r) {
     const m = O.modes[r.mode], map = r.map === 'random' ? 'Random map' : TV.World.maps[r.map].name;
     const src = `art/${r.mode}-wide.webp`;
@@ -140,6 +140,7 @@
     $('mode-now').textContent = `Mode: ${m.name}`; $('map-now').textContent = r.map === 'random' ? 'Map: Random' : `Map: ${map}`;
     $('bots-now').textContent = `Bots: ${r.bots ? C.crowd.levels[r.bots].name : 'None'}`;
     $('thumbs-now').textContent = `Phone auto fire: ${r.thumbs ? 'On' : 'Off'}`; $('thumbs-row').hidden = !r.people.some((p) => p.ph);
+    $('hazards-now').textContent = `Hazards: ${r.beast ? 'On' : 'Off'}`; $('hazards-row').hidden = !(r.map === 'random' ? m.maps : [r.map]).some((k) => TV.World.maps[k].kraken); // only where there is one
     for (const b of $('online').querySelectorAll('[data-tune]')) b.disabled = !r.tune;
     const at = document.activeElement, was = at && at.closest('#players') ? [...$('players').querySelectorAll('button')].indexOf(at) : -1;
     const row = (p) => {

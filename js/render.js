@@ -262,7 +262,7 @@
     if (solid === false && !glow) m.castShadow = !mat.transparent;
     return m;
   }
-  const asBox = (b) => ({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2, w: b.x1 - b.x0, h: b.y1 - b.y0, d: b.z1 - b.z0, kind: b.kind });
+  const asBox = (b) => ({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2, w: b.x1 - b.x0, h: b.y1 - b.y0, d: b.z1 - b.z0, kind: b.kind, part: b.part });
 
   const hot = (r, g, b) => { const m = new T.MeshBasicMaterial(); m.color.setRGB(r, g, b); return m; };
 
@@ -308,7 +308,7 @@
       scene.add(light, bulb);
       beacons.push(light); lampBulbs.push(bulb);
     }
-    TV.Ground.init(T, scene, worldMats, moonDir); TV.Rush.init(T, scene, worldMats, { merge, boulders, lettering });
+    TV.Ground.init(T, scene, worldMats, moonDir); TV.Rush.init(T, scene, worldMats, { merge, boulders, lettering }); TV.Tentacles.init(T, scene, worldMats, { merge, lettering, burst, jolt: rumble });
     showMap();
   }
 
@@ -321,6 +321,7 @@
     if (!places[mapNow]) scene.add((places[mapNow] = buildMap()));
     for (const k in places) places[k].visible = k === mapNow;
     beacons.forEach((b, i) => { const l = W.lamps[i]; b.visible = lampBulbs[i].visible = true; b.position.set(...(l ? l.light : [0, -200, 0])); lampBulbs[i].position.set(...(l ? l.bulb : [0, -200, 0])); });
+    TV.Tentacles.show();
     roomLights.forEach((b, i) => { // [x, y, z, colour, strength, reach, and 'mains' or 'tube' if it can fail]. Unused ones stay on at zero, so nothing has to recompile.
       const l = W.lights[i];
       b.intensity = l ? l[4] : 0;
@@ -339,15 +340,15 @@
   }
 
   function buildMap() {
-    const place = new T.Group(), mats = worldMats, strip = mats.strip;
+    const place = new T.Group(), mats = worldMats, strip = mats.strip, whole = TV.Kraken.stage.map === TV.World.map ? TV.Kraken.stage : TV.World; // as it was built, even if the kraken has had some of it since
     const stripGeo = new T.BoxGeometry(1, 1, 1);
     const groups = new Map(), put = (b, solid) => { const key = `${b.kind}${solid ? '' : '+'}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(b); };
-    for (const b of TV.World.boxes) if (b.kind) put(asBox(b), true); // the others have a shape of their own
+    for (const b of whole.boxes) if (b.kind) put(asBox(b), true); // the others have a shape of their own
     if (TV.World.land) place.add(mood.winter ? TV.Winter.build(moonDir, mood.hor, mats) : TV.Ground.build());
     if (!mood.winter && TV.World.props.length) for (const m of TV.Shapes.build(T, TV.World.props, mats)) place.add(m);
-    for (const b of TV.World.decor) put(b, false);
-    for (const [key, list] of groups) place.add(key.startsWith('sheen') ? pools(list, mats[list[0].kind]) : key === 'rock+' ? boulders(list, mats.rock) : merge(list, mats[list[0].kind], !key.endsWith('+')));
-    for (const s of TV.World.signs) place.add(lettering(s));
+    for (const b of whole.decor) put(b, false);
+    for (const [key, list] of groups) place.add(key.startsWith('sheen') ? pools(list, mats[list[0].kind]) : key === 'rock+' ? boulders(list, mats.rock) : TV.Tentacles.note(merge(list, mats[list[0].kind], !key.endsWith('+')), list));
+    for (const s of whole.signs) { const m = lettering(s); m.userData.whole = true; place.add(TV.Tentacles.note(m, [s])); }
     for (const b of TV.World.boxes) {
       if (b.kind !== 'deck') continue;
       // Thin red light lines along every deck edge
@@ -1464,6 +1465,16 @@
     glint.position.set(0, -300, 0); sight.position.set(0, -300, 0); glint.frustumCulled = false; // drawn once down there, so the first one doesn't stutter
     scene.add(glint, sight);
   }
+  // The kraken of Low Tide, see tentacles.js. In the kill cam, as it was then
+  function syncKraken(match, a, dt) {
+    const m = TV.Game && TV.Game.match || match, film = TV.Replay.on, k = film ? 1 : a;
+    const who = (id) => (film ? [...match.everyone, match.self].find((b) => b && b.seat === id) : (m.cast || []).find((b) => b.who === id));
+    TV.Tentacles.sync(m.kraken, film ? TV.Replay.at : m.time - C.STEP * (1 - a), dt, (id) => { const b = who(id); return b && !b.dead ? { x: lerp(b.prev.x, b.pos.x, k), y: lerp(b.prev.y, b.pos.y, k), z: lerp(b.prev.z, b.pos.z, k) } : null; });
+  }
+  // What it does goes through the ground: how hard, and how far away it can still be felt
+  const QUAKE = { stir: [0.22, 20], rise: [0.3, 26], caught: [0.7, 16], lift: [0.5, 24], land: [1.1, 28], clamp: [0.9, 80], tear: [1.2, 110], sunk: [0.6, 80] };
+  function rumble(what, x, y, z) { const q = QUAKE[what], n = q ? 1 - Math.hypot(x - cam.position.x, z - cam.position.z) / q[1] : 0; if (n > 0) shake = Math.min(1.2, Math.max(shake, q[0] * Math.sqrt(n))); }
+
   function syncVigil(match, dt, live) {
     const v = match.vigil, from = live && !match.player.dead ? v.from : null;
     if (!warm) glint.visible = sight.visible = !!from;
@@ -1756,7 +1767,7 @@
     show(new T.Sprite(new T.SpriteMaterial({ map: ring || (ring = ringTex()), transparent: true, depthWrite: false })));
     if (!edging) edge({}, false);
     show(new T.Mesh(box, edging));
-    for (const o of [...TV.Winter.samples(), ...TV.Ground.samples(), ...TV.Wings.samples()]) show(o);
+    for (const o of [...TV.Winter.samples(), ...TV.Ground.samples(), ...TV.Wings.samples(), ...TV.Tentacles.samples()]) show(o);
     for (const k of ['sand', 'server', 'wet', 'glass', 'sheet', 'tent', 'steel', 'sheenR']) { const g = new T.PlaneGeometry(0.1, 0.1); g.setAttribute('color', new T.Float32BufferAttribute(new Array(12).fill(1), 3)); const m = new T.Mesh(g, worldMats[k]); m.receiveShadow = true; show(m); }
     const painted = TV.Weapons.paint(TV.Avatars.pistol(), 'blank');
     hands.add(painted); for (const root of [gunRig, hookRig, swordRig, painted]) getReady({ root }, hands, handCam); hands.remove(painted);
@@ -1857,7 +1868,7 @@
     syncBots(match, a, wdt, live); syncSmears();
     kickUp(match, wdt); syncEffects(match, a, wdt);
     syncRings(dt); // these keep going through a freeze frame
-    syncVigil(match, dt, live);
+    syncVigil(match, dt, live); syncKraken(match, a, wdt);
     TV.Corpses.tick(wdt); TV.Wings.tick(wdt);
     if (!live) rope.visible = false;
     const showHands = live && !p.dead && room * smooth(out) < 0.35;

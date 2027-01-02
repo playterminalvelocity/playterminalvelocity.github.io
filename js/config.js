@@ -97,6 +97,24 @@ TV.C = {
   // but never sooner than `least`. ease: how fast your time comes back inside. The shot always kills. damage is what it does
   // to whoever you send it into, before the usual parry bonus.
   vigil: { warn: 2, aim: 1, flight: 0.12, again: 1.6, haste: 0.88, least: 0.5, ease: 1, notice: 0.15, deep: -6, far: 120, speed: 200, damage: 45 },
+  // The kraken of Low Tide, see kraken.js. first, every: seconds into a round until it attacks, and between two attacks. hand: how often it
+  // reaches for somebody rather than throws something. keep: how long an attack is remembered, for the kill cam.
+  // grab: hold, high: for how long, and how high up, it has you. hurt, crush, toss: what being caught costs, each half second of it, and the
+  //   throw. fly: how fast you go across the map. The rest is explained below
+  // hurl: when it has the container, lifts it, the ring shows, lets go of it, and it lands. size, damage: of the ring, and in it
+  // rip: after, round: not before that many seconds of a Battlegrounds match, or that round. strike, wrapped, tear, lifted, out, gone: the ships
+  kraken: {
+    first: [10, 16], every: [16, 24], hand: 0.6, keep: 8,
+    // How many arms come up at most, how far apart, and how many seconds after one another. Out of the sea for somebody up to reach metres from it. For
+    // everybody else out of a pool, or up through the sand, which swells for stir seconds first. They look for people long metres from where they came up, or
+    // short ones on the island, and up to above metres off the ground, which is the top of the crane. rise, look, stay: seconds to come up, to look round
+    // before the first try, and to keep looking if there is nobody. notice: the warning before one reaches out, then it follows you at that speed for chase
+    // seconds. near: this close, and it has you. nerve: the damage that sends it back before it has anybody (one slash is always enough), and then the others
+    // leave you alone for rest seconds. strong, slash: how much it takes to cut somebody free, and what a slash does then
+    grab: { arms: 3, apart: 7, gap: [0.5, 1.1], reach: 18, above: 24, long: 32, short: 26, stir: 0.9, rise: 1.1, look: [0.5, 1.1], stay: 5.5, notice: 0.5, speed: 15, push: 36, chase: 2.5, near: 1.3, nerve: 72, rest: 0.9, hold: 2.4, high: 6.5, strong: 100, slash: 34, hurt: 10, crush: 3, toss: 12, fly: 26 },
+    hurl: { grip: 1.35, lift: 1.4, aim: 1.9, go: 2.55, land: 3.6, size: 3.4, damage: 65, push: 9 },
+    rip: { after: 120, round: 3, strike: 2.5, wrapped: 3.7, tear: 4.3, lifted: 6.1, out: 8.9, gone: 11 },
+  },
 
   // broken: how long they are destabilized once clashes have filled their bar
   // The gunner's gap is short enough for one perfect parry to turn all three shots
@@ -124,14 +142,16 @@ TV.C = {
   //   parry, turnBlade    how often they try to parry shots, and a slash. slow: how late that can come, in seconds
   //   near, far           how close they like to be with a rifle
   //   hop, dash, slide, hook   how many times a second, at most, they do that while it is any use
+  //   flee, lag, split    the kraken: how often they get out of its ring, how long it takes them to see one, and how often they try to parry a container
+  //   fight               how often they stand and fight an arm that reaches for them. Otherwise they may still run
   // every: they think once in this many steps, taking turns
   crowd: {
     every: 2,
     names: ['Cinder', 'Dirge', 'Vex', 'Hollow', 'Rook', 'Nox', 'Thorn', 'Omen', 'Husk', 'Grim', 'Ashen', 'Wraith'],
     levels: {
-      easy: { name: 'Easy', react: 0.75, miss: 5.5, track: 4.5, turn: 5, lead: 0.2, recoil: 0, head: 0, burst: 4, rest: [0.8, 1.6], tap: [0.3, 0.55], cut: [0.9, 1.7], wary: 0, parry: 0.08, turnBlade: 0.1, slow: 0.1, near: 6, far: 18, hop: 0.15, dash: 0.05, slide: 0, hook: 0 },
-      medium: { name: 'Medium', react: 0.35, miss: 2.3, track: 9, turn: 8, lead: 0.6, recoil: 0.5, head: 0.1, burst: 8, rest: [0.45, 0.9], tap: [0.12, 0.28], cut: [0.4, 0.7], wary: 0.4, parry: 0.25, turnBlade: 0.25, slow: 0.07, near: 8, far: 22, hop: 0.4, dash: 0.35, slide: 0.25, hook: 0.25 },
-      hard: { name: 'Hard', react: 0.2, miss: 1.7, track: 15, turn: 13, lead: 0.9, recoil: 0.85, head: 0.25, burst: 12, rest: [0.25, 0.55], tap: [0.04, 0.14], cut: [0.32, 0.5], wary: 0.7, parry: 0.5, turnBlade: 0.45, slow: 0.05, near: 9, far: 26, hop: 0.7, dash: 0.8, slide: 0.5, hook: 0.7 },
+      easy: { name: 'Easy', react: 0.75, miss: 5.5, track: 4.5, turn: 5, lead: 0.2, recoil: 0, head: 0, burst: 4, rest: [0.8, 1.6], tap: [0.3, 0.55], cut: [0.9, 1.7], wary: 0, parry: 0.08, turnBlade: 0.1, slow: 0.1, near: 6, far: 18, hop: 0.15, dash: 0.05, slide: 0, hook: 0, flee: 0.45, lag: [0.5, 0.9], split: 0.05, fight: 0.25 },
+      medium: { name: 'Medium', react: 0.35, miss: 2.3, track: 9, turn: 8, lead: 0.6, recoil: 0.5, head: 0.1, burst: 8, rest: [0.45, 0.9], tap: [0.12, 0.28], cut: [0.4, 0.7], wary: 0.4, parry: 0.25, turnBlade: 0.25, slow: 0.07, near: 8, far: 22, hop: 0.4, dash: 0.35, slide: 0.25, hook: 0.25, flee: 0.75, lag: [0.3, 0.65], split: 0.15, fight: 0.45 },
+      hard: { name: 'Hard', react: 0.2, miss: 1.7, track: 15, turn: 13, lead: 0.9, recoil: 0.85, head: 0.25, burst: 12, rest: [0.25, 0.55], tap: [0.04, 0.14], cut: [0.32, 0.5], wary: 0.7, parry: 0.5, turnBlade: 0.45, slow: 0.05, near: 9, far: 26, hop: 0.7, dash: 0.8, slide: 0.5, hook: 0.7, flee: 0.95, lag: [0.2, 0.45], split: 0.35, fight: 0.6 },
     },
   },
   bossEvery: 5,

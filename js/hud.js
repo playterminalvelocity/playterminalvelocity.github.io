@@ -12,7 +12,7 @@
   const margin = () => Math.max(TV.Touch.on ? 14 : 20, Math.min(44, w * 0.03));
   let hit, hurts, callout, title, parryT, missT, feed, rankT, bossFill, clock = 0, song = { t: 0 }, kills = [], marks = [];
   let sides, beat, burn; // for the Vigil: the red at both sides, the pulse of the ring, and the white when a shot gets you
-  let turnY = 0; // where TURN BACK is
+  let turnY = 0, warned = false; // where TURN BACK is, or what the kraken has you do, and whether that is there now
   let danceT = 0, dance = null; // while you dance: how much of its name shows, and which it is, see emotes.js
   let bal; // the instability bar. v: what it shows, tail: what was just taken off, glow, kick and nudge: how it reacts, free: just cleared
   const STILL = { v: 0, tail: 0, seen: 0, glow: 0, kick: 0, nudge: 0, free: 0 };
@@ -196,7 +196,7 @@
     bal.glow = Math.max(0, bal.glow - dt * 3.5); bal.kick = Math.max(0, bal.kick - dt * 4); bal.nudge = Math.max(0, bal.nudge - dt * 4); bal.free = Math.max(0, bal.free - dt * 1.5);
     bal.seen = TV.clamp(bal.seen + (v > 0.004 || hot || bal.free > 0 ? dt * 9 : -dt * 3), 0, 1);
     const y = m + (match.boss ? 132 : 78);
-    if (!bal.seen || (match.vigil.warned && y + 46 > turnY)) return; // out there, the shot matters more
+    if (!bal.seen || ((match.vigil.warned || warned) && y + 46 > turnY)) return; // out there, the shot matters more
     const half = Math.min(260, w * 0.21), quiet = calm.matches, cx = w / 2 + (quiet ? 0 : Math.sin(clock * 83) * (bal.kick * 6 + bal.nudge * 4 + (hot && !stunned ? 0.8 : 0)));
     const red = stunned ? 1 : soft(bal.v, 0.35, 0.95), tone = hue3(Math.max(0, red - bal.glow * 0.9)), fat = bal.glow * 3, ht = 7 + fat, top = y - fat / 2;
     g.globalAlpha = bal.seen;
@@ -337,6 +337,36 @@
     text('TURN BACK', cx, y, 34, RED, 'center', 700);
     text(say, cx, y + 30, 16, INK, 'center', 600);
   }
+  // The kraken, see kraken.js. Pale, because red means other things already. It has you: cut yourself free. Or something is about to come down where
+  // you stand. What it throws can be parried, and the ring closes for that as it does for a shot from the Vigil
+  const SEA = '#bfe6ee';
+  function kraken(match) {
+    const p = match.player, arm = p.held, cx = w / 2, cy = h / 2, y = Math.max(Math.min(Math.max(h * 0.17, 168), cy - 150), margin() + 72), keys = !thumbs(), off = arm || match.vigil.warned || match.holding, hunter = off ? null : match.kraken.hunter, r = off ? null : match.kraken.ringAt(p.pos);
+    warned = !!(arm || hunter || r);
+    if (!warned) return;
+    turnY = y;
+    if (arm) {
+      const wide = Math.min(240, w * 0.34), blade = p.blade.name.toLowerCase();
+      text('IT HAS YOU', cx, y, 34, SEA, 'center', 700);
+      if (p.weapon === 1) cue([...(keys ? [{ do: 'fire' }] : []), 'Cut yourself free'], cx, y + 30, 16, INK, 'center', 600);
+      else cue([...(keys ? [{ do: TV.Pad.on ? 'swap' : p.first === 1 ? 'first' : 'second' }] : []), `Draw your ${blade} and cut yourself free`], cx, y + 30, 16, INK, 'center', 600);
+      bar(cx - wide / 2, y + 50, wide, 6, arm.hp / C.kraken.grab.strong, SEA);
+      return;
+    }
+    if (!r) {
+      // Where its end is, seen from you, and how much of it is left
+      const { q, hp } = hunter.arm, x = q.x - p.pos.x, z = q.z - p.pos.z, a = Math.atan2(x * Math.sin(p.yaw) + z * Math.cos(p.yaw), x * Math.cos(p.yaw) - z * Math.sin(p.yaw)), k = TV.clamp(1 - hunter.far / 22, 0, 1), wide = Math.min(200, w * 0.3);
+      text(`IT'S REACHING FOR YOU`, cx, y, 34, SEA, 'center', 700);
+      text('Shoot it, slash it, or outrun it', cx, y + 30, 16, INK, 'center', 600);
+      bar(cx - wide / 2, y + 50, wide, 6, hp / C.kraken.grab.nerve, SEA);
+      arc(cx, cy, Math.min(74, cy - y - 72), a - 0.3 - k * 0.3, a + 0.3 + k * 0.3, SEA, 3 + k * 5);
+      return;
+    }
+    text('GET OUT OF THE RING', cx, y, 34, SEA, 'center', 700);
+    const faced = p.faces(r.dir), now = r.left <= p.blade.window;
+    cue(faced ? ['or', ...(keys ? [{ do: 'parry' }] : []), 'parry it as it lands'] : ['or face it, and parry it as it lands'], cx, y + 30, 16, INK, 'center', 600);
+    if (faced) arc(cx, cy, 34 + Math.max(0, r.left) * Math.min(66, (cy - y - 84) / 1.65), 0, 6.283, now ? '#fff' : SEA, now ? 4 : 2);
+  }
   // They got you: everything goes white, with their sights still burnt in
   function burnt(dt) {
     burn = Math.max(0, burn - dt * 2.4);
@@ -368,7 +398,7 @@
 
   // ---------- Kill feed, top right. Newest at the bottom. ----------
   // Online, a name is { name, ally } instead of one of these.
-  const NAMES = { you: 'YOU', gunner: 'GUNNER', duelist: 'DUELIST', sniper: 'SNIPER', rival: 'KESTREL', vigil: 'VIGIL' };
+  const NAMES = { you: 'YOU', gunner: 'GUNNER', duelist: 'DUELIST', sniper: 'SNIPER', rival: 'KESTREL', vigil: 'VIGIL', kraken: 'KRAKEN' };
   const FOE = '#ff9aa5', ALLY = '#a9c6ff', KEEP = 5;
   const called = (n) => (typeof n === 'object' ? n.name : NAMES[n]), hue = (n) => (n === 'you' ? INK : n.ally ? ALLY : FOE);
   const shape = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
@@ -381,6 +411,7 @@
     blade: [22, () => sword(1)],
     dagger: [17, () => { stroke([-6, 6], [-2, 1.5]); stroke([-5, -1], [1, 4]); shape([[-3.5, -0.5], [7, -7], [0.5, 3.5]]); }],
     finisher: [22, () => { sword(1); sword(-1); }], // crossed blades
+    kraken: [22, () => { for (const [wide, a, b] of [[4, 0, 0.45], [3, 0.4, 0.75], [2, 0.7, 1]]) { g.lineWidth = wide; stroke(...Array.from({ length: 12 }, (_, i) => { const q = a + (b - a) * i / 11; if (q < 0.5) return [-9 + q * 14, 8 - q * 2 - Math.sin(q * 3.14) * 9]; const t = (q - 0.5) * 2, r = 6.5 - t * 4.2, n = 2.6 + t * 5.4; return [4 + Math.cos(n) * r, -2 + Math.sin(n) * r]; })); } }], // an arm with its end rolled up
     parry: [20, () => { stroke([8, 5], [8, -3], [-6, -3]); shape([[-10, -3], [-4, -8], [-4, 2]]); }], // sent back
     head: [18, () => { g.beginPath(); g.arc(0, 0, 5, 0, 6.283); g.stroke(); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) stroke([x * 3, y * 3], [x * 8, y * 8]); }],
   };
@@ -545,8 +576,9 @@
     g.fillStyle = 'rgba(236,236,240,.14)'; g.fillRect(0, h - strip, w, 3); g.fillStyle = RED; g.fillRect(0, h - strip, w * R.done, 3);
     if (you && !by.alone) { const s = TV.Render.project(you.pos.x, you.pos.y + you.h + 0.4, you.pos.z); if (s.on) text('YOU', s.x * w, s.y * h, 15, INK, 'center', 700); }
     const way = by.how.fin ? 'finisher' : by.how.m ? by.kit.blade : by.how.rf ? 'parry' : by.kit.gun;
-    text(by.alone === 'fall' ? 'YOU FELL' : by.alone ? 'THE VIGIL' : by.name.toUpperCase(), w / 2, y - 9, 24, FOE, 'center', 700);
-    text(by.alone === 'fall' ? (TV.World.fatal ? 'UNDER THE TRAIN' : 'OUT OF THE MAP') : by.alone ? 'GOT YOU OUT OF BOUNDS' : `GOT YOU ${WAYS[way] || ''}${by.how.h ? ', TO THE HEAD' : ''}`.trim(), w / 2, y + 15, 13, INK, 'center', 600);
+    const alone = { fall: ['YOU FELL', TV.World.fatal ? 'UNDER THE TRAIN' : 'OUT OF THE MAP'], vigil: ['THE VIGIL', 'GOT YOU OUT OF BOUNDS'], kraken: ['THE KRAKEN', by.how.c ? 'HIT YOU WITH A CONTAINER' : 'GOT HOLD OF YOU'] }[by.alone];
+    text(alone ? alone[0] : by.name.toUpperCase(), w / 2, y - 9, 24, FOE, 'center', 700);
+    text(alone ? alone[1] : `GOT YOU ${WAYS[way] || ''}${by.how.h ? ', TO THE HEAD' : ''}`.trim(), w / 2, y + 15, 13, INK, 'center', 600);
     if (wide) text('KILL CAM', m + inset, y, 18, RED, 'left', 700);
     if (thumbs()) text('TAP TO SKIP', w - m - inset, y, 15, INK, 'right', 700); else if (!TV.Pick.open) { cue([{ do: TV.Pad.on ? 'jump' : 'fire' }, ...(wide && !TV.Pad.on ? ['OR', { do: 'jump' }] : []), 'TO SKIP'], w - m, wide ? y - 12 : h - strip - 16, 14, INK, 'right', 600); if (wide) cue([{ do: 'kit' }, 'TO CHANGE LOADOUT'], w - m, y + 13, 13, DIM, 'right', 600); }
   }
@@ -751,6 +783,7 @@
     if (match.online && match.phase === 'over') { onlineHead(match, margin()); scoreboard(match, runs); return; }
     if (match.online) tags(match);
     vigil(match, dt);
+    kraken(match);
     shaken(match);
     threats(match);
     openings(p, match);
@@ -805,6 +838,13 @@
   });
   TV.on('parry', (e) => { parryT = 0.3; say(e.perfect ? 'PERFECT PARRY' : 'PARRY', e.perfect ? 'perfect' : 'good'); });
   TV.on('block', () => say('BLOCKED', 'plain', 0.4));
+  TV.on('kraken', (e) => {
+    if (e.what === 'wound' && e.of) hit = { t: 0.12 };
+    else if (e.what === 'ships') say('IT HAS THE SHIPS', 'plain', 2.6);
+    else if (e.mine && e.what === 'free') say('CUT LOOSE', 'good', 1.2);
+    else if (e.mine && e.what === 'cut') say('CUT IN TWO', 'good', 1.2);
+    else if (e.mine && e.what === 'severed') say('DRIVEN BACK', 'good', 1.2);
+  });
   TV.on('vigilWarn', () => { sides = 1; });
   TV.on('vigilBeat', () => { beat = 1; });
   TV.on('vigilShot', (e) => { if (e.mine && !e.parry) burn = 1; });

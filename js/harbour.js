@@ -1,7 +1,7 @@
 // Low Tide: a graveyard of ships on black sand, at night, with the sea out. Two freighters lie split open, with decks to run over and
 // holds to run through. The sand is open ground (see world.js), drawn by ground.js, and the water all round is past the edge.
 (() => {
-  const { both, kit, at, turned, even, noise, soft, mix, dice, EAST, NORTH, SOUTH, COLD, RED, AMBER } = TV.Draft, PI = Math.PI;
+  const { both, kit, at, turned, even, noise, soft, mix, dice, EAST, NORTH, SOUTH, COLD, RED, AMBER } = TV.Draft, PI = Math.PI, W = TV.World;
   const SEA = -0.55, SHIP = [-10, 30]; // how high the water stands, and the middle of the first ship. The other lies at the far end, turned round
   const DECK = 8.4;
 
@@ -9,6 +9,11 @@
   const POOLS = [[-28, -3, 7], [-68, 28, 7], [-8, 48, 8], [40, -42, 7], [22, 12, 5.5]]; // water the tide left: [x, z, how wide]
   const BARS = [[95, 18, 8], [24, 78, 8], [-52, 76, 6]]; // sandbanks out in the sea, for the brave
   const shore = (x, z) => { const u = Math.max(0, Math.abs(x) - 62), v = Math.max(0, Math.abs(z) - 43); return Math.hypot(u, v) - 16.5 + even(x, z, 11) * 1.2; }; // less than 0 is on the beach
+  // The shortest way out to sea from a place, and how far the water is that way
+  function seaward(x, z) {
+    const u = Math.abs(x) - 62, v = Math.abs(z) - 43, a = Math.max(0, u), b = Math.max(0, v), l = Math.hypot(a, b), [i, j] = l > 0.5 ? [a / l, b / l] : u > v ? [1, 0] : [0, 1];
+    return { x: x < 0 ? -i : i, z: z < 0 ? -j : j, far: 16.5 - (l > 0.5 ? l : Math.max(u, v)) };
+  }
   function height(x, z) {
     let h = 0.42 + even(x, z, 19) * 0.75 + even(x, z, 6) * 0.14;
     const out = shore(x, z);
@@ -24,8 +29,16 @@
     return h;
   }
 
+  // What the kraken can take (see kraken.js) gets a name: everything that `make` builds, or only what `which` says
+  function part(name, make, which = () => true) {
+    const lists = [W.boxes, W.decor, W.signs], from = lists.map((l) => l.length);
+    make();
+    lists.forEach((l, i) => { for (const o of l.slice(from[i])) if (which(o)) o.part = name; });
+  }
+
   // ---------- A ship ----------
   // u runs along it from stern to bow, v across. It broke at 2 to 12
+  const fore = (k) => (o) => { const u = (o.x === undefined ? (o.x0 + o.x1) / 2 : o.x) * k.fx - SHIP[0]; return u > 10.5 || Math.abs(u - 6.6) < 0.05; }; // the front of it, and the planks that lead there
   function ship(k, name) {
     const [cx, cz] = SHIP, b = (u, top, v, w, h, d, kind) => k.b(cx + u, top, cz + v, w, h, d, kind), d = (u, top, v, w, h, l, kind, o) => k.d(cx + u, top, cz + v, w, h, l, kind, o), TOP = 9.2;
     // Sides: red below where the water used to be, black above
@@ -73,13 +86,14 @@
 
   function build(raw) {
     const R = dice(23), c = kit(raw), ground = raw.groundAt;
-    let n = 0;
+    let n = 0, crates = 0;
     both(raw, (k) => {
-      ship(k, n++ ? 'MERCY' : 'ORPHEUS');
+      part(`ship${n}`, () => ship(k, n ? 'MERCY' : 'ORPHEUS'), fore(k)); n++;
       // Containers that came off the decks. [x, z, long, along x?, top, material]
       const crate = (x, z, long, flat, top, kind) => { k.b(x, top, z, flat ? long : 2.6, top > 3 ? 2.6 : top + 1.6, flat ? 2.6 : long, kind); k.d(x, top + 0.02, z, flat ? long + 0.08 : 2.68, 0.14, flat ? 2.68 : long + 0.08, 'rust'); };
-      crate(-60, 7, 12, false, 2.5, 'container'); crate(-60, 4.9, 6.2, false, 5.1, 'container2'); crate(-56.6, 9.9, 6.2, false, 2.3, 'container2');
-      crate(-68, -19, 6.2, true, 2.4, 'container2'); crate(-38, -4.6, 6.2, true, 1.5, 'container'); crate(-60, -36, 12, true, 2.5, 'container'); crate(-58, -36, 6.2, true, 5.1, 'container2'); crate(-42, 48, 12, true, 2.3, 'container2'); crate(8, 47, 6.2, false, 2.2, 'container'); crate(46, 40, 6.2, true, 2.5, 'container'); crate(34, 17, 6.2, false, 1.5, 'container2');
+      const loose = (...o) => part(`crate${crates++}`, () => crate(...o)); // small enough, and near enough to the water, to be thrown
+      crate(-60, 7, 12, false, 2.5, 'container'); loose(-60, 4.9, 6.2, false, 5.1, 'container2'); loose(-56.6, 9.9, 6.2, false, 2.3, 'container2');
+      loose(-68, -19, 6.2, true, 2.4, 'container2'); crate(-38, -4.6, 6.2, true, 1.5, 'container'); crate(-60, -36, 12, true, 2.5, 'container'); loose(-58, -36, 6.2, true, 5.1, 'container2'); crate(-42, 48, 12, true, 2.3, 'container2'); loose(8, 47, 6.2, false, 2.2, 'container'); loose(46, 40, 6.2, true, 2.5, 'container'); crate(34, 17, 6.2, false, 1.5, 'container2');
       // The crane: four legs, a platform and an arm out over the middle
       const X = -46, Z = -17;
       for (const a of [-3, 3]) for (const e of [-3, 3]) { k.b(X + a, 19, Z + e, 0.8, 21, 0.8, 'rust'); }
@@ -118,6 +132,10 @@
   TV.World.add('harbour', {
     name: 'Low Tide', note: 'Ship graveyard on black sand, open air', build, size: 1.55, edge: [84, 65, 27], past: (x, z) => shore(x, z) > 5,
     land: { height, half: 128, paint: 'sand' },
+    // mid: the middle of the first ship's front. hull: how far its skin is from there across, up and down. end: where that middle goes under.
+    // arms: where each comes out of the water, where along the ship it takes hold, how far that slips along, to where round the hull, how thick
+    // sea, pools: how high the water stands, and the pools on both halves of the island, for arms to come out of
+    kraken: { seaward, sea: SEA, pools: POOLS.flatMap(([x, z]) => [[x, z], [-x, -z]]), mid: [13, 4.6, 30], hull: [7.3, 5.1, 6.7], end: [2, -15, 69], arms: [[-14, 80, -4.6, 3.4, 470, 2.1], [14, 86, 4.6, 2.2, 405, 1.9], [38, 80, 0, 0, 0, 2]] },
     teams: [TEAM, turned(TEAM)], ffa: [...FFA, ...turned(FFA)],
     lamps: [[-46, 21.4, -17], [46, 21.4, 17], [-35.4, 13.4, 32], [35.4, 13.4, -32]],
     lights: [[-33.8, 11.4, 30, AMBER, 40, 18], [33.8, 11.4, -30, AMBER, 40, 18], [-14, 6, 30, COLD, 60, 22], [14, 6, -30, COLD, 60, 22], [0, 3, 0, RED, 50, 18]],

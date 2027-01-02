@@ -7,7 +7,7 @@
 // In public matches everything goes through a relay, so nobody learns a stranger's IP address. In private ones only if there is no direct way.
 (() => {
   const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-  const PRIVATE = 'terminal-velocity-room-', PUBLIC = `terminal-velocity-open11-${Math.round(TV.C.online.mapScale * 100)}-`; // only finds matches on the same maps
+  const PRIVATE = 'terminal-velocity-room-', PUBLIC = `terminal-velocity-open12-${Math.round(TV.C.online.mapScale * 100)}-`; // only finds matches on the same maps
   const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alikes
   const SIZE = 6, SLOTS = 12, FLOOD = 900; // most messages a second from one player
   const STATE_GAP = 24; // milliseconds between bundles of positions
@@ -90,7 +90,7 @@
   }
 
   // What players may say to each other through the host. Everything else stops at the host.
-  const RELAY = new Set(['shot', 'reflect', 'hit', 'ow', 'clash', 'parried', 'died', 'st', 'say']);
+  const RELAY = new Set(['shot', 'reflect', 'hit', 'ow', 'clash', 'parried', 'died', 'st', 'say', 'kr']);
 
   // The match sets: admit(hello) -> { no } or { you, welcome }, onJoin(id), onMessage(from, message), onLeave(id), onClose()
   class Room {

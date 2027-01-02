@@ -6,7 +6,7 @@
 // The host is the referee: who is in, on which team, when rounds start and who won.
 // Everything received is range-checked.
 (() => {
-  const C = TV.C, D = C.online, W = TV.World, VERSION = `25-${D.mapScale}`;
+  const C = TV.C, D = C.online, W = TV.World, VERSION = `26-${D.mapScale}`;
   const num = (v, lo, hi, or = 0) => (Number.isFinite(v) ? TV.clamp(v, lo, hi) : or);
   const whole = (v, lo, hi) => Math.floor(num(v, lo, hi, lo));
   const vec = (a, lim) => {
@@ -39,7 +39,7 @@
       this.weapon = 0; this.slash = 0; this.slashAge = 9; this.parryAge = 9; this.guardEnd = 0; this.turn = 0; this.turnAge = 9; this.shotAge = 9; this.rope = null;
       this.wall = null; // the way the wall they are running along faces
       this.full = false; this.brokenT = 9; this.slowest = 9; this.running = false; // staggered, and full: destabilized. For how long, the slowest they have gone since, and whether they are on the move
-      this.emote = null; this.dance = null; // dancing: { id, t: for how long }, and the same with from, when it began by their own clock
+      this.held = false; this.emote = null; this.dance = null; // dancing: { id, t: for how long }, and the same with from, when it began by their own clock
       this.buf = []; this.off = null; this.last = -1; this.aim = { x: 0, y: 0, z: -1 };
     }
     get blade() { return C.blades[this.loadout.blade]; }
@@ -73,7 +73,8 @@
       this.buf.push({ t, p: vec(d.slice(3, 6), 200), v: vec(d.slice(6, 9), 120), yaw: num(d[9], -1e6, 1e6), pitch: num(d[10], -1.6, 1.6) });
       if (this.buf.length > 40) this.buf.shift();
       if (back) { this.pos = { ...this.buf[0].p }; this.prev = { ...this.pos }; }
-      const f = whole(d[11], 0, 1023);
+      const f = whole(d[11], 0, 2047);
+      this.held = !!(f & 1024); // by the kraken
       this.grounded = !!(f & 1); this.sliding = !!(f & 2); this.h = f & 4 ? C.move.crouchH : C.move.standH;
       const fazed = f & 520; // 8: destabilized, 512: only staggered
       if (fazed && this.state !== 'stagger') { this.brokenT = 0; this.slowest = 99; this.running = false; }
@@ -138,6 +139,10 @@
       this.picked = new Set(); // who has chosen what to fight with, before the first round
       this.recap = false; this.watching = new Map(); // recap: our kill cam is on or about to be, see replay.js. watching: for the host, who has one and when it is over at the latest
       this.thumbs = !welcome || welcome.au !== 0; // may guns fire by themselves on phones? In a private match the host decides
+      this.beast = !welcome || welcome.kx !== 0; // and does the kraken attack, on a map that has one? See kraken.js
+      this.kraken.host = !welcome; this.kraken.send = (m) => this.room.event({ k: 'kr', ...m });
+      TV.Kraken.stage.mend(); // whatever it did to this map in another match
+      if (welcome) { const was = TV.Kraken.stage.read(welcome.ks); TV.Kraken.stage.set(was.torn, was.moved); }
       this.bulletSpeed = D.bullet;
       this.turned = new Set(); // bullets we have parried
       this.crossed = new Map(); // when two players last clashed
@@ -227,7 +232,7 @@
       if (ai) p.ai = this.fill; else p.ph = !!m.ph;
       this.people.set(id, p); this.heard.set(id, 0);
       if (!ai) TV.emit('callout', { text: `${p.name.toUpperCase()} JOINED`, tone: 'plain' });
-      return { you: id, welcome: { v: VERSION, mode: this.kind, map: W.map, pick: this.pick, phase: this.phase, t: Math.max(0, this.t), round: this.round, s: this.points, w: this.winner, b: this.fill, au: +this.thumbs, q: Math.max(0, this.queueT), l: this.list() } };
+      return { you: id, welcome: { v: VERSION, mode: this.kind, map: W.map, pick: this.pick, phase: this.phase, t: Math.max(0, this.t), round: this.round, s: this.points, w: this.winner, b: this.fill, au: +this.thumbs, kx: +this.beast, ks: this.kraken.state, q: Math.max(0, this.queueT), l: this.list() } };
     }
 
     list() { return [...this.people.values()].map((p) => [p.id, p.name, p.look, p.team, p.in ? 1 : 0, p.alive ? 1 : 0, p.kills, p.deaths, p.ai, p.rp, +p.ph]); }
@@ -235,7 +240,7 @@
       this.tellList();
       if (this.pub && !this.comp && this.rules.size === 1 && this.playing && !this.people.get(id).ai) this.setPhase('wait'); // they took a bot's place: nobody walks into a duel half lost
     }
-    tellList() { if (this.host) this.room.event({ k: 'list', b: this.fill, au: +this.thumbs, l: this.list() }); TV.emit('roster'); }
+    tellList() { if (this.host) this.room.event({ k: 'list', b: this.fill, au: +this.thumbs, kx: +this.beast, l: this.list() }); TV.emit('roster'); }
 
     takeList(l) {
       if (!Array.isArray(l)) return;
@@ -328,7 +333,7 @@
     // why: 'host' brought us back, or the 'rules' changed
     backToLobby(why) {
       this.phase = 'wait'; this.t = this.round = this.askT = this.judgeT = 0; this.points = [0, 0]; this.winner = -1;
-      this.bullets.list = []; this.turned.clear(); this.crossed.clear();
+      this.bullets.list = []; this.turned.clear(); this.crossed.clear(); this.kraken.settle(); TV.Kraken.stage.mend();
       for (const p of this.people.values()) {
         p.in = p.alive = false; p.kills = p.deaths = 0; p.st = [0, 0, 0, 0];
         if (p.bot) { p.bot.dead = true; p.bot.buf = []; } // until they are ready again
@@ -362,6 +367,7 @@
       this.tellList();
     }
     setThumbs(on) { if (this.tunable) { this.thumbs = on; this.tellList(); } }
+    setBeast(on) { if (this.tunable) { this.beast = on; this.tellList(); } }
     // We changed clothes
     dress(look) {
       const l = TV.Looks.clean(look);
@@ -442,6 +448,7 @@
         }
       }
       for (const p of this.people.values()) p.alive = p.in;
+      this.kraken.settle(); if (n === 1) TV.Kraken.stage.mend(); // in a new match everything is back in its place
       if (W.map !== map) { W.load(map); TV.emit('newMap'); }
       this.bullets.list = []; this.turned.clear();
       if (this.me.in) this.place();
@@ -450,13 +457,13 @@
     }
 
     endRound(winner, points) {
-      this.phase = 'end'; this.t = D.endTime; this.points = points;
+      this.phase = 'end'; this.t = D.endTime; this.points = points; this.kraken.calm();
       TV.emit('roundEnd', { won: winner < 0 ? null : winner === this.me.team });
     }
 
     finishMatch(winner, points) {
       this.phase = 'over'; this.t = this.comp ? C.ranked.over : D.overTime; this.winner = winner; this.points = points; this.askT = 0;
-      this.player.finish = null; this.player.grapple = null; this.player.calm();
+      this.player.finish = null; this.player.grapple = null; this.player.calm(); this.kraken.calm();
       TV.emit('matchOver', { won: winner === this.me.team });
     }
 
@@ -469,8 +476,9 @@
     }
 
     newRound(n, map, points) {
-      this.room.event({ k: 'list', b: this.fill, au: +this.thumbs, l: this.list().map((q) => (n === 1 ? [...q.slice(0, 6), 0, 0, ...q.slice(8)] : q)) });
-      this.room.event({ k: 'round', n, map, s: points });
+      this.room.event({ k: 'list', b: this.fill, au: +this.thumbs, kx: +this.beast, l: this.list().map((q) => (n === 1 ? [...q.slice(0, 6), 0, 0, ...q.slice(8)] : q)) });
+      if (n > 1) this.kraken.settle();
+      this.room.event({ k: 'round', n, map, s: points, ...(n > 1 && this.kraken.on ? { ks: this.kraken.state } : {}) });
       this.startRound(n, map, points);
     }
 
@@ -491,7 +499,7 @@
         case 'count': // nobody left to wait for
           if (this.round === 1 && this.t > C.lead && this.here.every((p) => this.picked.has(p.id))) { this.t = C.lead; this.room.event({ k: 'go', t: C.lead }); }
           break;
-        case 'live': this.judge(dt); break;
+        case 'live': this.judge(dt); this.kraken.allowed = this.beast && !this.comp; this.kraken.plan(dt, { time: this.rules.time - this.t, round: this.teams ? this.round : 0 }); break;
         case 'end':
           for (const [id, t] of this.watching) if (this.time > t) this.watching.delete(id);
           if (this.t > 0 || this.watching.size) break; // the next round waits for the kill cams
@@ -583,7 +591,7 @@
     sendState() {
       const p = this.player, g = p.grapple, r = p.wallRun, e = p.emote;
       const f = (p.grounded ? 1 : 0) | (p.sliding ? 2 : 0) | (p.crouched ? 4 : 0) | (p.stunT > 0 ? 8 : p.reelT > 0 ? 512 : 0) | (p.reloadT > 0 ? 16 : 0)
-        | (r ? 32 | FACING.findIndex(([x, z]) => x === r.nx && z === r.nz) << 6 : 0) | KITS.indexOf(p.loadout) << 8;
+        | (r ? 32 | FACING.findIndex(([x, z]) => x === r.nx && z === r.nz) << 6 : 0) | KITS.indexOf(p.loadout) << 8 | (p.held ? 1024 : 0);
       this.room.state([
         this.sent++, this.life, cut(this.time, 1000), cut(p.pos.x), cut(p.pos.y), cut(p.pos.z), cut(p.vel.x, 10), cut(p.vel.y, 10), cut(p.vel.z, 10),
         cut(p.bodyYaw, 1000), e ? 0 : cut(p.viewPitch, 1000), f, p.weapon, p.slash, cut(Math.min(9, p.slashAge)), cut(Math.min(9, p.parryAge)), cut(p.guardEnd), Math.ceil(p.hp),
@@ -650,7 +658,7 @@
       bullet.net = 0;
     }
 
-    // by: the person who did it. Nobody for a fall, or for the Vigil, who sign themselves in `how`
+    // by: the person who did it. Nobody for a fall, or for the Vigil and the kraken, who sign themselves in `how`
     hurtPlayer(damage, from, how = {}, by = null) {
       const p = this.player;
       if (p.dead || p.safeT > 0 || this.phase === 'over') return;
@@ -662,7 +670,7 @@
         if (how.fin) { if (p.stunT > 0) p.recover(); else p.reelT = Math.min(p.reelT, 0); } // one execution for each mistake
         return;
       }
-      p.dead = true; p.grapple = null; p.finish = null; this.downT = 0; this.killer = by || (how.by === 'vigil' ? TV.Match.VIGIL : null);
+      p.dead = true; p.grapple = null; p.finish = null; this.downT = 0; this.killer = by || TV.Match.OTHERS[how.by] || null;
       this.room.event({ k: 'died', lf: this.life, by: by ? by.id : -1, dm: damage, ...how });
       this.record(this.me, by, how);
       TV.emit('died', { by: by && by.bot, how });
@@ -681,7 +689,7 @@
       const tag = (q) => (q.id === this.meId ? 'you' : { name: q.name.toUpperCase(), ally: !this.enemy(q) }), kit = by && (by.bot || this.player).loadout;
       TV.emit('slain', by
         ? { who: tag(who), by: tag(by), hand: by.bot && by.bot.id, way: how.m ? 'blade' : how.rf ? 'parry' : kit.gun, blade: how.m && kit.blade, head: !!how.h, finisher: !!how.fin }
-        : how.by === 'vigil' ? { who: tag(who), by: 'vigil', way: 'rifle' } : { who: tag(who), way: 'fall' });
+        : how.by === 'vigil' ? { who: tag(who), by: 'vigil', way: 'rifle' } : how.by === 'kraken' ? { who: tag(who), by: 'kraken', way: 'kraken' } : { who: tag(who), way: 'fall' });
     }
 
     // ---------- Things we were told ----------
@@ -692,9 +700,10 @@
       if (!who || from === this.meId) return;
       switch (m.k) {
         // From the host only
-        case 'list': if (!from) { const was = this.me.in, team = this.me.team; this.fill = levelOf(m.b); this.thumbs = m.au !== 0; this.takeList(m.l); if (this.me.in && !was) this.join(); else if (this.me.in && team !== this.me.team && !this.fighting) this.place(); } return;
+        case 'list': if (!from) { const was = this.me.in, team = this.me.team; this.fill = levelOf(m.b); this.thumbs = m.au !== 0; this.beast = m.kx !== 0; this.takeList(m.l); if (this.me.in && !was) this.join(); else if (this.me.in && team !== this.me.team && !this.fighting) this.place(); } return;
         case 'phase': if (!from && ['wait', 'soon'].includes(m.p)) this.setPhase(m.p, num(m.t, 0, 60)); return;
-        case 'round': if (!from && W.maps[m.map] && W.maps[m.map].teams) this.startRound(whole(m.n, 1, 999), m.map, this.pair(m.s)); return;
+        case 'round': if (!from && W.maps[m.map] && W.maps[m.map].teams) { this.startRound(whole(m.n, 1, 999), m.map, this.pair(m.s)); if (m.ks) { const was = TV.Kraken.stage.read(m.ks); TV.Kraken.stage.set(was.torn, was.moved); } } return;
+        case 'kr': this.kraken.hear(m, from); return;
         case 'lobby': if (!from && !this.pub) this.backToLobby(m.w === 'rules' ? 'rules' : 'host'); return;
         case 'end': if (!from) this.endRound(whole(m.w, -1, 1), this.pair(m.s)); return;
         case 'rules': if (!from && D.modes[m.mode] && D.modes[m.mode].maps.includes(m.map) && !this.me.in) this.setRules(m.mode, m.map, D.modes[m.mode].maps.includes(m.pick) ? m.pick : 'random'); return;
@@ -765,9 +774,9 @@
             const yaw = fair.bot.yaw;
             TV.emit('cutdown', { bot: b, melee: !!m.m, blade: fair.bot.loadout.blade, finisher: !!m.fin, step: whole(m.st, 0, 2), head: !!m.h, dir: { x: -Math.sin(yaw), y: 0, z: -Math.cos(yaw) }, x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z });
           }
-          if (!fair && m.by === 'vigil' && !b.dead) {
+          if (!fair && (m.by === 'vigil' || m.by === 'kraken') && !b.dead) {
             const d = unit(m.d), at = { x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z };
-            this.seenShot(d, at);
+            if (m.by === 'vigil') this.seenShot(d, at);
             TV.emit('cutdown', { bot: b, melee: false, finisher: false, step: 0, head: false, dir: d, ...at });
           }
           b.dead = true; b.life = Math.max(b.life, life); b.buf = [];

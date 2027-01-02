@@ -174,6 +174,16 @@
     };
   }
 
+  // In the grip of the kraken, with its arm round their hips: bent back over it, legs kicking at nothing, the free hand pushing at the coils
+  function dangling(s, tall, size) {
+    const t = s.rock * 6.1, a = Math.sin(t), b = Math.sin(t * 0.63 + 1.2), c = Math.sin(t * 0.37);
+    const foot = (k, q) => ({ x: k * (0.13 + 0.03 * b) * size, z: (0.06 - q * 0.27) * size, up: (0.1 + 0.16 * (1 - q)) * size, turn: -k * 0.12, tx: 0, tz: -0.75, flat: 0.55, out: 0.28 });
+    return {
+      hips: { x: c * 0.03, y: tall - 0.01, z: 0.02 * b }, turn: c * 0.14, tilt: { x: c * 0.06, z: 0.1 + b * 0.05 }, face: -c * 0.16, lean: { x: -c * 0.1, z: 0.24 + a * 0.05 },
+      L: foot(-1, a), R: foot(1, -a), hand: { x: -0.25 * size, y: tall + (0.06 + 0.02 * a) * size, z: -0.3 * size },
+    };
+  }
+
   // Off the floor: both knees pulled up, one foot reaching for the landing
   function tucked(way, go, lead) {
     const x = -Math.sin(way), z = -Math.cos(way), left = (1 + lead) / 2;
@@ -421,7 +431,7 @@
   function track(v, b, dt) {
     if (!T) init();
     const s = v.low || (v.low = {
-      w: 0, slide: 0, air: 0, wall: 0, nx: 1, nz: 0, wx: -1, wz: 0, climb: 0, at: [0, 0, 0, 0, 0, 0, 0, 0, 0], go: 0, way: 0, lead: -1, side: -1, step: 0, free: 1, kept: null, nape: 0, knee: { L: 0, R: 0 }, hips: new T.Vector3(), pelvis: new T.Quaternion(), chest: new T.Quaternion(),
+      w: 0, slide: 0, air: 0, wall: 0, nx: 1, nz: 0, wx: -1, wz: 0, climb: 0, at: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], held: 0, go: 0, way: 0, lead: -1, side: -1, step: 0, free: 1, kept: null, nape: 0, knee: { L: 0, R: 0 }, hips: new T.Vector3(), pelvis: new T.Quaternion(), chest: new T.Quaternion(),
       run: 0, plant: 1, fly: 0, dash: 0, fall: 0, dip: 0, vy: 0, hop: 1, brace: 0, speed: 0, tx: 0, tz: 0, far: 0, x: 0, z: -1, rev: 0, back: 0, turn: 0, sx: 0, sz: 0, px: 0, pz: 0,
       reel: 0, flung: 0, kick: 0, rock: 0, jig: 0, emote: null, beat: 0, old: null, over: 0, dance: null, grips: {}, planes: [], rope: false, gx: 0, gz: 0, rx: 0, rz: 0, lie: 0, nose: 0,
       both: 0, fore: 0, aim: 0, bow: 0, clip: 0, mag: 0, pull: 0, sag: 0,
@@ -472,7 +482,7 @@
     s.dip = ease(s.dip, 0, 9, dt); s.fall = ease(s.fall, smooth((-b.vel.y - 1) / 7), 10, dt);
     s.fly = ramp(3, !b.grounded, b.grounded ? 0.12 : 0.14, still); s.dash = ramp(4, b.grounded && sp > 18, 0.09, still);
     if (reel) { if (!s.at[7]) { s.kick = b.brokenT > 0.3 ? 0 : 1; s.rock = 0; } s.kick *= Math.exp(-dt / 0.17); }
-    s.rock += dt; s.reel = ramp(7, reel, reel ? 0.1 : 0.24);
+    s.rock += dt; s.reel = ramp(7, reel, reel ? 0.1 : 0.24); s.held = ramp(9, b.held, b.held ? 0.13 : 0.22);
     if (b.emote) {
       const { id, t } = b.emote;
       if (s.jig && (id !== s.emote || Math.abs(t - s.beat) > 0.5)) { s.old = { id: s.emote, t: s.beat, arms: (s.dance || {}).arms || {}, off: {} }; s.over = 0; } // straight from one dance into another
@@ -498,7 +508,7 @@
 
   // After it: bend that into whatever they are doing
   function pose(v, b) {
-    const s = v.low, j = v.joints, feet = s.w + (1 - s.w) * s.run, up = 1 - (1 - feet) * (1 - (s.flung = s.reel * (1 - s.w))), all = 1 - (1 - up) * (1 - s.jig);
+    const s = v.low, j = v.joints, feet = s.w + (1 - s.w) * s.run, up = 1 - (1 - feet) * (1 - (s.flung = s.reel * (1 - s.w))) * (1 - s.held), all = 1 - (1 - up) * (1 - s.jig);
     solid(s);
     if (all < 0.001) { s.pelvis.identity(); s.chest.identity(); }
     if (all < 0.001 && s.both < 0.001) return;
@@ -517,9 +527,10 @@
       if (run) P = { ...blend(run, P, s.w / feet), hand: P.hand };
     }
     if (s.wall > 0.005) { const W = walling(s, j.legL.position.y, legs(j)); P = !P || s.wall > 0.995 ? W : { ...blend(P, W, s.wall), hand: P.hand ? blend(P.hand, W.hand, s.wall) : W.hand }; }
+    if (s.held > 0.001) { const D = dangling(s, j.legL.position.y, legs(j)); P = P ? { ...blend(P, D, Math.max(s.held, 1 - feet)), hand: D.hand } : D; }
     if (!P && s.jig <= 0.001 || s.flung > 0.001) { const R = reeling(s, j.legL.position.y, legs(j)); P = P ? { ...blend(R, P, 1 - s.flung / up), hand: P.hand } : R; }
     if (s.jig > 0.001) { const D = s.dance = dancing(s, j.legL.position.y, legs(j)); P = P ? { ...blend(D.body, P, 1 - s.jig / all), hand: P.hand } : D.body; }
-    fit(v, b, P, all, P.hand ? s.free * Math.max(s.w, s.wall) : 0); // on their feet the free hand has nowhere to be
+    fit(v, b, P, all, P.hand ? s.free * Math.max(s.w, s.wall, s.held) : 0); // on their feet the free hand has nowhere to be
   }
   // Where a dance has them by now, or somewhere between that and the one they were doing before
   function dancing(s, tall, size) {

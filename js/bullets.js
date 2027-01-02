@@ -49,6 +49,8 @@
           const t = W.rayBox(b.pos, b.dir, W.entityBox(bot), best, 0.08);
           if (t >= 0 && t <= best) { best = t; target = bot; }
         }
+        const arm = game.kraken.struck(b.pos, b.dir, best, 0, game.player); // of the kraken, in the way
+        if (arm) { b.dead = true; game.kraken.shot(arm, b); return; }
         if (target) {
           b.dead = true;
           const at = { x: b.pos.x + b.dir.x * best, y: b.pos.y + b.dir.y * best, z: b.pos.z + b.dir.z * best };

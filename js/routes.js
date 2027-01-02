@@ -1,19 +1,23 @@
 // Ways around the online maps, for the bots in private matches (crowd.js). Any floor of any map: every place you can stand is a
-// spot, with links to the spots you can walk, jump or drop to from there. Made once for each map, the first time a bot needs it.
+// spot, with links to the spots you can walk, jump or drop to from there. Made once for each map, the first time a bot needs it, and always
+// for the map as it was built. What the kraken has done to it since is taken care of in adapt().
 (() => {
   const W = TV.World, M = TV.C.move;
   const WALK = 0, HOP = 1, LEAP = 2; // kinds of link: step across, jump up, jump over a gap
+  const SHUT = 1e4; // what it costs to go where there is no way any more
   const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
   const made = {};
 
   class Routes {
     constructor() {
-      const [ex, ez] = W.edge.map((v) => Math.min(v, 140));
+      const [ex, ez] = W.edge.map((v) => Math.min(v, 140)), { stage } = TV.Kraken;
+      this.boxes = stage.map === W.map ? stage.boxes : W.boxes; this.state = 0; this.gone = []; // gone: the links that lead nowhere now
       this.k = ex * ez > 6000 ? 2 : 1; // metres between spots, wider on open ground
       this.ex = ex; this.ez = ez;
       this.nx = Math.ceil(ex * 2 / this.k); this.nz = Math.ceil(ez * 2 / this.k);
       this.fields = new Map();
       this.sort(); this.stand(); this.link();
+      this.shut = new Uint8Array(this.n); // the spots you can't be in any more
       this.close = null; // only needed while building
     }
     mid(i, e) { return (i + 0.5) * this.k - e; }
@@ -27,7 +31,7 @@
       const { k, nx, nz, ex, ez } = this;
       this.close = Array.from({ length: nx * nz }, () => []);
       const at = (v, e, n) => TV.clamp(Math.floor((v + e) / k), 0, n - 1);
-      for (const b of W.boxes) {
+      for (const b of this.boxes) {
         if (b.x1 + 1 < -ex || b.x0 - 1 > ex || b.z1 + 1 < -ez || b.z0 - 1 > ez) continue;
         const i1 = at(b.x1 + 1, ex, nx), j1 = at(b.z1 + 1, ez, nz);
         for (let j = at(b.z0 - 1, ez, nz); j <= j1; j++) for (let i = at(b.x0 - 1, ex, nx); i <= i1; i++) this.close[j * nx + i].push(b);
@@ -70,7 +74,7 @@
       const reach = Math.floor(6.5 / k), BLOCK = 8, blocks = new Map();
       const around = (px, pz) => { // the boxes a jump from here could meet
         const u = Math.floor(px / BLOCK), v = Math.floor(pz / BLOCK), id = u * 1000 + v;
-        if (!blocks.has(id)) blocks.set(id, W.boxes.filter((b) => b.x1 > u * BLOCK - 7 && b.x0 < (u + 1) * BLOCK + 7 && b.z1 > v * BLOCK - 7 && b.z0 < (v + 1) * BLOCK + 7));
+        if (!blocks.has(id)) blocks.set(id, this.boxes.filter((b) => b.x1 > u * BLOCK - 7 && b.x0 < (u + 1) * BLOCK + 7 && b.z1 > v * BLOCK - 7 && b.z0 < (v + 1) * BLOCK + 7));
         return blocks.get(id);
       };
       for (let j = 0, c = 0; j < nz; j++) for (let i = 0; i < nx; i++, c++) for (let a = first[c]; a < first[c + 1]; a++) {
@@ -127,6 +131,7 @@
         for (let b = Math.max(0, j - r); b <= Math.min(this.nz - 1, j + r); b++) for (let a = Math.max(0, i - r); a <= Math.min(this.nx - 1, i + r); a++) {
           const c = b * this.nx + a;
           for (let n = this.first[c]; n < this.first[c + 1]; n++) {
+            if (this.shut[n]) continue;
             const dy = this.y[n] - p.y, d = Math.hypot(this.x[n] - p.x, this.z[n] - p.z) + (dy > 0.9 ? 6 + dy * 3 : dy > 0 ? dy : -dy * 0.6);
             if (d < least) { least = d; best = n; }
           }
@@ -181,10 +186,36 @@
       }
       return { x: this.x[to], y: this.y[to], z: this.z[to], leap: this.kind[e] === LEAP, left, link: e };
     }
+    // The kraken took some of the map away, and put containers down elsewhere. Spots that have lost their floor, or have something in them
+    // now, are shut, and so are the ways to them and through them. Nobody is shown over what has become free: they go round it, as before
+    adapt(stage) {
+      const { x, y, z, shut, out, to, from, cost, kind } = this, added = stage.added, was = [...(stage.torn ? stage.ships : []), ...stage.moved.map((m) => stage.crates[m.i])];
+      this.state = stage.n; this.fields.clear();
+      for (const e of this.gone) cost[e] -= SHUT;
+      this.gone = []; shut.fill(0);
+      const near = (b, m, f) => { // the spots near a box
+        const i0 = Math.max(0, Math.floor((b.x0 - m + this.ex) / this.k)), i1 = Math.min(this.nx - 1, Math.floor((b.x1 + m + this.ex) / this.k)), j0 = Math.max(0, Math.floor((b.z0 - m + this.ez) / this.k)), j1 = Math.min(this.nz - 1, Math.floor((b.z1 + m + this.ez) / this.k));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * this.nx + i; for (let n = this.first[c]; n < this.first[c + 1]; n++) f(n); }
+      };
+      for (const p of was) for (const b of p.boxes) near(b, 0, (n) => { if (!shut[n] && Math.abs(y[n] - b.y1) < 0.02 && !W.groundBelow(x[n], y[n] + 0.5, z[n], 1.2)) shut[n] = 1; });
+      for (const b of added) near(b, 0.45, (n) => { if (y[n] < b.y1 - 0.1 && y[n] + 1.2 > b.y0) shut[n] = 1; });
+      const ways = new Set(), through = (e) => { // does it go through one of the containers?
+        const a = from[e], c = to[e], h = Math.max(y[a], y[c]) + 0.7;
+        return !W.canSee({ x: x[a], y: h, z: z[a] }, { x: x[c], y: h, z: z[c] }, added);
+      };
+      for (let n = 0; n < this.n; n++) if (shut[n]) for (const l of [out, this.into]) for (let i = l.at[n]; i < l.at[n + 1]; i++) ways.add(l.list[i]);
+      for (const b of added) near(b, 7, (n) => { for (let i = out.at[n]; i < out.at[n + 1]; i++) { const e = out.list[i]; if (!ways.has(e) && (kind[e] === LEAP || Math.abs(x[n] - (b.x0 + b.x1) / 2) < (b.x1 - b.x0) / 2 + 3 && Math.abs(z[n] - (b.z0 + b.z1) / 2) < (b.z1 - b.z0) / 2 + 3) && through(e)) ways.add(e); } });
+      for (const e of ways) { cost[e] += SHUT; this.gone.push(e); }
+    }
+
     // That jump didn't work out. Think twice next time
     avoid(link) { this.cost[link] += 12; this.fields.clear(); }
   }
 
   // The routes of the map we are on
-  TV.Routes = { get here() { return made[W.map] || (made[W.map] = new Routes()); }, made };
+  TV.Routes = { get here() {
+    const r = made[W.map] || (made[W.map] = new Routes()), { stage } = TV.Kraken;
+    if (stage.map === W.map && r.state !== stage.n && (r.gone.length || stage.torn || stage.moved.length)) r.adapt(stage);
+    return r;
+  }, made };
 })();

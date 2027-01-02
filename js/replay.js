@@ -5,7 +5,7 @@
   const C = TV.C, K = C.killCam, ME = 'me'; // that is what render.js calls the figure that is you
   const GAP = 1 / 60, SPARE = 1; // seconds between two pictures, and how much more than needed is kept
   // What belongs to the picture. While a replay is on you don't see or hear these from the match
-  const SCENE = ['shot', 'impact', 'cutdown', 'deflect', 'clash', 'graze', 'broken', 'staggered', 'vigilShot'];
+  const SCENE = ['shot', 'impact', 'cutdown', 'deflect', 'clash', 'graze', 'broken', 'staggered', 'vigilShot', 'kraken'];
   let match = () => null, of = null; // of: the match all of this belongs to
   let film = [], notes = [], nextT = 0; // the pictures: { t, all, shots }, and what happened in between: { t, name, data }
   let due = null, on = false; // due: how we died, until the replay of it is over. on: it is running
@@ -14,13 +14,13 @@
   // ---------- Keeping it ----------
   const xyz = (v) => ({ x: v.x, y: v.y, z: v.z });
   function other(b) {
-    return { id: b.id, look: b.look, loadout: b.loadout, blade: b.blade, dead: b.dead, pos: xyz(b.pos), vel: xyz(b.vel), yaw: b.yaw, pitch: b.pitch, h: b.h, grounded: b.grounded, sliding: b.sliding,
+    return { id: b.id, seat: b.who.id, look: b.look, loadout: b.loadout, blade: b.blade, dead: b.dead, pos: xyz(b.pos), vel: xyz(b.vel), yaw: b.yaw, pitch: b.pitch, h: b.h, grounded: b.grounded, sliding: b.sliding, held: b.held,
       state: b.state, destabilized: b.destabilized, reeling: b.reeling, brokenT: b.brokenT, reloading: b.reloading, wall: b.wall, rope: b.rope, emote: b.emote && { ...b.emote },
       weapon: b.weapon, slash: b.slash, slashAge: b.slashAge, parryAge: b.parryAge, guardEnd: b.guardEnd, turn: b.turn, turnAge: b.turnAge, shotAge: b.shotAge, hurtT: b.hurtT };
   }
   function me(p) {
     const w = p.wallRun, full = p.stunT > 0;
-    return { id: ME, look: TV.Render.worn, loadout: p.loadout, blade: p.blade, dead: p.dead, pos: xyz(p.pos), vel: xyz(p.vel), yaw: p.bodyYaw, pitch: p.emote ? 0 : p.viewPitch, h: p.h, grounded: p.grounded, sliding: p.sliding,
+    return { id: ME, seat: match().me.id, look: TV.Render.worn, held: !!p.held, loadout: p.loadout, blade: p.blade, dead: p.dead, pos: xyz(p.pos), vel: xyz(p.vel), yaw: p.bodyYaw, pitch: p.emote ? 0 : p.viewPitch, h: p.h, grounded: p.grounded, sliding: p.sliding,
       state: p.helpless ? 'stagger' : 'move', destabilized: full, reeling: p.helpless && p.flatSpeed < 2.5, brokenT: full ? C.instability.broken - p.stunT : p.helpless ? C.parry.stagger - p.reelT : 9, reloading: p.reloadT > 0,
       wall: w ? [w.nx, w.nz] : null, rope: p.grapple && xyz(p.grapple), emote: p.emote && { id: p.emote.id, t: p.emote.t },
       weapon: p.weapon, slash: p.slash, slashAge: p.slashAge, parryAge: p.parryAge, guardEnd: p.guardEnd, turn: p.turn, turnAge: p.turnAge, shotAge: p.weapon ? 9 : Math.max(0, p.gun.interval - p.fireCd), hurtT: 0 };
@@ -37,6 +37,7 @@
     else if (name === 'hurt') add('graze', { x: p.pos.x, y: p.pos.y + 1.2, z: p.pos.z });
     else if (name === 'cutdown' || name === 'hit' && e.kill) add('cutdown', { bot: brief(e.bot), melee: e.melee, blade: e.blade, finisher: e.finisher, reflected: e.reflected, step: e.step, head: e.head, dir: { ...e.dir }, x: e.x, y: e.y, z: e.z });
     else if (name === 'vigilShot') add(name, { from: xyz(e.from), to: xyz(e.to), mine: false }); // seen from outside, even if it was for you
+    else if (name === 'kraken') add(name, { ...e, mine: false });
     else if (name === 'clash') add(name, { ...xyz(e), far: true, near: e.far ? e.near : 0.8, both: e.both ? e.both.map(brief) : [brief(e.bot), { id: ME }] });
     else if (name === 'broken' || name === 'staggered') add(name, { bot: brief(e.bot), near: e.near });
   }
@@ -52,12 +53,12 @@
 
   // ---------- Showing it ----------
   function died(e) {
-    const m = match(), p = m.player, k = e.by, vigil = !k && e.how && e.how.by === 'vigil', kit = (k || p).loadout;
+    const m = match(), p = m.player, k = e.by, alone = k ? '' : e.how && TV.Match.OTHERS[e.how.by] ? e.how.by : 'fall', kit = (k || p).loadout;
     if (!m.online || !K.time) return;
-    due = { t: m.time, who: k ? k.id : ME, name: k ? m.killer.name : '', how: e.how, kit, life: m.life, alone: k ? '' : vigil ? 'vigil' : 'fall' };
+    due = { t: m.time, who: k ? k.id : ME, name: k ? m.killer.name : '', how: e.how, kit, life: m.life, alone };
     m.recap = true;
-    if (due.alone === 'fall') return; // gone, and there is no body to see
-    const [x, y, z] = vigil ? e.how.d : [-Math.sin(k.yaw), 0, -Math.cos(k.yaw)];
+    if (alone === 'fall') return; // gone, and there is no body to see
+    const [x, y, z] = alone ? e.how.d : [-Math.sin(k.yaw), 0, -Math.cos(k.yaw)];
     notes.push({ t: m.time, name: 'cutdown', data: { bot: { id: ME, type: 'remote', yaw: p.bodyYaw, pos: xyz(p.pos), vel: xyz(p.vel) }, melee: !!e.how.m, blade: kit.blade, finisher: !!e.how.fin, reflected: !!e.how.rf, step: e.how.st, head: !!e.how.h,
       dir: { x, y, z }, x: p.pos.x, y: p.pos.y + 1.2, z: p.pos.z } });
   }
@@ -153,5 +154,5 @@
     TV.on('round', clear); // new places for everybody
   }
 
-  TV.Replay = { init, step, tick, skip, view, get on() { return on && of === match(); }, get by() { return due; }, get done() { return TV.clamp((at - from) / (to - from), 0, 1); }, get you() { const b = cast.get(ME); return b && !b.dead ? b : null; }, get can() { return age > K.steady; } };
+  TV.Replay = { init, step, tick, skip, view, get on() { return on && of === match(); }, get by() { return due; }, get at() { return at; }, get done() { return TV.clamp((at - from) / (to - from), 0, 1); }, get you() { const b = cast.get(ME); return b && !b.dead ? b : null; }, get can() { return age > K.steady; } };
 })();

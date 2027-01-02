@@ -12,10 +12,10 @@
   // What a bot's game does is not for our screen, speakers or purse. The match itself tells us what we should see of it.
   // And it never gets to change the map: that is the host's, and already done
   function quietly(f) {
-    const { emit } = TV, { load } = W;
+    const { emit } = TV, { load } = W, { stage } = TV.Kraken;
     TV.emit = (name, data) => { if (name === 'fault') emit(name, data); };
-    W.load = () => {};
-    try { f(); } catch (e) { TV.fault('bot', e); } finally { TV.emit = emit; W.load = load; }
+    W.load = () => {}; stage.locked = true;
+    try { f(); } catch (e) { TV.fault('bot', e); } finally { TV.emit = emit; W.load = load; stage.locked = false; }
   }
 
   // ---------- One bot ----------
@@ -33,6 +33,7 @@
       this.way = null; this.wayT = 0; this.goal = -1; this.side = Math.random() < 0.5 ? -1 : 1; this.sideT = 0; this.leap = null;
       this.stuckT = 0; this.floor = 0; this.wild = null; this.wildT = 0; this.slideT = 0; this.hookT = 0; this.hooking = false; this.dodgeT = 0;
       this.shotT = 0; this.turns = false; this.wasSlash = 9; this.guardIn = -1;
+      this.ring = ''; this.ringT = 0; this.hunt = ''; this.flees = this.splits = this.fights = false; this.heldT = 0; // the kraken: which ring they are in, or which arm is after them, and what they will do about it
     }
     get skill() { return B.levels[this.crowd.o.fill] || B.levels.medium; }
 
@@ -53,6 +54,10 @@
       const k = this.skill;
       this.watch(o, p, k, dt);
       const b = this.foe;
+      if (p.held) return this.struggle(p, i, k, dt);
+      this.heldT = 0;
+      const out = this.beware(o, p, i, k, dt) || this.shun(o, p, i, k, dt);
+      if (out) { this.steer(p, this.mind(p, out, i), i); return i; }
       if (!b) { const to = this.mind(p, this.travel(o, p, null, i, dt), i); this.face(p, this.heading(p, to), 0, k, dt); this.steer(p, to, i); return i; }
       const e = p.eyePos(), gap = Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z), rise = b.pos.y - p.pos.y, far = Math.hypot(gap, rise);
       const main = this.arms(p, gap, rise, i);
@@ -194,6 +199,70 @@
       for (let a = 0; a < 12; a++) { const x = Math.cos(a * Math.PI / 6), z = Math.sin(a * Math.PI / 6); for (let d = 1; d < 7 && d - (x * v.x + z * v.z) * 0.08 < least; d += 1) if (on(x * d, z * d)) { least = d - (x * v.x + z * v.z) * 0.08; best = { x, z }; } }
       if (best && up < 0.4 && v.y < 0 && p.dashCharges >= 1) i.dashP = true;
       return best || to;
+    }
+
+    // ---------- The kraken, see kraken.js ----------
+    // It has them: out with the blade, and cut
+    struggle(p, i, k, dt) {
+      this.heldT += dt; this.way = this.leap = null; this.wayT = 0;
+      if (this.heldT < k.react + 0.2) return i;
+      if (p.weapon !== BLADE) { if (p.switchT <= 0) i.slot = p.first === BLADE ? 0 : 1; } else if ((this.cutT -= dt) <= 0) { i.fireP = true; this.cutT = rand(k.cut[0], k.cut[1]) * 0.7; }
+      return i;
+    }
+    // A ring round their feet. Whether they see to it in time is decided once for each. Returns which way to run, or null
+    beware(o, p, i, k, dt) {
+      const r = o.kraken.ringAt(p.pos, 0.7);
+      if (!r) { if (this.ring && !o.kraken.rings.length) this.ring = ''; return null; }
+      const id = `${r.n}.${r.kind}.${Math.round(r.x)}`;
+      if (id !== this.ring) { this.ring = id; this.ringT = rand(k.lag[0], k.lag[1]); this.flees = Math.random() < k.flee; this.splits = r.kind === 'hurl' && Math.random() < k.split; }
+      if ((this.ringT -= dt) > 0) return null;
+      if (this.splits && p.weapon === BLADE && !p.helpless && p.fatigueT <= 0) { // turn to it, and parry as it lands
+        if (r.left > 0.6) return null;
+        p.yaw += clamp(near(Math.atan2(r.dir.x, r.dir.z) - p.yaw), -k.turn * dt * 1.5, k.turn * dt * 1.5); p.pitch *= 0.8;
+        if (r.left < p.blade.window * 0.75 && p.parryCd <= 0) i.parryP = true;
+        return { x: 0, z: 0 };
+      }
+      if (!this.flees) return null;
+      let x = p.pos.x - r.x, z = p.pos.z - r.z, l = Math.hypot(x, z);
+      if (l < 0.5) { x = Math.sin(p.yaw + this.side * 1.57); z = Math.cos(p.yaw + this.side * 1.57); l = 1; }
+      for (const a of [0, 0.7, -0.7, 1.4, -1.4, 2.4, -2.4]) { // straight out, or as near to that as there is room
+        const c = Math.cos(a), s = Math.sin(a), to = { x: (x * c - z * s) / l, z: (x * s + z * c) / l }, e = { x: p.pos.x, y: p.pos.y + 0.7, z: p.pos.z };
+        if (!this.safe(p, to.x, to.z, 2) || W.raycast(e, { x: to.x, y: 0, z: to.z }, 2)) continue;
+        this.way = this.leap = null; this.wayT = 0;
+        if (p.grounded && p.dashCharges >= 1 && r.left < 0.55 && r.r - l > 1 && Math.random() < k.dash) i.dashP = true;
+        this.face(p, Math.atan2(-to.x, -to.z), 0, k, dt);
+        return to;
+      }
+      return null;
+    }
+
+    // An arm is after them. They notice sooner or later, and then stand and fight it, or run from it, or neither. Returns which way to go, or null
+    shun(o, p, i, k, dt) {
+      const c = o.kraken.hunter;
+      if (!c) return null;
+      const id = `${c.a.n}.${c.arm.i}.${c.arm.seen.toFixed(1)}`;
+      if (id !== this.hunt) { this.hunt = id; this.ringT = rand(k.lag[0], k.lag[1]); this.fights = Math.random() < k.fight; this.flees = !this.fights && Math.random() < k.flee; this.tapT = this.cutT = 0; }
+      if ((this.ringT -= dt) > 0 || !(this.flees || this.fights)) return null;
+      const b = c.arm.b, l = Math.hypot(b.x - p.pos.x, b.z - p.pos.z) || 1, sea = b.inland ? { x: (b.x - p.pos.x) / l, z: (b.z - p.pos.z) / l } : W.maps[W.map].kraken.seaward(p.pos.x, p.pos.z); // where it comes from
+      this.way = this.leap = null; this.wayT = 0;
+      if (this.fights) {
+        const slash = p.weapon === BLADE, e = p.eyePos(), q = slash ? c.arm.q : o.kraken.thick(c), x = q.x - e.x, y = q.y - e.y, z = q.z - e.z, yaw = Math.atan2(-x, -z), pitch = Math.atan2(y, Math.hypot(x, z));
+        this.face(p, yaw, pitch, k, dt);
+        const on = Math.hypot(near(yaw - p.yaw), pitch - p.pitch) < (slash ? 0.3 : 0.06);
+        if (slash) { if (on && c.far < p.blade.range + 1.2 && (this.cutT -= dt) <= 0) { i.fireP = true; this.cutT = rand(k.cut[0], k.cut[1]); } }
+        else if (p.ammo <= 0 || c.far < 8 && c.arm.hp > 30) { if (p.switchT <= 0) i.slot = p.first === BLADE ? 0 : 1; }
+        else if (on && W.canSee(e, q)) { if (!p.gun.tap) i.fire = true; else if ((this.tapT -= dt) <= 0) { i.fireP = true; this.tapT = p.gun.interval + rand(k.tap[0], k.tap[1]); } }
+        const s = Math.sin(o.time * 4.5 + c.arm.seen) > 0 ? 1 : -1, to = { x: -sea.z * s, z: sea.x * s }; // from side to side
+        return (!slash || c.far > 7) && this.safe(p, to.x, to.z, 1.5) ? to : { x: 0, z: 0 };
+      }
+      this.face(p, Math.atan2(sea.x, sea.z), 0, k, dt);
+      for (const a of [0, 0.8, -0.8, 1.5, -1.5]) {
+        const u = Math.cos(a), v = Math.sin(a), to = { x: -sea.x * u + sea.z * v, z: -sea.x * v - sea.z * u };
+        if (!this.safe(p, to.x, to.z, 2) || W.raycast({ x: p.pos.x, y: p.pos.y + 0.7, z: p.pos.z }, { x: to.x, y: 0, z: to.z }, 2)) continue;
+        if (p.grounded && p.dashCharges >= 1 && c.far < 6 && Math.random() < k.dash * dt * 4) i.dashP = true;
+        return to;
+      }
+      return { x: 0, z: 0 };
     }
 
     // Against a wall and getting nowhere: hop, then try somewhere else for a moment

@@ -41,6 +41,7 @@
       this.stunT = -9;                    // destabilized: can't attack or parry
       this.reelT = -9;                    // staggered, because somebody parried your slash: the same, but short
       this.clashAge = 9;                  // since something threw your blade back
+      this.held = null; this.flung = 0;   // the arm of the kraken that has you, and for how long you still fly after it threw you. See kraken.js
       this.emote = null;                  // dancing: { id, t: for how long, out: how long the camera has been out, yaw: which way your body faces, from, to: how far round you the camera goes by itself, held: until the mouse turned it }
       this.emoteBuf = 0; this.wanted = ''; this.spin = 0; // the key was pressed a moment ago, for which dance, and how far your body still has to turn to where you look, after one
     }
@@ -85,6 +86,8 @@
       this.prev = { ...this.pos };
       this.prevEye = this.eye;
       const v = this.vel;
+      if (this.held) input = { ...input, f: 0, s: 0, jump: false, jumpP: false, slide: false, dashP: false, grapple: false, grappleP: false, emoteP: '' }; // your hands are all you have
+      if (this.flung > 0) this.flung = this.grounded ? 0 : this.flung - dt;
 
       this.coyote -= dt; this.jumpBuf -= dt; this.wall.t -= dt; this.slideCd -= dt; this.grappleCd -= dt; this.wallRunCd -= dt;
       this.swungT += dt; this.safeT -= dt;
@@ -109,7 +112,7 @@
       this.updateJump(input);
       this.updateGrapple(input, dt, game);
 
-      if (this.finish) {
+      if (this.held) { /* it moves you */ } else if (this.finish) {
         this.rushToFinish(dt);
       } else if (this.dashT > 0) {
         v.x = this.dashDir.x * C.dash.speed; v.z = this.dashDir.z * C.dash.speed; v.y = 0;
@@ -146,7 +149,7 @@
       }
 
       const falling = v.y, wasGrounded = this.coyote >= M.coyote;
-      W.move(this, dt);
+      if (!this.held) W.move(this, dt);
       if (this.grounded && !wasGrounded && falling < -7) TV.emit('land', { force: -falling });
       if (this.hitWall) this.wall = { ...this.hitWall, t: M.wallGrace };
 
@@ -397,6 +400,12 @@
       if (this.grapple && this.grapple.bot) this.endGrapple(false);
     }
 
+    // ---------- The kraken ----------
+    // An arm has you, and decides where you are from now on. You can still look round, shoot, slash and parry
+    seize(arm) { this.drop(); this.endGrapple(false); this.endWallRun(); this.dashT = 0; this.held = arm; this.flung = 0; this.grounded = false; this.coyote = 0; }
+    // It lets go, or throws you. flung: how long the Vigil look the other way
+    release(x, y, z, flung) { this.held = null; this.flung = flung; this.vel.x = x; this.vel.y = y; this.vel.z = z; this.grounded = false; this.coyote = 0; }
+
     // ---------- Emotes ----------
     // One comes from the wheel, see wheel.js, and another goes straight over to that one. 'stop' ends it, and so does anything else you do,
     // and so does anything done to you. You have to stand still, with nothing in progress. If you are still running, it waits a moment
@@ -604,6 +613,7 @@
         if (b.guards(d) || b.meets(d)) { game.clash(b); if (this.stunT > 0) return; continue; }
         game.hurtBot(b, S.damage[this.slash] * this.mult, { melee: true, blade: kind, dir: d, step: this.slash, x: b.pos.x, y: b.pos.y + 1.2, z: b.pos.z });
       }
+      game.kraken.slashed(e, d, S.range);
     }
 
     // Is your own slash in the way of a blade that comes along dir? late: how long ago that was
