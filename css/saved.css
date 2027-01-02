@@ -1,0 +1,31 @@
+/* Saved characters in the Locker, see js/saved.js */
+.keeping #slots, .keeping :is(#fit, #shuffle, #fit-note, #fit-help, .upright) { display: none; }
+#wardrobe:not(.keeping) :is(#kept, #kept-note) { display: none; }
+#kept { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: .6rem; margin-top: 1.25rem; }
+#kept > p { grid-column: 1 / -1; margin: .25rem 0 0; }
+#kept-note { flex-basis: 100%; margin: 0; padding: .5rem .75rem; font-size: .875rem; line-height: 1.4; }
+.keep { display: flex; flex-direction: column; background: var(--raise); border: 1px solid #2c2c33; }
+.keep.on { border-color: var(--red); box-shadow: inset 0 -3px 0 var(--red); }
+.keep button { clip-path: none; border: 0; }
+.keep .face { display: block; width: 100%; padding: 0; overflow: hidden; background: #17171b; }
+.keep .face canvas { position: static; display: block; width: 100%; height: auto; aspect-ratio: 1; transition: transform .15s; }
+.keep .face:hover canvas { transform: scale(1.04); }
+.keep:not(.empty) .face:not(:has(canvas)) { aspect-ratio: 1; }
+.keep input { width: 100%; min-height: 44px; height: 44px; margin: 0; padding: 0 .6rem; font-family: inherit; font-size: 1rem; font-weight: 600; text-overflow: ellipsis; background: none; border: 0; border-bottom: 1px solid #2c2c33; }
+.keep input:hover { background: var(--raise-hover); }
+.keep > div { display: grid; grid-template-columns: 1fr 1fr; }
+.keep > div button { min-height: 44px; padding: 0 .2rem; font-size: .8125rem; letter-spacing: 0; text-transform: none; color: #b9b9c2; background: none; }
+.keep > div button:hover:not(:disabled) { color: #fff; background: var(--raise-hover); }
+.keep > div button:disabled { color: #6f6f79; }
+.keep.on > div button { margin-bottom: 3px; }
+.keep > p { display: none; margin: 0; padding: .4rem .6rem; min-height: 44px; font-size: .8125rem; line-height: 1.25; }
+.asking input { display: none; }
+.keep.asking > p { display: block; }
+.asking > div button:first-child { color: #fff; }
+.keep.empty { border-style: dashed; border-color: #3a3a43; background: none; }
+.empty :is(input, p, div) { display: none; }
+.empty .face { flex: 1; display: grid; place-content: center; justify-items: center; gap: .3rem; min-height: 132px; font-size: .875rem; letter-spacing: 0; text-transform: none; color: #a9a9b3; background: none; }
+.empty .face b { font-size: 2rem; font-weight: 400; line-height: 1; }
+.empty .face:hover { color: #fff; background: var(--raise); }
+@media (max-height: 500px) { #kept-note { flex: 1 1 0; min-width: 0; padding: .3rem .5rem; font-size: .8125rem; } } /* beside the buttons, or it covers the cards */
+@media (prefers-reduced-motion: reduce) { .keep .face canvas { transition: none; } }

@@ -21,7 +21,7 @@
 #wheel p { margin: calc(12 * var(--u)) 0 0; font-size: max(13px, 17 * var(--u)); color: #c9c9d0; text-shadow: 0 0 4px #000, 0 0 10px #000; }
 
 /* The Locker has two sides: clothes and emotes */
-.sides { display: grid; grid-template-columns: 1fr 1fr; margin-top: 1.1rem; }
+.sides { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 1.1rem; }
 .sides button { min-height: 44px; padding-inline: .5rem; color: #a9a9b3; clip-path: none; }
 .sides button[aria-pressed=true] { color: #fff; background: var(--raise-hover); box-shadow: inset 0 -3px 0 var(--red); }
 #set { margin-top: 1.25rem; }
