@@ -348,7 +348,7 @@ Progress is kept in the browser, like coins. To change or add any, edit the list
 
 ## Characters
 
-Press **Locker** in the menu, or click your character, to build your own. Start from a female or male body and a skin tone, choose a blade colour and a finish for each weapon, then use the arrows beside the figure to change each piece: headwear, hair, face, accessory, mask, neck, jacket, top, arms, gear, bottoms and shoes. Accessories are glasses and earrings. Gear is what hangs from your belt or goes over your shoulders. Most pieces come in other colours, and lit parts match your blade. Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it. It saves as you go, and everyone online sees what you wear.
+Press **Locker** in the menu, or click your character, to build your own. Under **Saved** you can keep 10 of them: click an empty place to save what you have on, and click a saved one to put it on. Each holds the body, skin, clothes, colours, blade and weapon finishes, and can be renamed, replaced or deleted. They are kept in this browser only. Start from a female or male body and a skin tone, choose a blade colour and a finish for each weapon, then use the arrows beside the figure to change each piece: headwear, hair, face, accessory, mask, neck, jacket, top, arms, gear, bottoms and shoes. Accessories are glasses and earrings. Gear is what hangs from your belt or goes over your shoulders. Most pieces come in other colours, and lit parts match your blade. Drag the figure to turn it. With the arrow keys, up and down pick a row, left and right change it. It saves as you go, and everyone online sees what you wear.
 
 A kit puts on a whole outfit at once. Mix pieces from any of them:
 
@@ -415,6 +415,7 @@ powershell -ExecutionPolicy Bypass -File tools\add-character.ps1 -Vrm "C:\path\t
 | `js/replay.js` | The kill cam: keeps the last seconds of an online match and shows them again. |
 | `js/pick.js` | The two cards for choosing a loadout, at the start of a match and with Q. Their looks are in `css/pick.css`, their pictures in `art`. |
 | `js/wardrobe.js` | The locker screen |
+| `js/saved.js` | Saved characters in the Locker. How many is `saves` in `js/config.js`, the looks are in `css/saved.css`. |
 | `js/store.js` | The store: coins, what you own, and its screen |
 | `js/crate.js`, `js/vault.js` | The Dead Drop: its rules and its screen; the dock it falls into. Their looks are in `css/crate.css`. |
 | `js/finishes.js` | Weapon finishes: the list, the chances of each rank, and what is painted on the weapons |
