@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- Settings ----------
-  const NORMAL = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, name: '', mode: 'ffa', comp: false, map: 'random', light: false, wheel: null, emotes: 2, autofire: true, stick: 1, flip: false, ease: true, chat: true, arms: 1, hits: 1, songs: 1, world: 1, binds: null }, settings = { ...NORMAL }; // arms, hits, songs and world: how loud those sounds are. emotes: how many there were when the wheel was last set
+  const NORMAL = { sens: 1, fov: 100, vol: 0.6, music: 0.5, fullscreen: true, look: null, random: false, own: null, name: '', mode: 'ffa', comp: false, map: 'random', light: false, wheel: null, emotes: 2, autofire: true, stick: 1, flip: false, ease: true, chat: true, arms: 1, hits: 1, songs: 1, world: 1, binds: null }, settings = { ...NORMAL }; // random: wear a saved character every match, own: what they wore before that, see saved.js. arms, hits, songs and world: how loud those sounds are. emotes: how many there were when the wheel was last set
   const best = { wave: 0, score: 0, boss: false, fresh: '' }; // fresh: a kit that has been won and not looked at yet
   try {
     Object.assign(settings, JSON.parse(localStorage.getItem('tv.settings') || '{}'));
@@ -202,6 +202,7 @@
   function start(mode, noLock) {
     TV.Net.cancel();
     leaveOnline();
+    TV.Saved.roll();
     match = new TV.Match(mode, settings.look);
     hitstop = slow = deadT = 0; won = false; TV.Store.newRun();
     TV.Render.reset(); TV.Hud.reset();
@@ -320,7 +321,7 @@
   // Public: straight into an arena to warm up while we look
   // Competitive if that is the side of the Play board they are on
   function findMatch(noLock) {
-    TV.Net.cancel();
+    TV.Net.cancel(); TV.Saved.roll();
     seek(settings.mode, settings.comp && C.ranked.modes.includes(settings.mode));
     return enter(noLock);
   }
@@ -340,7 +341,7 @@
 
   // The lobby is there at once. The code follows as soon as the connection service has given us one
   function hostPrivate() {
-    backOut();
+    backOut(); TV.Saved.roll();
     enterLobby(new TV.Online({ mode: settings.mode, map: settings.map, ...who() }));
     TV.Net.host({ room: (room, _, code) => { match.code = code; match.attach(room); paintLobby(); }, fail: (text) => showOnline(text) });
   }
@@ -349,7 +350,7 @@
     for (const i of document.querySelectorAll('[data-code]')) i.value = code;
     if (code.length !== TV.Net.SIZE) { if (inside) tell(short, true); else onlineView('start', short, true); box.focus(); return; }
     if (inside && match.code === code) { tell('That is the code of this match. Give it to a friend.'); return; }
-    leaveOnline(); // one lobby at a time
+    leaveOnline(); TV.Saved.roll(); // one lobby at a time
     onlineView('busy', 'Connecting.');
     TV.Net.join(code, { ...hello(''), mode: '' }, { room: (room, welcome) => enterLobby(new TV.Online({ mode: settings.mode, map: 'random', code, ...who() }, room, welcome)), fail: (text) => showOnline(text) });
   }
@@ -387,7 +388,7 @@
     clearInput(); TV.Hud.reset();
     if (document.pointerLockElement) document.exitPointerLock();
     leaveFullscreen();
-    match.dress(settings.look);
+    TV.Saved.roll(); match.dress(settings.look);
     showLobby();
     $('online').inert = true; setTimeout(() => { $('online').inert = false; }, 700); // whatever they were still pressing is not for the buttons
   }, 0));
@@ -648,7 +649,10 @@
     TV.Store.init({ look: () => settings.look, wear, unlocked, match: () => match, leave: showMenu });
     TV.Crate.init({ look: () => settings.look, wear, leave: openStore });
     TV.Goals.init({ match: () => match, best: () => best });
-    TV.Wardrobe.init({ look: () => settings.look, wear, unlocked, fresh: () => best.fresh, leave: leaveLocker });
+    TV.Wardrobe.init({ look: () => settings.look, wear, unlocked, fresh: () => best.fresh, leave: leaveLocker, saved: {
+      random: () => settings.random === true, setRandom: (on) => { settings.random = on; save('tv.settings', settings); },
+      laid: () => settings.own, aside: (l) => { settings.own = l; save('tv.settings', settings); },
+    } });
     // The figure beside the menu is a way in too
     const view = $('view'), over = (e) => { if (TV.Touch.on || $('menu').hidden || innerWidth <= 820) return false; const { x, feet, metre } = TV.Render.spot(0); return Math.abs(e.clientX - x) < metre * 0.4 && e.clientY < feet && e.clientY > feet - metre * 2; };
     view.addEventListener('pointermove', (e) => { if (!$('menu').hidden) view.style.cursor = over(e) ? 'pointer' : ''; });

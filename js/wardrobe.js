@@ -191,7 +191,7 @@
     });
     $('slots').prepend(...ORDER.map(row));
     for (const k of SIDES) $(`side-${k}`).addEventListener('click', () => side(k));
-    TV.Saved.init({ look: game.look, shown: () => shown, unlocked: game.unlocked, put });
+    TV.Saved.init({ ...game.saved, look: game.look, wear: game.wear, shown: () => shown, unlocked: game.unlocked, put });
     $('shuffle').addEventListener('click', shuffle);
     $('undo').addEventListener('click', undo);
     turning($('view'));
